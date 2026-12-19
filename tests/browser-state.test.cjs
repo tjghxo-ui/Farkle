@@ -249,7 +249,7 @@ test('time scenery stays at reserved hour during negotiations, travel between lo
  assert.equal(b.els.get('dayTime').textContent,'오후');
  b.run('goWorld("village");World.work(world,profile);World.work(world,profile);renderWorld()');
  assert.equal(b.els.get('worldIllustration').getAttribute('data-time'),'night');
- assert.equal(b.els.get('dayTime').textContent,'밤 · 하루 종료');
+ assert.equal(b.els.get('dayTime').textContent,'밤');
  b.els.get('restBtn').onclick();assert.equal(b.els.get('worldIllustration').getAttribute('data-time'),'dawn');
 });
 test('battle record and daily match totals have no dedicated visible UI while internal settlement statistics and logs persist',()=>{
@@ -350,4 +350,43 @@ test('live browser invokes the shared NPC strategy and visibly selects its legal
  b.run('state.phase="ai-choice";state.side="ai";state.dice=[1,1,5,2,3,4].map(value=>({type:"bone",value,rot:0}));state.points=0;aiChoose()');
  assert.equal(b.run('JSON.stringify([...state.selection])'),'[0]');
  assert.equal(b.run('state.phase'),'ai-choice');
+});
+
+test('night tavern uses scene narration alone after the final encounter is declined, including refresh and next morning',()=>{
+ let b=browser();b.run('goWorld("village");for(let i=0;i<4;i++)World.work(world,profile);goWorld("tavern");spendTime(()=>0)');
+ assert.equal(b.run('world.slot'),5);
+ assert.equal(b.els.get('dayTime').textContent,'저녁');
+ assert.equal(b.els.get('encounterCard').hidden,false);
+ assert.equal(b.els.get('tavernIntro').hidden,true);
+ b.els.get('declineBtn').onclick();
+ assert.equal(b.els.get('dayTime').textContent,'밤');
+ assert.equal(b.els.get('tavernIntro').textContent,'모두가 집으로 돌아간 것 같다.');
+ assert.equal(b.els.get('tavernIntro').hidden,false);
+ assert.equal(b.els.get('meetBtn').hidden,true);assert.equal(b.els.get('meetBtn').disabled,true);
+ assert.equal(b.els.get('worldMessage').hidden,true);
+ b=browser(b.storage);
+ assert.equal(b.els.get('tavernIntro').textContent,'모두가 집으로 돌아간 것 같다.');
+ assert.equal(b.els.get('meetBtn').hidden,true);
+ b.els.get('restBtn').onclick();b.run('goWorld("tavern")');
+ assert.equal(b.run('world.day'),2);assert.equal(b.run('world.slot'),0);
+ assert.equal(b.els.get('dayTime').textContent,'아침');
+ assert.equal(b.els.get('tavernIntro').textContent,'오스윈이 장작불을 피워 두었다.');
+ assert.equal(b.els.get('meetBtn').hidden,false);
+});
+test('evening final match keeps its backdrop; returning at night shows the quiet tavern and settled assets',()=>{
+ const b=browser();b.run('goWorld("village");for(let i=0;i<4;i++)World.work(world,profile);goWorld("tavern");spendTime(()=>0);selectEncounterOffer("cash",5);openEncounter()');
+ assert.equal(b.els.get('matchView').getAttribute('data-time'),'evening');
+ const before=b.run('profile.coins');
+ b.run('finishSettlement("player")');b.els.get('rollBtn').onclick();
+ assert.equal(b.run('profile.coins'),before+5);assert.equal(b.run('world.slot'),5);
+ assert.equal(b.els.get('tavernIntro').textContent,'모두가 집으로 돌아간 것 같다.');
+ assert.equal(b.els.get('meetBtn').hidden,true);
+});
+test('the compact match guidance preserves invalid selection feedback and no longer repeats all action instructions',()=>{
+ const b=browser();encounter(b,'oswin');assert.equal(b.els.get('hint').hidden,true);
+ keyboardChoice(b,[1,2,3,5]);b.key('2');
+ assert.equal(b.els.get('hint').textContent,'점수가 되는 조합이 아니다.');
+ assert.equal(b.els.get('hint').hidden,false);assert.equal(b.els.get('bankBtn').disabled,true);
+ b.key('2');b.key('1');
+ assert.equal(b.els.get('hint').hidden,true);assert.equal(b.els.get('bankBtn').disabled,false);
 });

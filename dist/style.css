@@ -185,3 +185,8 @@ main{max-width:1500px;margin:0 auto;padding:30px clamp(16px,4vw,60px);display:gr
  .match-view .wager-strip strong{font-size:11px}
  .match-view .table-settings{justify-content:space-between}
 }
+
+/* v0.6.1 — concise scene narration, without empty status containers. */
+#tavernIntro{font-size:16px;line-height:1.65;font-style:italic;color:#e5cda9;margin:0}
+.world-message:not(.good):not(.bad){color:#c9b697;font-style:italic}
+.world-rest:has(#worldMessage[hidden]){padding-bottom:0}

@@ -39,7 +39,7 @@ let profile=loaded.profile,world=loaded.world;
 function save(){try{const match=state.phase==='lobby'||state.phase==='done'?null:{...state,selection:[...state.selection]};localStorage.setItem(STORAGE,JSON.stringify({profile,world,match}));}catch{}}
 
 function newState(match=0){
- return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,logs:[],message:'대결을 시작하면 주사위를 던집니다.',messageKind:'',pendingDice:null,reaction:null,receipt:null};
+ return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,reaction:null,receipt:null};
 }
 function restoreMatch(data){
  if(!data||!data.terms||!World.NPCS[data.opponentId]||!['ready','rolling','choosing','ai-ready','ai-choice','banked','bust','prize'].includes(data.phase)||!['player','ai'].includes(data.side))return newState();
@@ -127,7 +127,7 @@ function offerAssets(id,offer){
  const rival=world.accounts[id];
  if(offer.mode==='dice')return '나: '+Core.special(profile.deck).map(t=>TYPES[t].name).join(' · ')+' / '+World.NPCS[id].name+': '+Core.special(rival.deck).map(t=>TYPES[t].name).join(' · ')+' (승자가 상대 주사위 1개를 선택)';
  if(offer.mode==='badge')return '나: '+TOKENS[profile.token].name+' / '+World.NPCS[id].name+': '+TOKENS[rival.token].name;
- return offer.stake?'양쪽이 각각 '+offer.stake+'동전을 건다.':'판돈 없음 · 승리하면 5동전';
+ return offer.stake?'각자 '+offer.stake+'동전':'판돈 없음 · 승리하면 5동전';
 }
 function target(){return state.terms?.target||Core.targetFor('cash',0);}
 function equippedBadge(side){return state.terms&&state.phase!=='lobby'&&state.phase!=='done'?state.terms.badges[side]:(side==='player'?profile.token:profile.rival.token);}
@@ -211,7 +211,7 @@ function renderLoadout(){
  const l=$('loadoutDice');l.replaceChildren();
  profile.deck.forEach((t,i)=>{let w=document.createElement('div');w.className='equip-preview';w.append(cubeNode(t,[1,5,3,4,5,6][i]));let s=document.createElement('span');s.textContent=TYPES[t].name;w.append(s);l.append(w)});
  const token=TOKENS[profile.token];
- $('activeToken').textContent=token?.name||'장착 없음';$('tokenDesc').textContent=token?.desc||'주사위함에서 징표를 장착할 수 있습니다.';
+ $('activeToken').textContent=token?.name||'장착 없음';$('tokenDesc').textContent=token?.desc||'';
  $('rivalCoins').textContent=profile.rival.coins+' 동전';
  $('rivalTitle').textContent=rivalName()+'의 편성';$('rivalName').textContent=rivalName();setPortrait($('matchPortrait'),npcId());
  $('wagerRivalName').textContent=rivalName();
@@ -255,12 +255,16 @@ function renderUI(){
  $('bankBtn').disabled=!(choosing&&valid);$('autoBtn').disabled=!choosing;
  const tokenId=equippedBadge('player'),token=TOKENS[tokenId];
  $('tokenBtn').disabled=!token||state.tokenUsed.player||state.side!=='player'||(rerollBadge(tokenId)?!(choosing&&selected===1):!(ready||choosing));
- $('tokenBtn').textContent=!token?'징표 없음':state.armed.player?'✦ 활성화됨':state.tokenUsed.player?'✦ 사용 완료':'✦ 징표 사용';$('tokenBtn').title=token?.desc||'장착된 징표가 없습니다.';
+ $('tokenBtn').textContent=!token?'징표 없음':state.armed.player?'✦ 활성화됨':state.tokenUsed.player?'✦ 사용 완료':'✦ 징표 사용';$('tokenBtn').title=token?.desc||'징표 없음';
  $('leaveMatch').hidden=true;
  $('resultPanel').hidden=state.phase!=='done';
- let hint=state.phase==='done'?'':lobby?'대결 조건을 대화에서 선택하세요.':state.phase==='prize'?'획득할 특수 주사위를 선택하세요.':state.side==='ai'?(state.scores.player>=state.terms.target?'동일 턴을 위한 '+rivalName()+'의 응수 차례입니다.':rivalName()+'(이)가 차례를 진행하고 있습니다.'):state.phase==='banked'?'점수를 확정했습니다.':ready?'Space로 주사위를 던져 차례를 시작하세요.':choosing?(selected?(valid?'선택한 주사위를 확정하거나 보관하고 남은 주사위를 다시 던지세요.':'선택한 주사위 전부가 점수 조합을 이루어야 합니다.'):'점수가 되는 주사위를 클릭하거나 숫자 1~6으로 선택하세요.'):'주사위가 멈출 때까지 기다려 주세요.';
- if(choosing)hint+=' · Space 다시 던지기 / Enter 점수 확정';
- if(state.armed.player)hint+=' · '+TOKENS[state.armed.player].name+' 활성화 중';
+ // Short contextual guidance; the table controls themselves show key bindings.
+ let hint='';
+ if(choosing&&selected&&!valid)hint='점수가 되는 조합이 아니다.';
+ else if(choosing&&!selected)hint='숫자 1–6 · 선택/해제';
+ else if(state.phase==='prize')hint='주사위 하나를 고르자.';
+ if(state.armed.player&&state.phase!=='done')hint+=(hint?' · ':'')+TOKENS[state.armed.player].name+' 활성화';
+ $('hint').hidden=!hint;
  $('hint').textContent=hint;
 }
 function redraw(){renderDice();renderUI();save()}
@@ -268,7 +272,7 @@ function startMatch(){
  const encounter=world.encounter;
  if(state.phase!=='lobby'||inMatchView||world.place!=='tavern'||!encounter||encounter.started)return false;
  const id=encounter.npcId,offer=encounter.offer;
- if(!validOffer(id,offer)){worldMessage('현재 가능한 내기를 다시 선택하세요.','bad');renderWorld();return false;}
+ if(!validOffer(id,offer)){worldMessage('지금은 그 내기를 할 수 없다.','bad');renderWorld();return false;}
  const {mode,stake}=offer;let terms;
  try{terms=Core.makeTerms(profile,world.accounts[id],mode,stake,TOKENS);World.start(world)}
  catch(e){worldMessage(e.message,'bad');renderWorld();return false;}
@@ -279,14 +283,14 @@ function startMatch(){
  if(window.Image){const preloader=new window.Image();preloader.src='assets/characters/reactions/'+id+'-concerned.webp';}
  renderLoadout();renderMatchScene();
  log('대결 시작 · '+rivalName()+' · '+MODE_LABELS[mode]+' · '+terms.target.toLocaleString('ko-KR')+'점');
- notice('컵을 흔들어 첫 주사위를 던지세요.');redraw();syncNav();return true;
+ notice('컵이 놓여 있다.');redraw();syncNav();return true;
 }
 
 function beginSide(side){
  state.reaction=null;state.side=side;state.phase=side==='player'?'ready':'ai-ready';state.points=0;state.held=[];state.dice=[];state.selection=new Set();
- if(side==='player'){state.round++;notice(state.overtime?'연장 '+state.overtime+'라운드 · 당신의 차례입니다.':'당신의 차례입니다.');}
+ if(side==='player'){state.round++;notice(state.overtime?'아직 승부가 나지 않았다.':'내 차례.');}
  else{
-  notice(state.scores.player>=state.terms.target?rivalName()+'의 응수 차례입니다.':rivalName()+'의 차례입니다.');
+  notice(state.scores.player>=state.terms.target?rivalName()+'의 응수.':rivalName()+'의 차례.');
   if(AI.beforeTurn(npc(),aiContext()))armAiBadge('retry');
  }
  redraw();
@@ -306,7 +310,7 @@ async function roll(types,only=null){
  const match=state.match;if(!state.reaction?.event.endsWith('Hot'))state.reaction=null;state.phase='rolling';state.rollCount=only===null?types.length:state.dice.length;state.selection.clear();
  // Persist the outcome before animation so refreshing does not reroll the dice.
  state.pendingDice=only===null?diceFor(types):state.dice.map((d,i)=>i===only?{...d,value:rollValue(d.type),rot:Math.round((Math.random()-.5)*24)}:d);
- notice('주사위를 섞는 중…');redraw();
+ notice('컵을 흔드는 중…');redraw();
  $('cup').classList.remove('shaking');void $('cup').offsetWidth;$('cup').classList.add('shaking');sound('shake');
  await wait(640);if(state.match!==match||state.phase!=='rolling')return;
  state.dice=state.pendingDice;renderDice(true,only);renderUI();sound('clack');
@@ -325,16 +329,16 @@ function resolveRoll(){
  if(!choices.length){
   if(state.armed[side]==='retry'){
    state.armed[side]=null;
-   notice('재기의 인장! 파클 무효 · 다시 던집니다.','good');log((side==='player'?'나':rivalName())+' · 재기의 인장으로 파클 무효','good');
+   notice('재기의 인장 · 파클 무효','good');log((side==='player'?'나':rivalName())+' · 재기의 인장으로 파클 무효','good');
    // Generate and checkpoint the replacement roll immediately.
    return roll(state.dice.map(d=>d.type));
   }
-  state.armed[side]=null;state.phase='bust';react(side+'Bust');notice('파클! 이번 차례의 '+state.points+'점을 잃었습니다.','bad');
+  state.armed[side]=null;state.phase='bust';react(side+'Bust');notice(state.points?'파클 · −'+state.points.toLocaleString('ko-KR')+'점':'파클','bad');
   log((side==='player'?'나':rivalName())+' · 파클 ('+state.points+'점 소멸)','bad');state.points=0;redraw();later(switchTurn,1450);return;
  }
  state.reaction=null;
  if(choices[0].score>=1000)react(side+'Big');
- state.phase=side==='player'?'choosing':'ai-choice';notice(side==='player'?'점수가 되는 눈을 골라 보관하세요.':rivalName()+'(이)가 점수 조합을 고르는 중…');redraw();
+ state.phase=side==='player'?'choosing':'ai-choice';notice(side==='player'?'점수가 되는 눈을 고르자.':rivalName()+'의 선택…');redraw();
  if(side==='ai')later(()=>aiChoose(choices),830);
 }
 function bank(){
@@ -388,7 +392,7 @@ function endMatch(side){
  if(state.phase==='done'||state.phase==='prize')return;
  state.winner=side;react(side+'Win');
  if(state.terms.mode==='dice'&&side==='player'){
-  state.phase='prize';notice('승리! 획득할 특수 주사위를 선택하세요.','good');redraw();openModal('prize');return;
+  state.phase='prize';notice('승리 · 주사위 선택','good');redraw();openModal('prize');return;
  }
  const choice=state.terms.mode==='dice'?Core.prizeOptions(state.terms,side).sort((a,b)=>TYPES[b].price-TYPES[a].price)[0]:null;
  finishSettlement(side,choice);
@@ -405,7 +409,7 @@ function finishSettlement(side,choice=null){
  const names=[...result.dice.map(t=>TYPES[t].name),...result.badges.map(t=>TOKENS[t].name)];
  const amount=win?result.coins:-result.coins;
  const reward=names.length?names.join(' · ')+(win?' 획득':' 상실'):(amount>0?'+':'')+amount+' 동전';
- notice(win?'승리!':'패배. 다음 대결을 준비하세요.',win?'good':'bad');log((win?'승리 · ':'패배 · ')+reward,win?'good':'bad');
+ notice(win?'승리':'패배',win?'good':'bad');log((win?'승리 · ':'패배 · ')+reward,win?'good':'bad');
  state.receipt={win,amount,reward,dice:result.dice,badges:result.badges};
  // A prize selection is the only modal involved; on settlement the player
  // remains at the table and sees the actual transfer once, never re-settles.
@@ -508,15 +512,15 @@ function openModal(type,data={}){
  if(state.phase==='prize'&&type!=='prize')return;modalType=type;$('modalOverlay').hidden=false;$('closeModal').hidden=type==='prize';let body=$('modalBody');body.replaceChildren();
  document.querySelectorAll('.header nav .nav').forEach(n=>n.classList.remove('active'));const nav={collection:'collectionNav',shop:'shopNav',rules:'rulesNav'}[type]||'tableNav';$(nav).classList.add('active');
  if(type==='collection'){
-  modalHeader('나의 주사위함','COLLECTION');let p=document.createElement('p');p.textContent=unlocked()?'기본 주사위를 특수 주사위로 교체해 6개를 편성하세요. 막대는 각 눈의 상대적인 확률입니다.':'대결 중에는 편성을 변경할 수 없습니다.';body.append(p);
+  modalHeader('나의 주사위함','COLLECTION');let p=document.createElement('p');p.textContent=unlocked()?'주사위 6개 · 눈별 상대 확률':'대결 중에는 편성을 바꿀 수 없다.';body.append(p);
   let deck=div('deck-summary');for(let [t,count] of Object.entries(equipCounts())){let s=document.createElement('span');s.textContent=TYPES[t].name+' × '+count;deck.append(s)}body.append(deck);
   let g=div('inventory-grid');for(let t of Object.keys(TYPES).filter(t=>profile.owned[t]))g.append(itemCard(t,false));body.append(g);
-  let heading=document.createElement('h3');heading.textContent='징표 · 한 판에 한 번';body.append(heading);let tokens=div('inventory-grid');for(let id of new Set(profile.tokens))tokens.append(tokenCard(id,false));if(!profile.tokens.length)tokens.append(div('item-detail','보유 징표 없음 · 상인에게서 구매할 수 있습니다.'));body.append(tokens);
+  let heading=document.createElement('h3');heading.textContent='징표 · 한 판에 한 번';body.append(heading);let tokens=div('inventory-grid');for(let id of new Set(profile.tokens))tokens.append(tokenCard(id,false));if(!profile.tokens.length)tokens.append(div('item-detail','보유한 징표 없음'));body.append(tokens);
  }else if(type==='shop'){closeModal();goWorld('shop');return;
  }else if(type==='rules'){
-  modalHeader('파클 규칙','HOW TO PLAY');body.innerHTML='<p>주사위 6개로 시작합니다. 점수가 되는 눈을 하나 이상 골라 보관하고, 남은 주사위를 다시 던지거나 현재 차례의 점수를 확정할 수 있습니다.</p><p><strong>파클:</strong> 새로 던진 주사위에서 점수가 되는 눈이 하나도 없으면 이번 차례의 모든 점수를 잃고 차례가 넘어갑니다. 이미 확정한 점수는 잃지 않습니다.</p><p><strong>뜨거운 주사위:</strong> 6개를 모두 점수 조합에 사용하면 6개를 다시 굴릴 수 있습니다. 점수 확정을 선택하는 것도 가능합니다.</p><p><strong>승리:</strong> 목표 점수는 내기 조건에 따라 달라집니다. 양측이 같은 횟수의 차례를 마쳤을 때만 판정하며, 목표 점수에 도달한 라운드 종료 시 더 높은 점수가 승리합니다. 동점이면 연장전을 반복합니다.</p><p><strong>내기:</strong> 동전 내기는 판돈을, 특수 주사위 내기는 패자의 장착 특수 주사위 중 1개를, 징표 내기는 패자가 장착한 일반 징표를 승자가 획득합니다. 연습 승리 시 5동전을 받습니다.</p><h3>점수 조합</h3><div class="rule-list"><div><span>1 하나</span><strong>100점</strong></div><div><span>5 하나</span><strong>50점</strong></div><div><span>1 세 개</span><strong>1,000점</strong></div><div><span>같은 눈 세 개</span><strong>눈 × 100점</strong></div><div><span>같은 눈 4개</span><strong>트리플 × 2</strong></div><div><span>같은 눈 5개</span><strong>트리플 × 4</strong></div><div><span>같은 눈 6개</span><strong>트리플 × 8</strong></div><div><span>1–6 스트레이트</span><strong>1,500점</strong></div><div><span>세 쌍 (서로 다른 눈)</span><strong>1,500점</strong></div><div><span>트리플 2개</span><strong>2,500점</strong></div></div><p>선택한 주사위는 모두 조합을 구성해야 합니다. 예를 들어 1, 5, 2를 한꺼번에 선택할 수 없지만 1과 5만 선택하면 150점입니다. 특수 주사위의 확률은 주사위함에서 확인할 수 있고, 장착한 징표는 한 판에 한 번 쓸 수 있습니다.</p><h3>단축키</h3><div class="rule-list"><div><span>왼쪽부터 주사위 선택</span><strong>1–6</strong></div><div><span>던지기 / 보관 후 다시 던지기</span><strong>Space</strong></div><div><span>점수 확정</span><strong>Enter</strong></div><div><span>점수 자동 선택</span><strong>A</strong></div><div><span>징표 사용</span><strong>Q</strong></div></div>';
+  modalHeader('파클 규칙','HOW TO PLAY');body.innerHTML='<p>주사위 6개로 시작합니다. 점수가 되는 눈을 하나 이상 골라 보관하고, 남은 주사위를 다시 던지거나 현재 차례의 점수를 확정할 수 있습니다.</p><p><strong>파클:</strong> 새로 던진 주사위에서 점수가 되는 눈이 하나도 없으면 이번 차례의 모든 점수를 잃고 차례가 넘어갑니다. 이미 확정한 점수는 잃지 않습니다.</p><p><strong>뜨거운 주사위:</strong> 6개를 모두 점수 조합에 사용하면 6개를 다시 굴릴 수 있습니다. 점수 확정을 선택하는 것도 가능합니다.</p><p><strong>승리:</strong> 목표 점수는 내기 조건에 따라 달라집니다. 양측이 같은 횟수의 차례를 마쳤을 때만 판정하며, 목표 점수에 도달한 라운드 종료 시 더 높은 점수가 승리합니다. 동점이면 연장전을 반복합니다.</p><p><strong>내기:</strong> 동전 내기는 판돈을, 특수 주사위 내기는 패자의 장착 특수 주사위 중 1개를, 징표 내기는 패자가 장착한 일반 징표를 승자가 획득합니다. 연습 승리 시 5동전을 받습니다.</p><h3>점수 조합</h3><div class="rule-list"><div><span>1 하나</span><strong>100점</strong></div><div><span>5 하나</span><strong>50점</strong></div><div><span>1 세 개</span><strong>1,000점</strong></div><div><span>같은 눈 세 개</span><strong>눈 × 100점</strong></div><div><span>같은 눈 4개</span><strong>트리플 × 2</strong></div><div><span>같은 눈 5개</span><strong>트리플 × 4</strong></div><div><span>같은 눈 6개</span><strong>트리플 × 8</strong></div><div><span>1–6 스트레이트</span><strong>1,500점</strong></div><div><span>세 쌍 (서로 다른 눈)</span><strong>1,500점</strong></div><div><span>트리플 2개</span><strong>2,500점</strong></div></div><p>선택한 주사위는 모두 조합을 구성해야 합니다. 예를 들어 1, 5, 2를 한꺼번에 선택할 수 없지만 1과 5만 선택하면 150점입니다. 특수 주사위의 확률은 주사위함에서 확인할 수 있고, 장착한 징표는 한 판에 한 번 쓸 수 있습니다.</p><h3>마을 생활</h3><p>하루에는 시간 칸이 5개 있습니다. 선술집에서 손님을 기다리거나 마을 일을 도우면 1칸을 씁니다. 마을 일의 보수는 5동전입니다. 한 번 만나거나 거절한 손님은 그날 다시 나오지 않습니다. 마지막 만남은 저녁 장면에서 진행되며, 하룻밤 묵으면 다음 날이 됩니다.</p><h3>단축키</h3><div class="rule-list"><div><span>왼쪽부터 주사위 선택</span><strong>1–6</strong></div><div><span>던지기 / 보관 후 다시 던지기</span><strong>Space</strong></div><div><span>점수 확정</span><strong>Enter</strong></div><div><span>점수 자동 선택</span><strong>A</strong></div><div><span>징표 사용</span><strong>Q</strong></div></div>';
  }else if(type==='prize'){
-  modalHeader('승리 · 주사위 선택','PRIZE');body.append(div('prize-line','“'+(state.reaction?.line||REACTIONS[npcId()].playerWin)+'”'),div('item-detail',rivalName()+'(이)가 이번 대결에 장착한 특수 주사위 중 하나를 선택하세요.'));
+  modalHeader('승리 · 주사위 선택','PRIZE');body.append(div('prize-line','“'+(state.reaction?.line||REACTIONS[npcId()].playerWin)+'”'),div('item-detail','가져갈 주사위 하나를 고르자.'));
   const grid=div('inventory-grid');
   for(const id of Core.prizeOptions(state.terms,'player')){
    const card=div('item-card'),top=div('item-top');top.append(cubeNode(id,id==='jade'?5:1),div('item-name',TYPES[id].name));card.append(top,div('item-detail',TYPES[id].desc),button('이 주사위 획득',()=>{if(state.phase==='prize')finishSettlement('player',id)},false,'control'));grid.append(card);
@@ -534,7 +538,7 @@ function syncNav(){
  const key=inMatchView?'tableNav':({village:'worldNav',tavern:'tableNav',shop:'shopNav'}[world.place]||'worldNav');
  $(key).classList.add('active');for(const id of ['worldNav','tableNav','shopNav'])$(id).disabled=!unlocked();
 }
-function worldMessage(text,kind=''){$('worldMessage').textContent=text;$('worldMessage').className='world-message '+kind;}
+function worldMessage(text,kind=''){$('worldMessage').textContent=text;$('worldMessage').hidden=!text;$('worldMessage').className='world-message '+kind;}
 function selectEncounterOffer(mode,stake){
  const e=world.encounter;
  if(!e||e.started||inMatchView||world.place!=='tavern'||!validOffer(e.npcId,{mode,stake}))return false;
@@ -558,7 +562,7 @@ function renderEncounter(e){
    b.append(div('dialogue-line',offerLine(offer)),div('dialogue-meta',Core.targetFor(offer.mode,offer.stake).toLocaleString('ko-KR')+'점'));
    b.addEventListener('click',()=>selectEncounterOffer(offer.mode,offer.stake));list.append(b);
   }
-  if(!choices.length)list.append(div('world-description','지금은 서로 걸 수 있는 내기가 없다.'));
+  if(!choices.length)list.append(div('world-description','지금은 걸 만한 것이 없다.'));
  }
  $('offerReview').hidden=!selected;
  $('challengeBtn').disabled=!selected||e.started;
@@ -568,20 +572,43 @@ function renderEncounter(e){
   $('offerAssets').textContent=offerAssets(e.npcId,selected);
  }
 }
+const TAVERN_ATMOSPHERE=[
+ '오스윈이 장작불을 피워 두었다.',
+ '문틈으로 아침 공기가 스며든다.',
+ '선술집에 잔 부딪히는 소리가 울린다.',
+ '테이블에 빈자리가 보인다.',
+ '창밖으로 저녁 햇살이 기울었다.',
+ '모두가 집으로 돌아간 것 같다.'
+];
+const VILLAGE_ATMOSPHERE=[
+ '밀밭 너머로 아침 해가 떠오른다.',
+ '마을이 조금씩 분주해진다.',
+ '햇살이 지붕 위로 쏟아진다.',
+ '밀밭에 늦은 빛이 내려앉는다.',
+ '저녁을 알리는 종소리가 들린다.',
+ '마을의 창에 하나둘 불이 꺼진다.'
+];
 function renderWorld(){
  const place=world.place,encounter=world.encounter,slot=World.sceneSlot(world);
  const scene=paintScene($('worldIllustration'),place,slot);
- $('dayLabel').textContent=world.day+'일차';$('dayTime').textContent=slot>=World.SLOTS?'밤 · 하루 종료':scene.time;
+ $('dayLabel').textContent=world.day+'일차';$('dayTime').textContent=scene.time;
  $('remainingSlots').textContent=(World.SLOTS-world.slot)+' / '+World.SLOTS;
  $('hourSlots').replaceChildren();
  for(let i=0;i<World.SLOTS;i++){const cell=div('hour-dot'+(i<world.slot?' spent':''));cell.title=World.TIMES[i];$('hourSlots').append(cell)}
  $('worldTitle').textContent=place==='tavern'?'오스윈의 선술집':place==='shop'?'마르타의 잡화점':'브램필드';
- $('worldSub').textContent=place==='tavern'?'장작불과 따뜻한 술이 있는 마을 선술집':place==='shop'?'소박한 주사위와 마을의 잡화가 놓인 작은 가게':'밀밭과 목조 가옥이 이어진 작은 농촌 마을';
+ $('worldSub').hidden=place==='tavern';
+ $('worldSub').textContent=place==='shop'?(slot>=World.SLOTS?'마르타가 등잔불 곁에 물건을 펼쳐 두었다.':'선반에 주사위와 징표가 놓여 있다.'):place==='village'?VILLAGE_ATMOSPHERE[scene.slot]:'';
  $('worldPortrait').hidden=$('worldForeground').hidden=!encounter||place!=='tavern';
  $('villageActions').hidden=place!=='village';$('tavernActions').hidden=place!=='tavern';$('shopPanel').hidden=place!=='shop';
- $('workBtn').disabled=!World.canSpend(world);
+ const night=!encounter&&world.slot>=World.SLOTS;
+ $('workBtn').disabled=!World.canSpend(world);$('workBtn').hidden=night;
  const meeting=!!encounter&&place==='tavern';
- $('meetBtn').disabled=!World.canSpend(world);$('meetBtn').hidden=meeting;$('tavernIntro').hidden=meeting;$('encounterCard').hidden=!meeting;
+ $('meetBtn').disabled=!World.canSpend(world);$('meetBtn').hidden=meeting||night;
+ $('tavernIntro').textContent=TAVERN_ATMOSPHERE[scene.slot];$('tavernIntro').hidden=meeting;
+ $('encounterCard').hidden=!meeting;
+ // At the end of the day, leave the quiet scene and the rest action alone.
+ if(place==='tavern'&&night)worldMessage('');
+
  if(meeting)renderEncounter(encounter);
  $('shopItems').replaceChildren();
  if(place==='shop')for(const [id,item] of Object.entries(World.SHOP))$('shopItems').append(item.badge?tokenCard(id,true):itemCard(id,true));
@@ -603,14 +630,14 @@ function spendTime(rng=Math.random){
 }
 function purchase(id){
  if(!unlocked()||world.place!=='shop')return;
- try{World.buy(world,profile,id);worldMessage((TYPES[id]||TOKENS[id]).name+' 구매 완료.','good');renderWorld();renderLoadout()}catch(e){worldMessage(e.message,'bad')}
+ try{const price=World.buy(world,profile,id);worldMessage('마르타가 물건을 건넸다. · '+(TYPES[id]||TOKENS[id]).name+' −'+price+'동전','good');renderWorld();renderLoadout()}catch(e){worldMessage(e.message,'bad')}
 }
 $('tableNav').onclick=()=>goWorld('tavern');$('worldNav').onclick=()=>goWorld('village');$('collectionNav').onclick=()=>openModal('collection');$('deckBtn').onclick=()=>openModal('collection');$('shopNav').onclick=()=>goWorld('shop');$('rulesNav').onclick=()=>openModal('rules');$('rulesBtn').onclick=()=>openModal('rules');$('closeModal').onclick=closeModal;$('modalOverlay').onclick=e=>{if(e.target===$('modalOverlay'))closeModal()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modalType){e.preventDefault();closeModal();return}handleMatchKey(e)});
 $('visitTavern').onclick=()=>goWorld('tavern');$('visitShop').onclick=()=>goWorld('shop');
 $('meetBtn').onclick=()=>spendTime();$('challengeBtn').onclick=openEncounter;$('changeOfferBtn').onclick=clearEncounterOffer;
-$('declineBtn').onclick=()=>{try{World.decline(world);worldMessage('다음 손님을 기다릴 수 있습니다.');renderWorld()}catch(e){worldMessage(e.message,'bad')}};
-$('workBtn').onclick=()=>{try{World.work(world,profile);worldMessage('마을 일을 도와 5동전을 받았습니다.','good');renderWorld()}catch(e){worldMessage(e.message,'bad')}};
-$('restBtn').onclick=()=>{try{World.rest(world);goWorld('village');worldMessage('새로운 하루가 시작되었습니다.','good')}catch(e){worldMessage(e.message,'bad')}};
+$('declineBtn').onclick=()=>{try{World.decline(world);worldMessage('손님이 자리를 떠났다.');renderWorld()}catch(e){worldMessage(e.message,'bad')}};
+$('workBtn').onclick=()=>{try{World.work(world,profile);worldMessage('일삯으로 5동전을 받았다.','good');renderWorld()}catch(e){worldMessage(e.message,'bad')}};
+$('restBtn').onclick=()=>{try{World.rest(world);goWorld('village')}catch(e){worldMessage(e.message,'bad')}};
 $('leaveMatch').onclick=()=>goWorld('tavern');
 
 function resume(){

@@ -15,20 +15,20 @@
 </header>
 <main id="worldView" class="world-view">
   <div class="world-top">
-    <div><div class="overline">BRAMFIELD</div><h2 id="worldTitle">브램필드</h2><p id="worldSub">밀밭과 목조 가옥이 이어진 작은 농촌 마을</p></div>
+    <div><div class="overline">BRAMFIELD</div><h2 id="worldTitle">브램필드</h2><p id="worldSub">밀밭 너머로 아침 해가 떠오른다.</p></div>
     <section class="time-panel" aria-label="현재 시간"><div class="time-row"><strong id="dayLabel">1일차</strong><span id="dayTime">아침</span></div><div id="hourSlots" class="hour-slots"></div><div class="time-row sub"><span>남은 시간 <b id="remainingSlots">5 / 5</b></span></div></section>
   </div>
   <div class="world-layout">
     <div id="worldIllustration" class="world-illustration"><div id="worldArt" class="world-art" role="img" aria-label="브램필드 지역 일러스트"></div><img id="worldPortrait" class="character-art world-portrait" alt="" hidden><div id="worldForeground" class="tavern-foreground" aria-hidden="true" hidden></div></div>
     <section class="world-panel">
       <div id="villageActions" class="world-actions">
-        <button id="visitTavern" class="place-button"><strong>오스윈의 선술집</strong><span>시간을 보내며 손님을 만난다</span></button>
-        <button id="visitShop" class="place-button"><strong>마르타의 잡화점</strong><span>지역 한정 주사위와 징표를 구매한다</span></button>
-        <button id="workBtn" class="place-button"><strong>마을 일 돕기</strong><span>시간 1칸 · 5동전 획득</span></button>
+        <button id="visitTavern" class="place-button"><strong>오스윈의 선술집</strong><span>장작불과 주사위</span></button>
+        <button id="visitShop" class="place-button"><strong>마르타의 잡화점</strong><span>주사위와 징표</span></button>
+        <button id="workBtn" class="place-button"><strong>마을 일 돕기</strong><span>시간 1칸 · +5동전</span></button>
       </div>
       <div id="tavernActions" hidden class="world-actions">
-        <p id="tavernIntro" class="world-description">이곳에서 시간을 보내면 선술집에 들른 손님을 만날 수 있습니다. 만남에 시간 1칸이 필요하며, 같은 손님은 하루 한 번만 만날 수 있습니다.</p>
-        <button id="meetBtn" class="primary world-button">시간 보내기 · 1칸</button>
+        <p id="tavernIntro" class="world-description">오스윈이 장작불을 피워 두었다.</p>
+        <button id="meetBtn" class="primary world-button">손님을 기다리기 · 1칸</button>
         <div id="encounterCard" class="encounter-card" hidden>
           <div class="encounter-person"><h3 id="encounterName"></h3><span id="encounterRole"></span></div>
           <blockquote id="encounterLine"></blockquote>
@@ -37,13 +37,13 @@
           <div id="offerReview" class="offer-review" hidden>
             <div class="offer-summary"><strong id="offerTitle"></strong><span id="offerTarget"></span></div>
             <div id="offerAssets" class="offer-assets"></div>
-            <div class="encounter-buttons"><button id="challengeBtn" class="primary world-button">좋아, 시작하지.</button><button id="changeOfferBtn" class="secondary world-button">다른 내기를 제안한다.</button></div>
+            <div class="encounter-buttons"><button id="challengeBtn" class="primary world-button">좋아, 시작하지.</button><button id="changeOfferBtn" class="secondary world-button">다른 내기는 어때?</button></div>
           </div>
           <button id="declineBtn" class="dialogue-choice dialogue-decline"><span>다음에 하지.</span></button>
         </div>
       </div>
-      <div id="shopPanel" hidden><h3>판매 물품</h3><p class="world-description">브램필드에서 구할 수 있는 한정된 물품입니다. 구매하면 남은 재고와 소지금이 변경됩니다.</p><div id="shopItems" class="inventory-grid"></div></div>
-      <div class="world-rest"><button id="restBtn" class="secondary world-button">휴식 · 다음 날</button><p id="worldMessage" class="world-message" role="status" aria-live="polite"></p></div>
+      <div id="shopPanel" hidden><h3>판매 물품</h3><div id="shopItems" class="inventory-grid"></div></div>
+      <div class="world-rest"><button id="restBtn" class="secondary world-button" title="다음 날로 넘어가기" aria-label="하룻밤 묵기 · 다음 날">하룻밤 묵기</button><p id="worldMessage" hidden class="world-message" role="status" aria-live="polite"></p></div>
     </section>
   </div>
 </main>
@@ -68,7 +68,7 @@
       <section class="tray" aria-label="주사위 테이블">
         <div class="tray-engraving top-engraving">✧　　THE EMBER TABLE　　✧</div><div class="tray-corner tl">✥</div><div class="tray-corner tr">✥</div><div class="tray-corner bl">✥</div><div class="tray-corner br">✥</div>
         <div class="tray-top"><div><div class="tray-caption">이번 차례</div><div class="turn-total" id="turnPoints">0 <small>점</small></div></div><div class="throw-info"><span class="tray-caption">굴릴 수 있는 주사위</span><strong id="diceCount">6 / 6</strong></div></div>
-        <div id="notice" class="notice" role="status">대결을 시작하면 주사위를 던집니다.</div>
+        <div id="notice" class="notice" role="status">컵이 놓여 있다.</div>
         <div id="cup" class="cup" aria-hidden="true"><div class="cup-inner"></div><div class="cup-band"></div><div class="cup-seam"></div><div class="cup-brand">✦</div></div>
         <div id="diceArea" class="dice-area" aria-label="굴린 주사위"></div>
         <div id="resultPanel" class="table-result" hidden></div>
@@ -79,7 +79,7 @@
       <div class="utility"><button id="autoBtn" data-shortcut="A" aria-keyshortcuts="A" class="secondary" disabled>점수 자동 선택</button><button id="tokenBtn" data-shortcut="Q" aria-keyshortcuts="Q" class="secondary token-btn" disabled>✦ 징표 사용</button></div>
       <div class="main-actions"><button id="rollBtn" data-shortcut="Space" aria-keyshortcuts="Space" class="primary">대결 시작</button><button id="bankBtn" data-shortcut="Enter" aria-keyshortcuts="Enter" class="bank" disabled>점수 확정</button></div>
     </div>
-    <div class="turn-hint" id="hint" aria-live="polite">주사위를 던져 차례를 시작하세요.</div>
+    <div class="turn-hint" id="hint" aria-live="polite"></div>
   </section>
   <details id="matchDetails" class="match-details"><summary>양측 주사위 · 징표 · 점수표</summary><aside class="sidebar">
     <section class="side-card loadout"><div class="sec-head"><h3>나의 주사위</h3><button class="text-button" id="deckBtn">편성</button></div><p class="side-sub">현재 장착된 6개</p><div id="loadoutDice" class="loadout-dice"></div>
@@ -89,7 +89,7 @@
     <section class="side-card"><div class="sec-head"><h3>점수표</h3><button class="text-button" id="rulesBtn">전체 규칙</button></div><div class="score-list"><div><span><i class="mini-face one">⚀</i> 1</span><strong>100</strong></div><div><span><i class="mini-face">⚄</i> 5</span><strong>50</strong></div><div><span>1 × 3</span><strong>1,000</strong></div><div><span>같은 눈 × 3</span><strong>눈 × 100</strong></div><div><span>같은 눈 × 4 / 5 / 6</span><strong>2 / 4 / 8배</strong></div><div><span>1–6 / 3쌍</span><strong>1,500</strong></div><div><span>트리플 2개</span><strong>2,500</strong></div></div></section>
   </aside></details>
 </main>
-<footer><span>잿불의 주사위</span><span>가상 동전 · 로컬 저장 · v0.6.0</span></footer>
+<footer><span>잿불의 주사위</span><span>가상 동전 · 로컬 저장 · v0.6.1</span></footer>
 </div>
 <div id="modalOverlay" class="overlay" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-header"><div><div class="overline" id="modalSub"></div><h2 id="modalTitle"></h2></div><button id="closeModal" class="close" aria-label="닫기">×</button></div><div id="modalBody"></div></section></div>
 <script src="core.js"></script>
