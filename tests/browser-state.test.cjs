@@ -617,14 +617,17 @@ test('A and the auto button toggle between best selection and clearing any selec
 });
 test('equipped badge props are absent without equipment, and reflect activation and use',()=>{
  const b=browser();gear(b);encounter(b,'felix');
- const mine=b.els.get('tokenBtn'),rival=b.els.get('rivalTableBadge');
+ const mine=b.els.get('playerTableBadge'),rival=b.els.get('rivalTableBadge'),control=b.els.get('tokenBtn');
  assert.equal(mine.hidden,false);assert.equal(mine.getAttribute('data-badge'),'retry');
  assert.equal(rival.hidden,false);assert.equal(rival.getAttribute('data-badge'),'luck');
- assert.equal(mine.disabled,false);assert.equal(mine.getAttribute('data-state'),'ready');
- mine.onclick();assert.equal(b.run('state.armed.player'),'retry');assert.equal(mine.getAttribute('data-state'),'armed');
- assert.equal(mine.disabled,true);b.run('state.armed.player=null;renderUI()');assert.equal(mine.getAttribute('data-state'),'used');
+ assert.equal(control.disabled,false);assert.equal(mine.getAttribute('data-state'),'ready');
+ mine.click();assert.equal(b.run('state.tokenUsed.player'),false);
+ b.key('q',{target:{tagName:'BUTTON',closest:selector=>selector.includes('.actions')}});assert.equal(b.run('state.armed.player'),'retry');assert.equal(mine.getAttribute('data-state'),'armed');
+ assert.equal(control.disabled,true);b.run('state.armed.player=null;renderUI()');assert.equal(mine.getAttribute('data-state'),'used');
  b.run('state.tokenUsed.ai=true;renderUI()');assert.equal(rival.getAttribute('data-state'),'used');
- const c=browser();encounter(c,'oswin');assert.equal(c.els.get('tokenBtn').hidden,true);assert.equal(c.els.get('rivalTableBadge').hidden,true);
+ const c=browser();encounter(c,'oswin');assert.equal(c.els.get('playerTableBadge').hidden,true);assert.equal(c.els.get('rivalTableBadge').hidden,true);
+ assert.equal(c.els.get('tokenBtn').disabled,true);assert.equal(c.els.get('tokenBtn').textContent,'징표 없음');
+ assert.match(html,/<div id="playerTableBadge"[^>]*role="img"/);assert.match(html,/<button id="tokenBtn"[^>]*data-shortcut="Q"/);
 });
 test('pickup moves only loose dice into cup before shaking and throwing; held dice stay',async()=>{
  const b=browser();encounter(b,'oswin');keyboardChoice(b);
@@ -789,4 +792,15 @@ test('legacy save infers completed shifts independently of NPC encounters',()=>{
  const saved=JSON.parse(b.storage.get('ember-farkle-v3'));delete saved.world.workCount;b.storage.set('ember-farkle-v3',JSON.stringify(saved));
  b=browser(b.storage);assert.equal(b.run('world.workCount'),2);assert.equal(b.run('world.slot'),3);assert.equal(b.els.get('workBtn').disabled,true);
  assert.equal(b.run('profile.coins'),60);
+});
+
+test('badge-use button and Q share live eligibility; board prop never activates a badge',()=>{
+ const b=browser();b.run('profile.tokens=["luck"];profile.token="luck"');encounter(b,'oswin');
+ const control=b.els.get('tokenBtn'),prop=b.els.get('playerTableBadge');
+ assert.equal(control.disabled,true);b.key('q');assert.equal(b.run('state.tokenUsed.player'),false);
+ keyboardChoice(b,[1,5,2,3]);assert.equal(control.disabled,true);
+ b.key('1');b.key('2');assert.equal(control.disabled,true);b.key('q');assert.equal(b.run('state.tokenUsed.player'),false);
+ b.key('2');assert.equal(control.disabled,false);prop.click();assert.equal(b.run('state.tokenUsed.player'),false);
+ control.click();assert.equal(b.run('state.tokenUsed.player'),true);assert.equal(prop.getAttribute('data-state'),'used');
+ assert.equal(control.disabled,true);b.key('q');assert.equal(b.run('state.phase'),'rolling');
 });

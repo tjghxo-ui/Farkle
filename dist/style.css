@@ -385,12 +385,7 @@ body:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden]))
 }
 .rival-table-badge{top:9px;transform:rotate(11deg)}
 .player-table-badge{bottom:9px;transform:rotate(-8deg)}
-.player-table-badge:not(:disabled):hover,.player-table-badge:focus-visible{
- filter:brightness(1.18) drop-shadow(0 0 6px #ffdc9ba0) drop-shadow(1px 5px 3px #110a06a0);
- transform:rotate(-3deg) translateY(-3px);
-}
-.player-table-badge:not(:disabled):active{transform:rotate(-8deg) translateY(1px)}
-.table-badge:disabled{opacity:1}
+.table-badge{cursor:default}
 .table-badge[data-state="used"]{opacity:.47;filter:grayscale(.65) brightness(.8) drop-shadow(1px 3px 2px #110a06a0)}
 .table-badge[data-state="armed"]{filter:brightness(1.12) drop-shadow(0 0 6px #f8cb69c9) drop-shadow(1px 3px 2px #110a06a0)}
 .match-view .table-controls{grid-column:2;grid-row:5;min-width:0}
@@ -472,18 +467,20 @@ html:has(#matchView:not([hidden])){scrollbar-gutter:stable}
 .match-view .table-metric span{flex-shrink:0}
 .match-view .table-metric strong{flex-shrink:0;white-space:nowrap;overflow:visible;text-overflow:clip}
 .match-view .table-status .notice{height:1.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.match-view .actions .utility{width:116px;flex:0 0 116px}
+.match-view .actions .utility{width:240px;flex:0 0 240px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .match-view .actions .main-actions{width:auto;display:grid;grid-template-columns:196px 134px;gap:8px;margin-left:auto}
 .match-view .actions button{width:100%;min-width:0}
+.match-view[data-phase="done"] .actions .utility{display:none}
 .match-view[data-phase="done"] .actions .main-actions{grid-template-columns:196px}
 @media(max-width:950px){
  .match-view .table-status{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
  .match-view .table-status .notice{grid-column:1/-1;height:1.4em;text-align:center}
  .match-view .table-metric{justify-content:center}
+ .match-view .actions .utility{width:216px;flex:0 0 216px}
 }
 @media(max-width:760px){
- .match-view .actions .utility{width:104px;flex:0 0 104px}
- .match-view .actions .main-actions{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);width:auto;flex:1}
+ .match-view .actions .utility{width:100%;flex:1 0 100%}
+ .match-view .actions .main-actions{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);width:100%;flex:1 0 100%}
 }
 @media(max-width:560px){
  .match-view .table-metric{flex-direction:column;align-items:center;gap:3px}
