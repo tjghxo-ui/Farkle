@@ -64,30 +64,37 @@
     </div>
     <div class="wood-frame">
       <section class="tray" aria-label="주사위 테이블">
-        <div class="tray-engraving top-engraving">✧　　THE EMBER TABLE　　✧</div><div class="tray-corner tl">✥</div><div class="tray-corner tr">✥</div><div class="tray-corner bl">✥</div><div class="tray-corner br">✥</div>
-        <div class="tray-top"><div><div class="tray-caption">이번 차례</div><div class="turn-total" id="turnPoints">0 <small>점</small></div></div><div class="throw-info"><span class="tray-caption">굴릴 수 있는 주사위</span><strong id="diceCount">6 / 6</strong></div></div>
-        <div id="notice" class="notice" role="status">컵이 놓여 있다.</div>
+        <div id="rivalTableBadge" class="table-badge rival-table-badge" role="img" hidden></div>
         <div id="cup" class="cup" aria-hidden="true"><div class="cup-inner"></div><div class="cup-band"></div><div class="cup-seam"></div><div class="cup-brand">✦</div></div>
         <div id="diceArea" class="dice-area" aria-label="굴린 주사위"></div>
+        <div id="heldArea" class="held-area" aria-label="보관된 주사위"></div>
+        <button id="tokenBtn" type="button" aria-keyshortcuts="Q" class="table-badge player-table-badge" disabled hidden></button>
         <div id="resultPanel" class="table-result" hidden></div>
-        <div class="tray-bottom"><div class="held-group"><span class="tray-caption">보관된 주사위</span><div id="heldArea" class="held-area"></div></div><div class="selection"><span class="tray-caption">선택 점수</span><strong id="selectionPoints">0</strong></div></div>
       </section>
     </div>
-    <div class="actions">
-      <div class="utility"><button id="autoBtn" data-shortcut="A" aria-keyshortcuts="A" class="secondary" disabled>점수 자동 선택</button><button id="tokenBtn" data-shortcut="Q" aria-keyshortcuts="Q" class="secondary token-btn" disabled>✦ 징표 사용</button></div>
-      <div class="main-actions"><button id="rollBtn" data-shortcut="Space" aria-keyshortcuts="Space" class="primary">대결 시작</button><button id="bankBtn" data-shortcut="Enter" aria-keyshortcuts="Enter" class="bank" disabled>점수 확정</button></div>
+    <div class="table-controls">
+      <div class="table-status" aria-label="현재 차례 점수">
+        <div class="table-metric"><span>이번 차례</span><strong id="turnPoints">0 <small>점</small></strong></div>
+        <div class="table-metric"><span>선택 점수</span><strong id="selectionPoints">0</strong></div>
+        <div class="table-metric"><span>남은 주사위</span><strong id="diceCount">6 / 6</strong></div>
+        <div id="notice" class="notice" role="status">컵이 놓여 있다.</div>
+      </div>
+      <div class="actions">
+        <div class="utility"><button id="autoBtn" data-shortcut="A" aria-keyshortcuts="A" class="secondary" disabled>자동 선택</button></div>
+        <div class="main-actions"><button id="rollBtn" data-shortcut="Space" aria-keyshortcuts="Space" class="primary">주사위 던지기</button><button id="bankBtn" data-shortcut="Enter" aria-keyshortcuts="Enter" class="bank" disabled>점수 확정</button></div>
+      </div>
     </div>
     <div class="turn-hint" id="hint" aria-live="polite"></div>
   </section>
   <details id="matchDetails" class="match-details"><summary>양측 주사위 · 징표 · 점수표</summary><aside class="sidebar">
     <section class="side-card loadout"><div class="sec-head"><h3>나의 주사위</h3><button class="text-button" id="deckBtn">편성</button></div><p class="side-sub">현재 장착된 6개</p><div id="loadoutDice" class="loadout-dice"></div>
-      <div class="insignia-panel"><div class="seal">✦</div><div><span class="side-sub">장착된 징표</span><strong id="activeToken">재기의 인장</strong><p id="tokenDesc"></p></div></div>
+      <div class="insignia-panel"><div id="playerSeal" class="badge-art" aria-hidden="true"></div><div><span class="side-sub">장착된 징표</span><strong id="activeToken">재기의 인장</strong><p id="tokenDesc"></p></div></div>
     </section>
-    <section class="side-card rival-loadout"><div class="sec-head"><h3 id="rivalTitle">오스윈의 편성</h3><span class="side-sub" id="rivalCoins">500 동전</span></div><div id="rivalDice" class="loadout-dice rival-dice"></div><div class="insignia-panel"><div class="seal">✺</div><div><span class="side-sub">장착된 징표</span><strong id="rivalToken">여명의 인장</strong></div></div></section>
+    <section class="side-card rival-loadout"><div class="sec-head"><h3 id="rivalTitle">오스윈의 편성</h3><span class="side-sub" id="rivalCoins">500 동전</span></div><div id="rivalDice" class="loadout-dice rival-dice"></div><div class="insignia-panel"><div id="rivalSeal" class="badge-art" aria-hidden="true"></div><div><span class="side-sub">장착된 징표</span><strong id="rivalToken">여명의 인장</strong></div></div></section>
     <section class="side-card"><div class="sec-head"><h3>점수표</h3><button class="text-button" id="rulesBtn">전체 규칙</button></div><div class="score-list"><div><span><i class="mini-face one">⚀</i> 1</span><strong>100</strong></div><div><span><i class="mini-face">⚄</i> 5</span><strong>50</strong></div><div><span>1 × 3</span><strong>1,000</strong></div><div><span>같은 눈 × 3</span><strong>눈 × 100</strong></div><div><span>같은 눈 × 4 / 5 / 6</span><strong>2 / 4 / 8배</strong></div><div><span>1–6 / 3쌍</span><strong>1,500</strong></div><div><span>트리플 2개</span><strong>2,500</strong></div></div></section>
   </aside></details>
 </main>
-<footer><span>잿불의 주사위</span><span>가상 동전 · 로컬 저장 · v0.7.0</span></footer>
+<footer><span>잿불의 주사위</span><span>가상 동전 · 로컬 저장 · v0.7.1</span></footer>
 </div>
 <div id="modalOverlay" class="overlay" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-header"><div><div class="overline" id="modalSub"></div><h2 id="modalTitle"></h2></div><button id="closeModal" class="close" aria-label="닫기">×</button></div><div id="modalBody"></div></section></div>
 <script src="core.js"></script>

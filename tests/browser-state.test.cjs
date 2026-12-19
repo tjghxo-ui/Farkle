@@ -161,7 +161,8 @@ test('number keys select and deselect current positions; auto select and Enter b
  b.key('6');assert.equal(b.run('state.selection.size'),0);
  b.key('3');assert.equal(b.els.get('bankBtn').disabled,true);
  b.key('Enter');assert.equal(b.run('state.phase'),'choosing');assert.equal(b.run('state.scores.player'),0);
- b.key('ㅁ',{code:'KeyA'});assert.equal(b.run('selectScore()'),150);
+ b.key('ㅁ',{code:'KeyA'});assert.equal(b.run('state.selection.size'),0);assert.equal(b.els.get('autoBtn').textContent,'자동 선택');
+ b.key('ㅁ',{code:'KeyA'});assert.equal(b.run('selectScore()'),150);assert.equal(b.els.get('autoBtn').textContent,'선택 해제');
  b.key('Enter');assert.equal(b.run('state.phase'),'banked');assert.equal(b.run('state.scores.player'),150);
  b.key('Enter');assert.equal(b.run('state.scores.player'),150);
 });
@@ -591,4 +592,82 @@ test('legacy save migration starts economy on the present day; reload never repe
  const before=b.run('JSON.stringify(world)');b=browser(b.storage);
  assert.equal(b.run('JSON.stringify(world)'),before);assert.equal(b.run('profile.coins'),37);
  b.run('World.rest(world,()=>.5);goWorld("tavern")');assert.equal(b.run('World.isPresent(world,"felix")'),true);
+});
+
+// v0.7.1 — table props and pickup/shake/throw are presentation only.
+async function nextTimer(b){
+ assert.ok(b.timers.length,'expected an animation timer');
+ b.timers.shift()();
+ await new Promise(resolve=>setImmediate(resolve));
+}
+test('A and the auto button toggle between best selection and clearing any selection',()=>{
+ const b=browser();encounter(b,'oswin');keyboardChoice(b,[1,5,2,3]);
+ b.key('a');assert.equal(b.run('selectScore()'),150);
+ b.key('a',{repeat:true});assert.equal(b.run('selectScore()'),150);
+ b.els.get('autoBtn').onclick();assert.equal(b.run('state.selection.size'),0);
+ b.key('3');assert.equal(b.run('selectScore()'),-1);
+ b.key('a');assert.equal(b.run('state.selection.size'),0);
+ b.els.get('autoBtn').onclick();assert.equal(b.run('selectScore()'),150);
+ assert.equal(b.els.get('diceArea').children[0].children.length,1); // no visual keycap
+ assert.equal(b.els.get('heldArea').children.length,0); // no empty guides
+});
+test('equipped badge props are absent without equipment, and reflect activation and use',()=>{
+ const b=browser();gear(b);encounter(b,'felix');
+ const mine=b.els.get('tokenBtn'),rival=b.els.get('rivalTableBadge');
+ assert.equal(mine.hidden,false);assert.equal(mine.getAttribute('data-badge'),'retry');
+ assert.equal(rival.hidden,false);assert.equal(rival.getAttribute('data-badge'),'luck');
+ assert.equal(mine.disabled,false);assert.equal(mine.getAttribute('data-state'),'ready');
+ mine.onclick();assert.equal(b.run('state.armed.player'),'retry');assert.equal(mine.getAttribute('data-state'),'armed');
+ assert.equal(mine.disabled,true);b.run('state.armed.player=null;renderUI()');assert.equal(mine.getAttribute('data-state'),'used');
+ b.run('state.tokenUsed.ai=true;renderUI()');assert.equal(rival.getAttribute('data-state'),'used');
+ const c=browser();encounter(c,'oswin');assert.equal(c.els.get('tokenBtn').hidden,true);assert.equal(c.els.get('rivalTableBadge').hidden,true);
+});
+test('pickup moves only loose dice into cup before shaking and throwing; held dice stay',async()=>{
+ const b=browser();encounter(b,'oswin');keyboardChoice(b);
+ b.run('const soundCalls=[];sound=(...args)=>soundCalls.push(args);diceFor=types=>types.map((type,i)=>({type,value:1,rot:0,key:i}))');
+ b.key('1');b.key(' ');
+ const area=b.els.get('diceArea'),cup=b.els.get('cup'),held=b.els.get('heldArea');
+ assert.equal(b.run('rollVisual.stage'),'collect');assert.equal(area.children.length,3);
+ assert.ok(area.children.every(n=>n.classList.contains('collecting-die')));
+ assert.equal(cup.classList.contains('collecting-cup'),true);assert.equal(cup.classList.contains('shaking'),false);
+ assert.equal(held.children.length,1);assert.equal(b.run('JSON.stringify(soundCalls.slice(-1))'),'[["gather",3]]');
+ const checkpoint=b.run('JSON.stringify(state.pendingDice)');
+ const refreshed=browser(b.storage);assert.equal(refreshed.run('JSON.stringify(state.pendingDice)'),checkpoint);
+ assert.ok(refreshed.els.get('diceArea').children.every(n=>n.classList.contains('in-cup')));
+ await nextTimer(b);
+ assert.equal(b.run('rollVisual.stage'),'shake');assert.ok(area.children.every(n=>n.classList.contains('in-cup')));
+ assert.equal(cup.classList.contains('shaking'),true);assert.equal(held.children.length,1);
+ assert.equal(b.run('JSON.stringify(soundCalls.slice(-2))'),'[["gather",3],["shake"]]');
+ await nextTimer(b);
+ assert.equal(b.run('rollVisual.stage'),'throw');assert.ok(area.children.every(n=>n.classList.contains('rolling')&&!n.classList.contains('in-cup')));
+ assert.equal(b.run('JSON.stringify(state.dice)'),checkpoint);assert.equal(held.children.length,1);
+ await nextTimer(b);assert.equal(b.run('state.phase'),'choosing');assert.equal(b.run('rollVisual'),null);assert.equal(cup.classList.contains('shaking'),false);
+});
+test('single-die badge pickup hides only the selected die and preserves the rest',async()=>{
+ const b=browser();b.run('profile.tokens=["luck"];profile.token="luck"');encounter(b,'oswin');keyboardChoice(b);
+ b.key('2');const original=b.run('JSON.stringify(state.dice.filter((_,i)=>i!==1))');b.key('q');
+ const area=b.els.get('diceArea');assert.equal(b.run('rollVisual.only'),1);assert.equal(area.children.filter(n=>n.classList.contains('collecting-die')).length,1);
+ await nextTimer(b);assert.equal(area.children.length,4);assert.equal(area.children.filter(n=>n.classList.contains('in-cup')).length,1);assert.ok(area.children[1].classList.contains('in-cup'));
+ await nextTimer(b);assert.equal(area.children.filter(n=>n.classList.contains('rolling')).length,1);
+ assert.equal(b.run('JSON.stringify(state.dice.filter((_,i)=>i!==1))'),original);
+ await nextTimer(b);assert.equal(b.run('state.tokenUsed.player'),true);
+});
+test('hot dice pick up all six including previously held ones before shaking',async()=>{
+ const b=browser();encounter(b,'oswin');keyboardChoice(b,[1,5]);
+ b.run('state.held=[1,5,1,5].map(value=>({type:"bone",value,rot:0}));state.points=300;redraw()');
+ b.key('a');b.key(' ');assert.equal(b.run('state.points'),450);
+ assert.equal(b.els.get('heldArea').children.length,0);assert.equal(b.els.get('diceArea').children.length,6);
+ assert.ok(b.els.get('diceArea').children.every(n=>n.classList.contains('collecting-die')));
+ assert.equal(b.run('state.pendingDice.length'),6);
+ await nextTimer(b);assert.equal(b.run('rollVisual.stage'),'shake');assert.equal(b.els.get('diceArea').children.length,0);
+});
+test('four unique badge webp assets exist and the playing surface contains no guide elements',()=>{
+ const {createHash}=require('node:crypto');const hashes=new Set();
+ for(const id of ['retry','dawn','smith','luck']){
+  const asset=readFileSync(resolve(root,'assets/badges/'+id+'.webp'));
+  assert.equal(asset.subarray(8,12).toString(),'WEBP');hashes.add(createHash('sha256').update(asset).digest('hex'));
+ }
+ assert.equal(hashes.size,4);
+ const tray=html.split('<section class="tray"')[1].split('</section>')[0];
+ assert.ok(!/tray-engraving|tray-corner|tray-caption|turnPoints|selectionPoints|diceCount|notice/.test(tray));
 });

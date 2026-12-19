@@ -10,6 +10,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
+  ...['retry','dawn','smith','luck'].map(id=>['/assets/badges/'+id+'.webp',['assets/badges/'+id+'.webp','image/webp']]),
   ['/assets/bramfield-atlas.webp', ['assets/bramfield-atlas.webp', 'image/webp']],
   ...['oswin','toby','edmund','marta','elsie','felix'].map(id=>['/assets/characters/'+id+'.webp', ['assets/characters/'+id+'.webp', 'image/webp']]),
   ...['oswin','toby','edmund','marta','elsie','felix'].map(id=>['/assets/characters/reactions/'+id+'-concerned.webp', ['assets/characters/reactions/'+id+'-concerned.webp', 'image/webp']]),

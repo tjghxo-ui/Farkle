@@ -157,10 +157,10 @@ let audio;
 // A short dry contact transient: filtered noise plus rapidly damped, inharmonic
 // resonances. No sustained pitch or frequency sweep like the old UI beep.
 function contactSamples(rate,type,rng=Math.random){
- const releasing=type==='release',seconds=releasing?.074:.058;
+ const releasing=type==='release',gathering=type==='gather',seconds=gathering?.065:releasing?.074:.058;
  const samples=new Float32Array(Math.max(1,Math.round(rate*seconds)));
- const base=(releasing?470:720)*(.92+rng()*.16);
- const smoothing=1-Math.exp(-2*Math.PI*(releasing?2200:3400)/rate);
+ const base=(gathering?360:releasing?470:720)*(.92+rng()*.16);
+ const smoothing=1-Math.exp(-2*Math.PI*(gathering?1700:releasing?2200:3400)/rate);
  let noise=0;
  for(let i=0;i<samples.length;i++){
   const t=i/rate,attack=Math.min(1,t/.0007);
@@ -173,7 +173,7 @@ function contactSamples(rate,type,rng=Math.random){
  }
  return samples;
 }
-function sound(type='clack'){
+function sound(type='clack',count=1){
  if(!profile.sound)return;
  try{
   audio??=new (window.AudioContext||window.webkitAudioContext)();
@@ -186,6 +186,16 @@ function sound(type='clack'){
    const src=audio.createBufferSource(),gain=audio.createGain();
    src.buffer=buf;gain.gain.value=type==='release'?.16:type==='ui'?.11:.22;
    src.connect(gain).connect(audio.destination);src.start(n);return;
+  }
+  if(type==='gather'){
+   // A separate soft, hollow cup contact for each die, before the rattle.
+   for(let i=0;i<count;i++){
+    const samples=contactSamples(audio.sampleRate,'gather');
+    const buf=audio.createBuffer(1,samples.length,audio.sampleRate);buf.getChannelData(0).set(samples);
+    const src=audio.createBufferSource(),gain=audio.createGain();src.buffer=buf;gain.gain.value=.18;
+    src.connect(gain).connect(audio.destination);src.start(n+.18+i*.035);
+   }
+   return;
   }
   let hit=type==='shake'?7:5;
   for(let i=0;i<hit;i++){const t=n+i*(type==='shake'?.073:.066)+Math.random()*.025,d=.035+Math.random()*.035;let buf=audio.createBuffer(1,Math.round(audio.sampleRate*d),audio.sampleRate);let a=buf.getChannelData(0);for(let k=0;k<a.length;k++)a[k]=(Math.random()*2-1)*Math.exp(-6*k/a.length);let src=audio.createBufferSource();src.buffer=buf;let filter=audio.createBiquadFilter();filter.type='bandpass';filter.frequency.value=type==='shake'?1000+Math.random()*1500:500+Math.random()*1300;filter.Q.value=.8;let gain=audio.createGain();gain.gain.value=type==='shake'?.11:.18;src.connect(filter).connect(gain).connect(audio.destination);src.start(t);}
@@ -206,7 +216,7 @@ function cubeNode(type,value,opts={}){
  if(opts.selected)el.classList.add('selected');
  if(opts.rolling){el.classList.add('rolling');el.style.setProperty('--delay',(opts.delay||0)+'ms');el.style.setProperty('--startx',(opts.startx||0)+'px')}
  let cube=document.createElement('div');cube.className='cube';for(let i=1;i<=6;i++){let face=document.createElement('div');face.className='face face'+i;for(let p=0;p<9;p++){let pip=document.createElement('div');pip.className='pip'+(pipPos[i].includes(p)?' on':'');face.append(pip)}cube.append(face)}el.append(cube);
- if(opts.keyIndex!=null){const key=document.createElement('kbd');key.className='dice-hotkey';key.textContent=String(opts.keyIndex);key.setAttribute('aria-hidden','true');el.setAttribute('aria-keyshortcuts',String(opts.keyIndex));el.append(key)}
+ if(opts.keyIndex!=null)el.setAttribute('aria-keyshortcuts',String(opts.keyIndex));
  return el;
 }
 function getDeck(side=state.side){return state.terms&&state.phase!=='lobby'&&state.phase!=='done'?state.terms.decks[side]:(side==='player'?profile.deck:profile.rival.deck);}
@@ -222,22 +232,43 @@ function toggleDie(index){
  if(removing)state.selection.delete(index);else state.selection.add(index);
  sound(removing?'release':'select');redraw();return true;
 }
+// Presentation-only phases; the persisted pendingDice is always the authority.
+let rollVisual=null;
 function renderDice(rolling=false,only=null){
- let area=$('diceArea');area.innerHTML='';
- let ds=state.dice.length?state.dice:(state.phase==='lobby'?profile.deck.map((type,i)=>({type,value:[1,2,3,4,5,6][i],rot:[-9,6,-5,10,-10,4][i]})):[]);
- ds.forEach((d,i)=>{let clickable=canSelect();let node=cubeNode(d.type,d.value,{rot:d.rot,selected:state.selection.has(i),click:clickable?()=>toggleDie(i):null,keyIndex:clickable?i+1:null,rolling:rolling&&(only===null||only===i),delay:only===null?i*55:0,startx:(ds.length/2-i)*38});area.append(node)});
- let h=$('heldArea');h.innerHTML='';for(const d of state.held)h.append(cubeNode(d.type,d.value));for(let i=state.held.length;i<6;i++){let e=document.createElement('div');e.className='held-placeholder';h.append(e)}
+ const area=$('diceArea');area.innerHTML='';
+ const visual=state.phase==='rolling'?rollVisual:null;
+ const ds=visual?.stage==='collect'?visual.dice:state.dice.length?state.dice:(state.phase==='lobby'?profile.deck.map((type,i)=>({type,value:[1,2,3,4,5,6][i],rot:[-9,6,-5,10,-10,4][i]})):[]);
+ ds.forEach((d,i)=>{
+  const clickable=canSelect(),node=cubeNode(d.type,d.value,{rot:d.rot,selected:state.selection.has(i),click:clickable?()=>toggleDie(i):null,keyIndex:clickable?i+1:null,rolling:rolling&&(only===null||only===i),delay:only===null?i*55:0,startx:(ds.length/2-i)*38});
+  // Keep the other dice in place during a single-die badge reroll.
+  if(state.phase==='rolling'&&(!visual||visual.stage==='shake')&&(!visual||visual.only===null||visual.only===i))node.classList.add('in-cup');
+  area.append(node);
+ });
+ const h=$('heldArea');h.innerHTML='';for(const d of state.held)h.append(cubeNode(d.type,d.value));
+}
+function renderTableBadge(side){
+ const id=equippedBadge(side),token=TOKENS[id],player=side==='player',el=$(player?'tokenBtn':'rivalTableBadge');
+ el.hidden=!token||state.phase==='done'||state.phase==='lobby';
+ el.setAttribute('data-badge',id||'');
+ const used=state.tokenUsed[side],armed=state.armed[side];
+ el.setAttribute('data-state',armed?'armed':used?'used':'ready');
+ if(player)el.disabled=!token||used||state.side!=='player'||(rerollBadge(id)?!(canSelect()&&state.selection.size===1):!['ready','choosing'].includes(state.phase));
+ const status=armed?'활성화됨':used?'사용 완료':player?(el.disabled?'아직 사용할 수 없음':'클릭 또는 Q로 사용'):'미사용';
+ const label=token?(player?'나의 징표: ':rivalName()+'의 징표: ')+token.name+' · '+status+' · '+token.desc:'징표 없음';
+ el.title=label;el.setAttribute('aria-label',label);
 }
 function renderLoadout(){
  const l=$('loadoutDice');l.replaceChildren();
  profile.deck.forEach((t,i)=>{let w=document.createElement('div');w.className='equip-preview';w.append(cubeNode(t,[1,5,3,4,5,6][i]));let s=document.createElement('span');s.textContent=TYPES[t].name;w.append(s);l.append(w)});
  const token=TOKENS[profile.token];
+ $('playerSeal').hidden=!token;$('playerSeal').setAttribute('data-badge',profile.token||'');
  $('activeToken').textContent=token?.name||'장착 없음';$('tokenDesc').textContent=token?.desc||'';
  $('rivalCoins').textContent=profile.rival.coins+' 동전';
  $('rivalTitle').textContent=rivalName()+'의 편성';$('rivalName').textContent=rivalName();setPortrait($('matchPortrait'),npcId());
  $('wagerRivalName').textContent=rivalName();
  const r=$('rivalDice');r.replaceChildren();
  profile.rival.deck.forEach((t,i)=>{let w=document.createElement('div');w.className='equip-preview';w.append(cubeNode(t,[1,5,3,4,5,6][i]));let label=document.createElement('span');label.textContent=TYPES[t].name;w.append(label);r.append(w)});
+ $('rivalSeal').hidden=!profile.rival.token;$('rivalSeal').setAttribute('data-badge',profile.rival.token||'');
  $('rivalToken').textContent=TOKENS[profile.rival.token]?.name||'장착 없음';
 }
 function renderUI(){
@@ -274,9 +305,8 @@ function renderUI(){
  $('rollBtn').disabled=!(state.phase==='done'||ready||(choosing&&valid));
  $('rollBtn').textContent=state.phase==='done'?'선술집으로 돌아가기':lobby?'대결 준비':ready?'주사위 던지기':selected===state.dice.length&&valid?'모두 다시 던지기':'보관 후 다시 던지기';
  $('bankBtn').disabled=!(choosing&&valid);$('autoBtn').disabled=!choosing;
- const tokenId=equippedBadge('player'),token=TOKENS[tokenId];
- $('tokenBtn').disabled=!token||state.tokenUsed.player||state.side!=='player'||(rerollBadge(tokenId)?!(choosing&&selected===1):!(ready||choosing));
- $('tokenBtn').textContent=!token?'징표 없음':state.armed.player?'✦ 활성화됨':state.tokenUsed.player?'✦ 사용 완료':'✦ 징표 사용';$('tokenBtn').title=token?.desc||'징표 없음';
+ $('autoBtn').textContent=selected?'선택 해제':'자동 선택';
+ renderTableBadge('player');renderTableBadge('ai');
  $('leaveMatch').hidden=true;
  $('resultPanel').hidden=state.phase!=='done';
  // Short contextual guidance; the table controls themselves show key bindings.
@@ -322,21 +352,41 @@ function commitSelection(){
  state.points+=score;
  let kept=state.dice.filter((_,i)=>state.selection.has(i));
  state.dice=state.dice.filter((_,i)=>!state.selection.has(i));
- let remains=state.dice.map(d=>d.type);
+ let remains=state.dice.map(d=>d.type),gather=null;
  state.held.push(...kept);state.selection.clear();
- if(!remains.length){react(state.side+'Hot');remains=[...getDeck()];state.held=[];log((state.side==='player'?'나':rivalName())+' · 모든 주사위 사용!','good')}
- return {score,remains};
+ if(!remains.length){react(state.side+'Hot');remains=[...getDeck()];gather=[...state.held];state.held=[];log((state.side==='player'?'나':rivalName())+' · 모든 주사위 사용!','good')}
+ return {score,remains,gather};
 }
-async function roll(types,only=null){
+async function roll(types,only=null,gather=null){
  const match=state.match;if(!state.reaction?.event.endsWith('Hot'))state.reaction=null;state.phase='rolling';state.rollCount=only===null?types.length:state.dice.length;state.selection.clear();
- // Persist the outcome before animation so refreshing does not reroll the dice.
+ // Persist the outcome before any pickup or shaking animation.
  state.pendingDice=only===null?diceFor(types):state.dice.map((d,i)=>i===only?{...d,value:rollValue(d.type),rot:Math.round((Math.random()-.5)*24)}:d);
- notice('컵을 흔드는 중…');redraw();
- $('cup').classList.remove('shaking');void $('cup').offsetWidth;$('cup').classList.add('shaking');sound('shake');
+ const onTable=gather??state.dice,collectCount=only===null?onTable.length:1;
+ rollVisual={stage:collectCount?'collect':'shake',dice:onTable,only};
+ const cup=$('cup');cup.classList.remove('shaking','collecting-cup');
+ notice(collectCount?'주사위를 컵에 담는 중…':'컵을 흔드는 중…');redraw();
+ if(collectCount){
+  cup.classList.add('collecting-cup');
+  const rim=cup.getBoundingClientRect?.();
+  let order=0;
+  [...$('diceArea').children].forEach((node,i)=>{
+   if(only!==null&&i!==only)return;
+   const r=node.getBoundingClientRect?.();
+   node.style.setProperty('--gather-x',rim&&r?(rim.left+rim.width*.5-r.left-r.width*.5)+'px':'0px');
+   node.style.setProperty('--gather-y',rim&&r?(rim.top+rim.height*.08-r.top-r.height*.5)+'px':'-72px');
+   node.style.setProperty('--gather-delay',order++*35+'ms');
+   node.classList.add('collecting-die');
+  });
+  sound('gather',collectCount);
+  await wait(300+(collectCount-1)*35);if(state.match!==match||state.phase!=='rolling')return;
+  // All dice being rerolled are inside the cup before any shaking begins.
+  rollVisual.stage='shake';renderDice();notice('컵을 흔드는 중…');
+ }
+ cup.classList.remove('collecting-cup');void cup.offsetWidth;cup.classList.add('shaking');sound('shake');
  await wait(640);if(state.match!==match||state.phase!=='rolling')return;
- state.dice=state.pendingDice;renderDice(true,only);renderUI();sound('clack');
+ rollVisual.stage='throw';state.dice=state.pendingDice;renderDice(true,only);renderUI();sound('clack');
  await wait(1000+state.dice.length*55);if(state.match!==match||state.phase!=='rolling')return;
- $('cup').classList.remove('shaking');resolveRoll();
+ cup.classList.remove('shaking');resolveRoll();
 }
 function later(fn,ms){
  const match=state.match;
@@ -344,6 +394,7 @@ function later(fn,ms){
 }
 function resolveRoll(){
  if(state.phase!=='rolling')return;
+ rollVisual=null;$('cup').classList.remove('shaking','collecting-cup');
  if(state.pendingDice)state.dice=state.pendingDice;
  state.pendingDice=null;
  const side=state.side,choices=legalChoices(state.dice);
@@ -406,7 +457,7 @@ function aiChoose(){
   if(state.phase!=='ai-choice')return;
   const d=commitSelection();if(!d)return;
   if(decision.action==='bank'){if(decision.armDawn)armAiBadge('dawn');bank();}
-  else{if(decision.armRetry)armAiBadge('retry');roll(d.remains);}
+  else{if(decision.armRetry)armAiBadge('retry');roll(d.remains,null,d.gather);}
  },720);
 }
 function endMatch(side){
@@ -459,7 +510,7 @@ function renderResult(){
   transfer.append(coins);
  }
  for(const id of receipt.dice)transfer.append(cubeNode(id,id==='jade'?5:1));
- for(const id of receipt.badges)transfer.append(div('seal',TOKENS[id].icon));
+ for(const id of receipt.badges)transfer.append(badgeArt(id));
  const reward=div('result-reward',receipt.amount||receipt.dice.length||receipt.badges.length?receipt.reward:'판돈 변동 없음');
  if(transfer.children.length)panel.append(title,scores,transfer,reward);else panel.append(title,scores,reward);
 }
@@ -467,17 +518,17 @@ $('rollBtn').onclick=()=>{
  if(state.phase==='done')return goWorld('tavern');
  if(state.phase==='lobby')return;
  if(state.phase==='ready'&&state.side==='player')return roll([...getDeck('player')]);
- if(canSelect()){let x=commitSelection();if(x)roll(x.remains)}
+ if(canSelect()){let x=commitSelection();if(x)roll(x.remains,null,x.gather)}
 };
 $('autoBtn').onclick=()=>{
- if(!canSelect())return;const best=legalChoices(state.dice)[0];
- if(best&&(best.indexes.length!==state.selection.size||best.indexes.some(i=>!state.selection.has(i)))){
-  state.selection=new Set(best.indexes);sound('select');redraw()
- }
+ if(!canSelect())return;
+ if(state.selection.size){state.selection.clear();sound('release');redraw();return;}
+ const best=legalChoices(state.dice)[0];
+ if(best){state.selection=new Set(best.indexes);sound('select');redraw()}
 };
 $('bankBtn').onclick=()=>{if(!canSelect())return;let x=commitSelection();if(x)bank()};
 $('tokenBtn').onclick=()=>{
- if($('tokenBtn').disabled)return;
+ if(!inMatchView||modalType||$('tokenBtn').disabled)return;
  let token=equippedBadge('player');state.tokenUsed.player=true;
  if(rerollBadge(token)){let idx=[...state.selection][0];log(TOKENS[token].name+' 사용','good');roll(null,idx)}
  else{state.armed.player=token;notice(TOKENS[token].name+' 활성화','good');log(TOKENS[token].name+' 활성화','good');redraw()}
@@ -492,7 +543,7 @@ function handleMatchKey(e){
  const target=e.target,tag=target?.tagName?.toUpperCase();
  if(['INPUT','SELECT','TEXTAREA','OPTION'].includes(tag)||target?.isContentEditable||target?.closest?.('[contenteditable="true"]'))return;
  // Keep native keyboard navigation on links and buttons outside gameplay.
- if((tag==='BUTTON'||tag==='A')&&!target.closest?.('#diceArea, .actions'))return;
+ if((tag==='BUTTON'||tag==='A')&&!target.closest?.('#diceArea, .actions, #tokenBtn'))return;
  // Physical A/Q positions also work with the Korean keyboard layout.
  const key=e.code==='KeyA'?'a':e.code==='KeyQ'?'q':e.key?.toLowerCase();
  const digit=/^[1-6]$/.test(key);
@@ -525,8 +576,11 @@ function itemCard(type,shop){
  }
  c.append(actions);return c;
 }
+function badgeArt(id){
+ const el=div('badge-art');el.setAttribute('data-badge',id);el.setAttribute('role','img');el.setAttribute('aria-label',TOKENS[id].name);return el;
+}
 function tokenCard(id,shop){
- const t=TOKENS[id];let c=div('item-card'),top=div('item-top');top.append(div('seal',t.icon));let info=div('');info.append(div('item-name',t.name));top.append(info);c.append(top,div('item-detail',t.desc));
+ const t=TOKENS[id];let c=div('item-card'),top=div('item-top');top.append(badgeArt(id));let info=div('');info.append(div('item-name',t.name));top.append(info);c.append(top,div('item-detail',t.desc));
  let actions=div('item-actions'),count=profile.tokens.filter(x=>x===id).length;
  c.append(div('item-detail','보유 '+count+'개 · 일반 징표'));
  if(shop){const item=World.SHOP[id],remaining=world.stock[id]||0;c.append(div('item-detail','재고 '+remaining+'개'));actions.append(button(remaining?item.price+' 동전 · 구매':'품절',()=>purchase(id),!unlocked()||!remaining||profile.coins<item.price,'buy'))}
@@ -545,7 +599,7 @@ function openModal(type,data={}){
   let heading=document.createElement('h3');heading.textContent='징표 · 한 판에 한 번';body.append(heading);let tokens=div('inventory-grid');for(let id of new Set(profile.tokens))tokens.append(tokenCard(id,false));if(!profile.tokens.length)tokens.append(div('item-detail','보유한 징표 없음'));body.append(tokens);
  }else if(type==='shop'){closeModal();goWorld('shop');return;
  }else if(type==='rules'){
-  modalHeader('파클 규칙','HOW TO PLAY');body.innerHTML='<p>주사위 6개로 시작합니다. 점수가 되는 눈을 하나 이상 골라 보관하고, 남은 주사위를 다시 던지거나 현재 차례의 점수를 확정할 수 있습니다.</p><p><strong>파클:</strong> 새로 던진 주사위에서 점수가 되는 눈이 하나도 없으면 이번 차례의 모든 점수를 잃고 차례가 넘어갑니다. 이미 확정한 점수는 잃지 않습니다.</p><p><strong>뜨거운 주사위:</strong> 6개를 모두 점수 조합에 사용하면 6개를 다시 굴릴 수 있습니다. 점수 확정을 선택하는 것도 가능합니다.</p><p><strong>승리:</strong> 목표 점수는 내기 조건에 따라 달라집니다. 양측이 같은 횟수의 차례를 마쳤을 때만 판정하며, 목표 점수에 도달한 라운드 종료 시 더 높은 점수가 승리합니다. 동점이면 연장전을 반복합니다.</p><p><strong>내기:</strong> 동전 내기는 판돈을, 특수 주사위 내기는 패자의 장착 특수 주사위 중 1개를, 징표 내기는 패자가 장착한 일반 징표를 승자가 획득합니다. 연습 승리 시 5동전을 받습니다.</p><h3>점수 조합</h3><div class="rule-list"><div><span>1 하나</span><strong>100점</strong></div><div><span>5 하나</span><strong>50점</strong></div><div><span>1 세 개</span><strong>1,000점</strong></div><div><span>같은 눈 세 개</span><strong>눈 × 100점</strong></div><div><span>같은 눈 4개</span><strong>트리플 × 2</strong></div><div><span>같은 눈 5개</span><strong>트리플 × 4</strong></div><div><span>같은 눈 6개</span><strong>트리플 × 8</strong></div><div><span>1–6 스트레이트</span><strong>1,500점</strong></div><div><span>세 쌍 (서로 다른 눈)</span><strong>1,500점</strong></div><div><span>트리플 2개</span><strong>2,500점</strong></div></div><p>선택한 주사위는 모두 조합을 구성해야 합니다. 예를 들어 1, 5, 2를 한꺼번에 선택할 수 없지만 1과 5만 선택하면 150점입니다. 특수 주사위의 확률은 주사위함에서 확인할 수 있고, 장착한 징표는 한 판에 한 번 쓸 수 있습니다.</p><h3>마을 생활</h3><p>하루에는 시간 칸이 5개 있습니다. 선술집에서 손님을 기다리거나 마을 일을 도우면 1칸을 씁니다. 마을 일의 보수는 5동전입니다. 한 번 만나거나 거절한 손님은 그날 다시 나오지 않습니다. 마지막 만남은 저녁 장면에서 진행되며, 하룻밤 묵으면 다음 날이 됩니다.</p><h3>단축키</h3><div class="rule-list"><div><span>왼쪽부터 주사위 선택</span><strong>1–6</strong></div><div><span>던지기 / 보관 후 다시 던지기</span><strong>Space</strong></div><div><span>점수 확정</span><strong>Enter</strong></div><div><span>점수 자동 선택</span><strong>A</strong></div><div><span>징표 사용</span><strong>Q</strong></div></div>';
+  modalHeader('파클 규칙','HOW TO PLAY');body.innerHTML='<p>주사위 6개로 시작합니다. 점수가 되는 눈을 하나 이상 골라 보관하고, 남은 주사위를 다시 던지거나 현재 차례의 점수를 확정할 수 있습니다.</p><p><strong>파클:</strong> 새로 던진 주사위에서 점수가 되는 눈이 하나도 없으면 이번 차례의 모든 점수를 잃고 차례가 넘어갑니다. 이미 확정한 점수는 잃지 않습니다.</p><p><strong>뜨거운 주사위:</strong> 6개를 모두 점수 조합에 사용하면 6개를 다시 굴릴 수 있습니다. 점수 확정을 선택하는 것도 가능합니다.</p><p><strong>승리:</strong> 목표 점수는 내기 조건에 따라 달라집니다. 양측이 같은 횟수의 차례를 마쳤을 때만 판정하며, 목표 점수에 도달한 라운드 종료 시 더 높은 점수가 승리합니다. 동점이면 연장전을 반복합니다.</p><p><strong>내기:</strong> 동전 내기는 판돈을, 특수 주사위 내기는 패자의 장착 특수 주사위 중 1개를, 징표 내기는 패자가 장착한 일반 징표를 승자가 획득합니다. 연습 승리 시 5동전을 받습니다.</p><h3>점수 조합</h3><div class="rule-list"><div><span>1 하나</span><strong>100점</strong></div><div><span>5 하나</span><strong>50점</strong></div><div><span>1 세 개</span><strong>1,000점</strong></div><div><span>같은 눈 세 개</span><strong>눈 × 100점</strong></div><div><span>같은 눈 4개</span><strong>트리플 × 2</strong></div><div><span>같은 눈 5개</span><strong>트리플 × 4</strong></div><div><span>같은 눈 6개</span><strong>트리플 × 8</strong></div><div><span>1–6 스트레이트</span><strong>1,500점</strong></div><div><span>세 쌍 (서로 다른 눈)</span><strong>1,500점</strong></div><div><span>트리플 2개</span><strong>2,500점</strong></div></div><p>선택한 주사위는 모두 조합을 구성해야 합니다. 예를 들어 1, 5, 2를 한꺼번에 선택할 수 없지만 1과 5만 선택하면 150점입니다. 특수 주사위의 확률은 주사위함에서 확인할 수 있고, 장착한 징표는 한 판에 한 번 쓸 수 있습니다.</p><h3>마을 생활</h3><p>하루에는 시간 칸이 5개 있습니다. 선술집에서 손님을 기다리거나 마을 일을 도우면 1칸을 씁니다. 마을 일의 보수는 5동전입니다. 한 번 만나거나 거절한 손님은 그날 다시 나오지 않습니다. 마지막 만남은 저녁 장면에서 진행되며, 하룻밤 묵으면 다음 날이 됩니다.</p><h3>단축키</h3><div class="rule-list"><div><span>왼쪽부터 주사위 선택</span><strong>1–6</strong></div><div><span>던지기 / 보관 후 다시 던지기</span><strong>Space</strong></div><div><span>점수 확정</span><strong>Enter</strong></div><div><span>자동 선택 / 모두 해제</span><strong>A</strong></div><div><span>징표 사용</span><strong>Q</strong></div></div>';
  }else if(type==='settings'){
   modalHeader('설정','');
   body.append(div('settings-row','저장 데이터'),button('게임 초기화',()=>openModal('reset'),!unlocked(),'settings-danger'));
