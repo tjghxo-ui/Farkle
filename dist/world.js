@@ -1,8 +1,9 @@
 /* Region and encounter state, independent of the game interface. */
 (function(root,factory){
- const api=factory();
+ const cjs=typeof module==='object'&&module.exports;
+ const api=factory(cjs?require('./economy.js'):root.BramfieldEconomy);
  if(typeof module==='object'&&module.exports)module.exports=api;else root.BramfieldWorld=api;
-})(typeof globalThis!=='undefined'?globalThis:this,function(){
+})(typeof globalThis!=='undefined'?globalThis:this,function(E){
  'use strict';
  const SLOTS=5, TIMES=['아침','늦은 아침','정오','오후','저녁'];
  const SCENES=['dawn','day','day','dusk','dusk','night'];
@@ -35,7 +36,7 @@
   return {coins:n.coins,owned,deck:[...Array(6-n.extra.length).fill('bone'),...n.extra],tokens:[...n.badges],token:n.badges[0]||null};
  }
  function fresh(){
-  return {region:'bramfield',day:1,slot:0,place:'village',encounter:null,met:{},matches:0,memories:{},
+  return {region:'bramfield',day:1,slot:0,place:'village',encounter:null,met:{},matches:0,memories:{},economy:E.fresh(1),
    accounts:Object.fromEntries(Object.entries(NPCS).map(([id,n])=>[id,account(n)])),
    stock:Object.fromEntries(Object.entries(SHOP).map(([id,x])=>[id,x.stock]))};
  }
@@ -43,7 +44,7 @@
  function meet(w,rng=Math.random){
   if(!canSpend(w))throw Error('오늘의 시간이 부족하거나 현재 만남을 끝내지 않았습니다.');
   const slot=w.slot;w.met??={};
-  const entries=Object.entries(NPCS).filter(([id])=>!(w.met[id]>0));
+  const entries=Object.entries(NPCS).filter(([id])=>!(w.met[id]>0)&&E.isPresent(w,id));
   if(!entries.length)throw Error('오늘은 더 이상 새로운 손님을 만날 수 없습니다.');
   const weights=entries.map(([id,n])=>n.weight[slot]);
   let pick=rng()*weights.reduce((a,b)=>a+b,0),i=weights.findIndex(weight=>(pick-=weight)<0);
@@ -81,7 +82,7 @@
  function decline(w){if(!w.encounter||w.encounter.started)throw Error('진행 중인 대결은 건너뛸 수 없습니다.');recordMeeting(w,'declined');w.encounter=null;}
  function start(w){if(!w.encounter||w.encounter.started)throw Error('현재 만남에서는 더 이상 대결할 수 없습니다.');w.encounter.started=true;return w.encounter;}
  function finish(w,details=null){if(!w.encounter?.started)throw Error('진행 중인 대결이 없습니다.');const m=recordMeeting(w,'played');recordMatch(w,m,details);w.matches++;w.encounter=null;w.place='tavern';}
- function rest(w){if(w.encounter?.started)throw Error('대결을 마친 후 휴식하세요.');if(w.encounter)decline(w);w.day++;w.slot=0;w.met={};w.matches=0;w.encounter=null;w.place='village';}
+ function rest(w,rng=Math.random){if(w.encounter?.started)throw Error('대결을 마친 후 휴식하세요.');if(w.encounter)decline(w);const next=w.day+1;E.advance(w,next,SHOP,rng);w.day=next;w.slot=0;w.met={};w.matches=0;w.encounter=null;w.place='village';}
  function work(w,player){if(!canSpend(w))throw Error('오늘의 남은 시간이 없습니다.');w.slot++;player.coins+=5;return 5;}
  function stakeOptions(npcId,player,rival){
   const n=NPCS[npcId];if(!n)return [];
@@ -94,5 +95,5 @@
   if(item.badge)player.tokens.push(id);else player.owned[id]=(player.owned[id]||0)+1;
   return item.price;
  }
- return Object.freeze({SLOTS,TIMES,NPCS,SHOP,sceneSlot,sceneFor,fresh,memoryFor,claimFor,canSpend,meet,decline,start,finish,rest,work,stakeOptions,buy});
+ return Object.freeze({SLOTS,TIMES,NPCS,SHOP,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,canSpend,meet,decline,start,finish,rest,work,stakeOptions,buy});
 });

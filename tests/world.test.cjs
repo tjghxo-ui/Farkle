@@ -13,12 +13,12 @@ test('one encounter permits one match and prevents working or resting during pla
  assert.throws(()=>W.rest(w));assert.throws(()=>W.work(w,{coins:0}));
  W.finish(w);assert.throws(()=>W.start(w));
 });
-test('rest resets the day and schedule but not NPC and shop assets',()=>{
+test('rest advances NPC daily work without resetting settled NPC and shop assets',()=>{
  const w=W.fresh();const p={coins:100,owned:{},tokens:[]};
  W.meet(w,()=>.99);W.start(w);w.accounts.felix.coins-=10;W.finish(w);
- W.buy(w,p,'farmer');W.rest(w);
+ W.buy(w,p,'farmer');W.rest(w,()=>0);
  assert.equal(w.day,2);assert.equal(w.slot,0);assert.equal(w.matches,0);
- assert.deepEqual(w.met,{});assert.equal(w.accounts.felix.coins,240);assert.equal(w.stock.farmer,1);
+ assert.deepEqual(w.met,{});assert.equal(w.accounts.felix.coins,244);assert.equal(W.activityFor(w,'felix').lastWork.net,4);assert.equal(w.stock.farmer,1);
 });
 test('work consumes a time slot and rewards five in-game coins',()=>{
  const w=W.fresh(),p={coins:0};W.work(w,p);assert.equal(p.coins,5);assert.equal(w.slot,1);

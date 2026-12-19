@@ -1,0 +1,159 @@
+/* Daily, off-screen NPC economy. No player assets or match rules are changed. */
+(function(root,factory){
+ const cjs=typeof module==='object'&&module.exports;
+ const api=factory(cjs?require('./rules.js'):root.FarkleRules);
+ if(cjs)module.exports=api;else root.BramfieldEconomy=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(R){
+ 'use strict';
+ // Income is outside the tavern game. Spending rises gradually above the
+ // household's usual savings; no account is reset to a prescribed balance.
+ const PEOPLE={
+  oswin:{income:[9,13],upkeep:6,comfort:250,reserve:32,dice:2,badges:1,period:5,offset:3,prefer:['farmer','brass','wood','oldwood','shepherd'],badge:['luck','retry','dawn','smith']},
+  toby:{income:[5,9],upkeep:3,comfort:150,reserve:20,dice:2,badges:1,period:4,offset:3,repeat:true,prefer:['oldwood','onyx','farmer','wood','ember'],badge:['retry','luck','dawn','smith']},
+  edmund:{income:[7,10],upkeep:4,comfort:260,reserve:55,dice:2,badges:0,period:5,offset:0,prefer:['brass','ember','farmer','oldwood','wood'],badge:['retry','dawn','luck','smith']},
+  marta:{income:[9,13],upkeep:6,comfort:440,reserve:70,dice:3,badges:1,period:6,offset:1,prefer:['farmer','jade','brass','wood','shepherd'],badge:['luck','retry','smith','dawn']},
+  elsie:{income:[4,7],upkeep:3,comfort:140,reserve:35,dice:1,badges:0,period:6,offset:3,prefer:['shepherd','farmer','jade','wood'],badge:['luck','retry','smith','dawn']},
+  felix:{income:[11,17],upkeep:7,comfort:360,reserve:64,dice:4,badges:2,period:5,offset:1,prefer:['onyx','ember','brass','ivory','oldwood','farmer','jade','shepherd','wood'],badge:['dawn','retry','smith','luck']}
+ };
+ const IDS=Object.keys(PEOPLE);
+ const TRADER_DICE=['ivory','ember','jade','onyx','brass','oldwood'];
+ const TRADER_BADGES=['retry','smith','dawn','luck'];
+ const record=()=>({lastWork:null,lastPurchase:null,lastLoadout:null,lastTrip:null});
+ function fresh(day=1){return {updatedDay:day,people:Object.fromEntries(IDS.map(id=>[id,record()])),lastDelivery:null};}
+ function ensure(w){
+  if(!w.economy||!Number.isInteger(w.economy.updatedDay))w.economy=fresh(w.day);
+  w.economy.people??={};
+  for(const id of IDS)w.economy.people[id]??=record();
+  return w.economy;
+ }
+ function activityFor(w,id){return w.economy?.people?.[id]||record();}
+ function isPresent(w,id){
+  const trip=activityFor(w,id).lastTrip;
+  return !trip||w.day<trip.departDay||w.day>=trip.returnDay;
+ }
+ const rand=(rng,n)=>Math.min(n-1,Math.max(0,Math.floor(rng()*n)));
+ const countSpecial=a=>Object.entries(a.owned).reduce((sum,[id,n])=>sum+(id!=='bone'&&R.TYPES[id]?n:0),0);
+ const countBadges=a=>new Set(a.tokens.filter(id=>R.TOKENS[id]?.kind==='general')).size;
+ const affordable=(a,policy,price)=>a.coins-price>=policy.reserve;
+ function rank(list,id){const i=list.indexOf(id);return i<0?list.length:i;}
+ function orderedDice(a,p){
+  const ids=Object.keys(a.owned).filter(id=>id!=='bone'&&R.TYPES[id]&&a.owned[id]>0);
+  ids.sort((x,y)=>rank(p.prefer,x)-rank(p.prefer,y)||x.localeCompare(y));
+  const deck=[];
+  for(const id of ids){const copies=Math.min(a.owned[id],6-deck.length);for(let n=0;n<copies;n++)deck.push(id);}
+  return [...Array(6-deck.length).fill('bone'),...deck];
+ }
+ function income(w,id,day,rng){
+  const a=w.accounts[id],p=PEOPLE[id],r=activityFor(w,id),gross=p.income[0]+rand(rng,p.income[1]-p.income[0]+1);
+  a.coins+=gross;
+  const expense=Math.min(a.coins,p.upkeep+Math.floor(Math.max(0,a.coins-p.comfort)/24));
+  a.coins-=expense;r.lastWork={day,gross,expense,net:gross-expense};
+ }
+ // A small paid shipment every fourth day, at most one copy of each special
+ // item and three basic dice. It fills shortages only; no unlimited stock.
+ function deliver(w,shop,day){
+  const a=w.accounts.marta,items={},reserve=PEOPLE.marta.reserve;let paid=0;
+  for(const id of ['farmer','wood','luck','bone']){
+   if(!shop[id])continue;
+   const unit=Math.max(1,Math.ceil(shop[id].price*.6)),missing=Math.max(0,shop[id].stock-(w.stock[id]||0));
+   const n=Math.min(missing,id==='bone'?3:1,Math.max(0,Math.floor((a.coins-reserve)/unit)));
+   if(!n)continue;
+   a.coins-=unit*n;paid+=unit*n;w.stock[id]=(w.stock[id]||0)+n;items[id]=n;
+  }
+  if(Object.keys(items).length)w.economy.lastDelivery={day,items,paid};
+ }
+ function acquire(w,id,item,day,source,price,shop){
+  const a=w.accounts[id],p=PEOPLE[id],kind=shop?shop[item].badge?'badge':'dice':R.TOKENS[item]?'badge':'dice';
+  if(!affordable(a,p,source==='ownShop'?0:price))return false;
+  if(shop&&!(w.stock[item]>0))return false;
+  // All money and stock movements are real. The merchant's own shop withdrawal
+  // moves stock to her personal bag, rather than paying herself.
+  const paid=source==='ownShop'?0:price;
+  a.coins-=paid;
+  if(shop){
+   w.stock[item]--;
+   if(id!=='marta')w.accounts.marta.coins+=paid;
+  }
+  if(kind==='badge')a.tokens.push(item);
+  else a.owned[item]=(a.owned[item]||0)+1;
+  activityFor(w,id).lastPurchase={day,kind,id:item,source,price:paid};
+  return true;
+ }
+ function localCandidate(w,id,shop){
+  const a=w.accounts[id],p=PEOPLE[id],dice=countSpecial(a),badges=countBadges(a);
+  // The itinerant trader mostly buys from his routes, but can replace lost
+  // essentials locally. Protect affordable supplies for the player too.
+  const wantsDice=dice<(id==='felix'?2:p.dice);
+  const wantsBadge=badges<(id==='felix'?1:p.badges);
+  const can=t=>shop[t]&&w.stock[t]>0&&affordable(a,p,id==='marta'?0:shop[t].price);
+  const localBadge=wantsBadge&&!a.tokens.includes('luck')&&can('luck')?'luck':null;
+  if(dice>0&&badges===0&&localBadge)return localBadge;
+  if(wantsDice){
+   const candidates=['farmer','wood'].filter(t=>can(t)&&(a.owned[t]||0)<2);
+   candidates.sort((x,y)=>p.repeat?(rank(p.prefer,x)-rank(p.prefer,y)||(a.owned[x]||0)-(a.owned[y]||0)):((a.owned[x]||0)-(a.owned[y]||0)||rank(p.prefer,x)-rank(p.prefer,y)));
+   if(candidates.length)return candidates[0];
+  }
+  return localBadge;
+ }
+ function travelTrade(w,day,rng){
+  const id='felix',a=w.accounts[id],p=PEOPLE[id],dice=countSpecial(a),badges=countBadges(a);
+  let choices=[];
+  if(badges<p.badges&&(badges===0||dice>=p.dice)){
+   choices=TRADER_BADGES.filter(t=>!a.tokens.includes(t)&&affordable(a,p,R.TOKENS[t].price));
+  }
+  // The traveller has a bounded reserve of special dice: one extra slot is
+  // allowed for rotating gear, never a new rare die every day without need.
+  if(!choices.length&&dice<p.dice+1){
+   choices=TRADER_DICE.filter(t=>!a.owned[t]&&affordable(a,p,R.TYPES[t].price));
+  }
+  if(!choices.length&&badges<p.badges){
+   choices=TRADER_BADGES.filter(t=>!a.tokens.includes(t)&&affordable(a,p,R.TOKENS[t].price));
+  }
+  if(!choices.length)return;
+  const item=choices[rand(rng,choices.length)],price=(R.TYPES[item]||R.TOKENS[item]).price;
+  acquire(w,id,item,day,'travel',price,null);
+ }
+ function equip(w,id,day,trip){
+  const a=w.accounts[id],p=PEOPLE[id],r=activityFor(w,id),before=[...a.deck],oldToken=a.token;
+  const next=orderedDice(a,p);
+  // Preserve a legal existing dice order if it is the same multiset.
+  if([...before].sort().join('|')!==[...next].sort().join('|'))a.deck=next;
+  const purchase=r.lastPurchase?.day===day?r.lastPurchase:null;
+  if(purchase?.kind==='badge'&&a.tokens.includes(purchase.id))a.token=purchase.id;
+  else if(!a.tokens.includes(a.token)){
+   const candidates=[...new Set(a.tokens)].filter(t=>R.TOKENS[t]);
+   candidates.sort((x,y)=>rank(p.badge,x)-rank(p.badge,y)||x.localeCompare(y));a.token=candidates[0]||null;
+  }else if(trip&&id==='felix'){
+   // On his periodic buying trip he may return with a different badge kit.
+   const others=[...new Set(a.tokens)].filter(t=>t!==a.token&&R.TOKENS[t]);
+   if(others.length)a.token=others[0];
+  }
+  if(before.join('|')!==a.deck.join('|')||oldToken!==a.token)r.lastLoadout={day,deck:[...a.deck],token:a.token,source:purchase?'purchase':trip&&id==='felix'?'travel':'equipment'};
+ }
+ function advance(w,day,shop,rng=Math.random){
+  const e=ensure(w);
+  if(day<=e.updatedDay)return false;
+  // Older saves start here, not with a fabricated history of past transactions.
+  for(const id of IDS)income(w,id,day,rng);
+  const shipmentDay=day%4===0;
+  if(shipmentDay)deliver(w,shop,day);
+  const traveler=activityFor(w,'felix');
+  if(day%7===6)traveler.lastTrip={departDay:day,returnDay:day+1};
+  const trip=traveler.lastTrip?.returnDay===day;
+  if(trip)travelTrade(w,day,rng);
+  if(day>=3&&!shipmentDay){
+   // One local sale per day; rotating priority prevents the same rich buyer
+   // from always arriving first. Delivery days are reserved for the player.
+   const offset=day%IDS.length,order=[...IDS.slice(offset),...IDS.slice(0,offset)];
+   for(const id of order){
+    const p=PEOPLE[id],r=activityFor(w,id);
+    if(day%p.period!==p.offset||r.lastPurchase?.day===day||(id==='felix'&&traveler.lastTrip?.departDay===day))continue;
+    const choice=localCandidate(w,id,shop);
+    if(choice&&acquire(w,id,choice,day,id==='marta'?'ownShop':'shop',shop[choice].price,shop))break;
+   }
+  }
+  for(const id of IDS)equip(w,id,day,trip);
+  e.updatedDay=day;return true;
+ }
+ return Object.freeze({PEOPLE,fresh,ensure,activityFor,isPresent,advance});
+});

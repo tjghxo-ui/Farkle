@@ -579,3 +579,16 @@ test('clean tavern dialogue hides empty equipment slots, retains actual gear and
  b.run('world.accounts.felix.token=null;renderWorld()');
  assert.equal(equipment.hidden,true);assert.equal(equipment.textContent,'');
 });
+test('legacy save migration starts economy on the present day; reload never repeats work, shipment or travel',()=>{
+ let b=browser();const saved=JSON.parse(b.storage.get('ember-farkle-v3'));
+ delete saved.world.economy;saved.world.day=19;saved.world.accounts.oswin.coins=3;saved.world.stock.farmer=0;saved.profile.coins=37;
+ b.storage.set('ember-farkle-v3',JSON.stringify(saved));b=browser(b.storage);
+ assert.equal(b.run('world.economy.updatedDay'),19);assert.equal(b.run('world.accounts.oswin.coins'),3);
+ assert.equal(b.run('world.stock.farmer'),0);assert.equal(b.run('World.activityFor(world,"oswin").lastWork'),null);
+ b.run('World.rest(world,()=>.5);goWorld("shop")');
+ assert.equal(b.run('world.day'),20);assert.match(b.els.get('worldSub').textContent,/새로 들여온/);
+ assert.equal(b.run('World.isPresent(world,"felix")'),false);assert.equal(b.run('profile.coins'),37);
+ const before=b.run('JSON.stringify(world)');b=browser(b.storage);
+ assert.equal(b.run('JSON.stringify(world)'),before);assert.equal(b.run('profile.coins'),37);
+ b.run('World.rest(world,()=>.5);goWorld("tavern")');assert.equal(b.run('World.isPresent(world,"felix")'),true);
+});

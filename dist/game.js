@@ -31,6 +31,7 @@ function loadGame(){
   const defaults=World.fresh();
   world.memories??={};world.met??={};if(world.encounter?.npcId)world.met[world.encounter.npcId]=Math.max(1,world.met[world.encounter.npcId]||0);
   for(const id of Object.keys(World.NPCS))world.accounts[id]=normalizeAccount(world.accounts[id],defaults.accounts[id]);
+  World.ensureEconomy(world);
   return {profile,world,match:raw?.match||null};
  }catch{return empty();}
 }
@@ -649,14 +650,14 @@ function renderWorld(animateArrival=false){
  for(let i=0;i<World.SLOTS;i++){const cell=div('hour-dot'+(i<world.slot?' spent':''));cell.title=World.TIMES[i];$('hourSlots').append(cell)}
  $('worldTitle').textContent=place==='tavern'?'오스윈의 선술집':place==='shop'?'마르타의 잡화점':'브램필드';
  $('worldSub').hidden=place==='tavern';
- $('worldSub').textContent=place==='shop'?(slot>=World.SLOTS?'마르타가 등잔불 곁에 물건을 펼쳐 두었다.':'선반에 주사위와 징표가 놓여 있다.'):place==='village'?VILLAGE_ATMOSPHERE[scene.slot]:'';
+ $('worldSub').textContent=place==='shop'?(slot>=World.SLOTS?'마르타가 등잔불 곁에 물건을 펼쳐 두었다.':world.economy?.lastDelivery?.day===world.day?'마르타가 새로 들여온 물건을 선반에 올려놓았다.':'선반에 주사위와 징표가 놓여 있다.'):place==='village'?VILLAGE_ATMOSPHERE[scene.slot]:'';
  $('worldPortrait').hidden=$('worldForeground').hidden=!encounter||place!=='tavern';
  $('villageActions').hidden=place!=='village';$('tavernActions').hidden=place!=='tavern';$('shopPanel').hidden=place!=='shop';
  const night=!encounter&&world.slot>=World.SLOTS;
  $('workBtn').disabled=!World.canSpend(world);$('workBtn').hidden=night;
  const meeting=!!encounter&&place==='tavern';
  $('meetBtn').disabled=!World.canSpend(world);$('meetBtn').hidden=meeting||night;
- $('tavernIntro').textContent=TAVERN_ATMOSPHERE[scene.slot];$('tavernIntro').hidden=meeting;
+ $('tavernIntro').textContent=(!night&&scene.slot===0&&!World.isPresent(world,'felix')&&World.memoryFor(world,'felix').meetings)?'펠릭스의 자리가 비어 있다.':TAVERN_ATMOSPHERE[scene.slot];$('tavernIntro').hidden=meeting;
  $('encounterCard').hidden=$('declineBtn').hidden=!meeting;
  // At the end of the day, leave the quiet scene and the rest action alone.
  if(place==='tavern'&&night)worldMessage('');

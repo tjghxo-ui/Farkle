@@ -106,9 +106,34 @@
   const a=w.accounts[id],die=last.dice.find(t=>a.owned[t]>0),badge=last.badges.find(t=>a.tokens.includes(t));
   return die?{kind:'dice',id:die}:badge?{kind:'badge',id:badge}:null;
  }
+ // Only mention actual new equipment bought since the last conversation.
+ const PURCHASE_LINES={
+  oswin:item=>'장사한 돈으로 '+item+', 하나 마련했네.',
+  toby:item=>item+'! 일삯을 모아서 샀어.',
+  edmund:item=>'얼마 전에 '+item+', 새로 마련했네.',
+  marta:item=>'이번에 들여온 물건 중 '+item+', 하나는 저도 쓰기로 했어요.',
+  elsie:item=>'조금씩 모은 돈으로 '+item+', 장만했어요.',
+  felix:(item,source)=>source==='travel'?'외지에서 '+item+', 새로 구했지. 어때?':'돌아다니다가 '+item+', 하나 장만했네.'
+ };
+ function newActivityLine(w,id,m){
+  const activity=W.activityFor(w,id),p=activity.lastPurchase,account=w.accounts[id],last=m.lastMeeting?.day||0;
+  if(p&&p.day>last&&w.day-p.day<=8){
+   const held=p.kind==='dice'?account.owned[p.id]>0&&account.deck.includes(p.id):account.token===p.id&&account.tokens.includes(p.id);
+   if(held&&PURCHASE_LINES[id])return PURCHASE_LINES[id](name(p),p.source);
+  }
+  if(id==='felix'&&activity.lastTrip?.returnDay>last&&w.day>=activity.lastTrip.returnDay&&w.day-activity.lastTrip.returnDay<=4){
+   const kit=activity.lastLoadout;
+   if(kit?.source==='travel'&&kit.token&&kit.token===account.token&&kit.day===activity.lastTrip.returnDay)
+    return '여행길에 징표도 바꿔 달았지. 오늘은 '+R.TOKENS[kit.token].name+', 써 보겠네.';
+   return '외지 장터에 다녀왔지. 길 위에는 늘 볼 일이 많다니까.';
+  }
+  return null;
+ }
  function greeting(w,id,player,offers){
   const base=W.NPCS[id],m=W.memoryFor(w,id),lines=LINES[id];
-  if(!m.lastMeeting||!lines)return base.line;
+  if(!lines)return base.line;
+  const activity=newActivityLine(w,id,m);
+  if(!m.lastMeeting)return activity||base.line;
   const days=w.day-m.lastMeeting.day,last=m.lastMatch;
   const pick=event=>lines[event][(m.meetings-1)%lines[event].length];
   const claim=recoverable(w,id,player,offers);
@@ -116,7 +141,8 @@
   // Mention held but currently ineligible items without offering an impossible wager.
   const held=heldClaim(w,id,player);
   if(held&&w.day-held.day<=5&&m.lastMeeting.outcome==='played')return lines.remembers(name(held));
-  if(days>=4)return pick('away');
+  if(days>=4)return pick('away')+(activity?' '+activity:'');
+  if(activity)return activity;
   if(m.lastMeeting.outcome==='declined')return pick('declined');
   if(last&&w.day-last.day<=5){
    const reward=rememberedReward(w,id,last);if(reward)return lines.reward(name(reward));
