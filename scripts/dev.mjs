@@ -11,6 +11,8 @@ const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
   ['/assets/bramfield-atlas.webp', ['assets/bramfield-atlas.webp', 'image/webp']],
+  ['/assets/bramfield-characters.webp', ['assets/bramfield-characters.webp', 'image/webp']],
+  ['/assets/bramfield-tavern.webp', ['assets/bramfield-tavern.webp', 'image/webp']],
   ['/world.js', ['world.js', 'text/javascript; charset=utf-8']],
   ['/core.js', ['core.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],

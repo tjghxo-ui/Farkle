@@ -7,7 +7,7 @@ const root=resolve(__dirname,'../dist');
 const source=readFileSync(resolve(root,'game.js'),'utf8');
 const html=readFileSync(resolve(root,'index.html'),'utf8');
 class Element {
- constructor(){this.children=[];this.style={setProperty(){}};this.classList={add(){},remove(){},toggle(){}};this.hidden=false;this.value='';this.disabled=false;this.textContent='';this._html='';this.offsetWidth=1;}
+ constructor(){this.children=[];this.style={setProperty:(key,value)=>{this.style[key]=value}};this.classList={add(){},remove(){},toggle(){}};this.hidden=false;this.value='';this.disabled=false;this.textContent='';this._html='';this.offsetWidth=1;}
  append(...values){this.children.push(...values);}
  replaceChildren(...values){this.children=[...values]}
  set innerHTML(value){this._html=value;this.children=[];}
@@ -96,4 +96,22 @@ test('Edmund strictly disallows item wagers even when a player has a special die
  const b=browser();encounter(b,'edmund');gear(b);
  assert.equal(b.run('JSON.stringify(currentModes())'),'["cash"]');
  b.els.get('mode').value='dice';b.run('startMatch()');assert.equal(b.run('state.phase'),'lobby');
+});
+
+test('encounter portraits share the tavern scene, and match identity stays in the side score',()=>{
+ const b=browser();
+ assert.equal(b.els.get('worldPortrait').hidden,true);
+ b.run('goWorld("tavern");spendTime(()=>.99)');
+ assert.equal(b.els.get('worldPortrait').hidden,false);
+ assert.equal(b.els.get('worldForeground').hidden,false);
+ assert.equal(b.els.get('worldPortrait').style['--portrait-x'],'100%');
+ assert.equal(b.els.get('worldPortrait').style['--portrait-y'],'100%');
+ b.run('openEncounter()');
+ assert.equal(b.els.get('matchPortrait').style['--portrait-x'],'100%');
+ assert.equal(b.els.get('matchPortrait').style['--portrait-y'],'100%');
+ assert.equal(b.els.get('rivalName').textContent,'펠릭스');
+ assert.ok(!html.includes('opponent-nameplate'));
+ b.run('goWorld("village")');
+ assert.equal(b.els.get('worldPortrait').hidden,true);
+ assert.equal(b.els.get('worldForeground').hidden,true);
 });

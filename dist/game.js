@@ -93,6 +93,7 @@ function rivalName(){return npc().name}
 Object.defineProperty(profile,'rival',{enumerable:false,get:()=>world.accounts[npcId()]});
 function rerollBadge(id){return id==='smith'||id==='luck'}
 function setAtlas(element,index){element.style.setProperty('--atlas-x',(index%3)*50+'%');element.style.setProperty('--atlas-y',Math.floor(index/3)*50+'%')}
+function setPortrait(element,index,name){element.style.setProperty('--portrait-x',(index%3)*50+'%');element.style.setProperty('--portrait-y',Math.floor(index/3)*100+'%');element.setAttribute('aria-label',name+' 일러스트')}
 function currentModes(){
  const modes=[],r=profile.rival,n=npc(); 
  if(World.stakeOptions(npcId(),profile,r).length)modes.push('cash');
@@ -168,7 +169,7 @@ function renderLoadout(){
  const token=TOKENS[profile.token];
  $('activeToken').textContent=token?.name||'장착 없음';$('tokenDesc').textContent=token?.desc||'주사위함에서 징표를 장착할 수 있습니다.';
  $('rivalCoins').textContent=profile.rival.coins+' 동전';
- $('rivalTitle').textContent=rivalName()+'의 편성';$('rivalName').textContent=rivalName();$('sceneName').textContent=rivalName();$('sceneRole').textContent=npc().role;setAtlas($('matchPortrait'),npc().portrait);
+ $('rivalTitle').textContent=rivalName()+'의 편성';$('rivalName').textContent=rivalName();setPortrait($('matchPortrait'),npc().portrait,rivalName());
  $('wagerRivalName').textContent=rivalName();
  const r=$('rivalDice');r.replaceChildren();
  profile.rival.deck.forEach((t,i)=>{let w=document.createElement('div');w.className='equip-preview';w.append(cubeNode(t,[1,5,3,4,5,6][i]));let label=document.createElement('span');label.textContent=TYPES[t].name;w.append(label);r.append(w)});
@@ -444,13 +445,15 @@ function renderWorld(){
  $('worldTitle').textContent=place==='tavern'?'오스윈의 선술집':place==='shop'?'마르타의 잡화점':'브램필드';
  $('worldSub').textContent=place==='tavern'?'장작불과 따뜻한 술이 있는 마을 선술집':place==='shop'?'소박한 주사위와 마을의 잡화가 놓인 작은 가게':'밀밭과 목조 가옥이 이어진 작은 농촌 마을';
  setAtlas($('worldArt'),({village:6,tavern:7,shop:8})[place]??6);
+ $('worldArt').classList.toggle('tavern-art',place==='tavern');
  $('villageActions').hidden=place!=='village';$('tavernActions').hidden=place!=='tavern';$('shopPanel').hidden=place!=='shop';
  $('workBtn').disabled=!World.canSpend(world);
  const encounter=world.encounter;
  $('meetBtn').disabled=!World.canSpend(world);$('encounterCard').hidden=!encounter||place!=='tavern';
+ $('worldPortrait').hidden=$('worldForeground').hidden=!encounter||place!=='tavern';
  if(encounter){
   const n=World.NPCS[encounter.npcId],account=world.accounts[encounter.npcId];
-  setAtlas($('worldPortrait'),n.portrait);$('encounterName').textContent=n.name;$('encounterRole').textContent=n.role;
+  setPortrait($('worldPortrait'),n.portrait,n.name);$('encounterName').textContent=n.name;$('encounterRole').textContent=n.role;
   $('encounterLine').textContent='“'+n.line+'”';
   $('encounterInfo').textContent=World.stakeOptions(encounter.npcId,profile,account).length?('동전 내기 '+n.min+'–'+n.max+'G'):'현재 감당 가능한 동전 내기 없음';
   $('encounterEquipment').textContent=Core.special(account.deck).length+'개 특수 주사위 · '+(TOKENS[account.token]?.name||'징표 없음');

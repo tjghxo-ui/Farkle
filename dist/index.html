@@ -19,7 +19,7 @@
     <section class="time-panel" aria-label="현재 시간"><div class="time-row"><strong id="dayLabel">1일차</strong><span id="dayTime">아침</span></div><div id="hourSlots" class="hour-slots"></div><div class="time-row sub"><span>남은 시간 <b id="remainingSlots">5 / 5</b></span><span id="worldMatches">0회 대결</span></div></section>
   </div>
   <div class="world-layout">
-    <div class="world-illustration"><div id="worldArt" class="atlas-art world-art" role="img" aria-label="브램필드 지역 일러스트"></div><div class="world-art-caption">브램필드</div></div>
+    <div class="world-illustration"><div id="worldArt" class="atlas-art world-art" role="img" aria-label="브램필드 지역 일러스트"></div><div id="worldPortrait" class="character-art world-portrait" role="img" aria-label="만난 NPC 일러스트" hidden></div><div id="worldForeground" class="tavern-foreground" aria-hidden="true" hidden></div></div>
     <section class="world-panel">
       <div id="villageActions" class="world-actions">
         <button id="visitTavern" class="place-button"><strong>오스윈의 선술집</strong><span>시간을 보내며 손님을 만난다</span></button>
@@ -30,7 +30,7 @@
         <p class="world-description">이곳에서 시간을 보내면 선술집에 들른 손님을 만날 수 있습니다. 만남에 시간 1칸이 필요합니다.</p>
         <button id="meetBtn" class="primary world-button">시간 보내기 · 1칸</button>
         <div id="encounterCard" class="encounter-card" hidden>
-          <div class="encounter-person"><div id="worldPortrait" class="atlas-art portrait-art" role="img" aria-label="만난 NPC 일러스트"></div><div><h3 id="encounterName"></h3><span id="encounterRole"></span></div></div>
+          <div class="encounter-person"><h3 id="encounterName"></h3><span id="encounterRole"></span></div>
           <blockquote id="encounterLine"></blockquote>
           <p id="encounterInfo" class="encounter-info"></p><p id="encounterEquipment" class="encounter-info"></p>
           <div class="encounter-buttons"><button id="challengeBtn" class="primary world-button">대결하기</button><button id="declineBtn" class="secondary world-button">그냥 보내기</button></div>
@@ -54,9 +54,8 @@
       <div id="aiScoreCard" class="competitor rival"><div class="score-data"><div class="player-label" ><span id="rivalName">오스윈</span> <span id="aiTurn" class="turn-badge" hidden>상대 차례</span></div><strong id="aiScore">0</strong><div class="progress"><div id="aiProgress"></div></div><span class="completed-turns" id="aiTurns">0턴 완료</span></div><div class="profile-emblem rival-mark">♜</div></div>
     </div>
     <div class="opponent-scene">
-      <div class="opponent-backdrop atlas-art"></div>
-      <div id="matchPortrait" class="atlas-art match-portrait" role="img" aria-label="대결 상대 일러스트"></div>
-      <div class="opponent-nameplate"><strong id="sceneName">오스윈</strong><span id="sceneRole">선술집 주인</span></div>
+      <div class="opponent-backdrop" aria-hidden="true"></div>
+      <div id="matchPortrait" class="character-art match-portrait" role="img" aria-label="대결 상대 일러스트"></div>
     </div>
     <div class="wood-frame">
       <section class="tray" aria-label="주사위 테이블">
@@ -83,7 +82,7 @@
     <section class="side-card ledger"><div class="sec-head"><h3>대결 기록</h3><span class="side-sub" id="record">0승 0패</span></div><div id="history" class="history"></div></section>
   </aside>
 </main>
-<footer><span>잿불의 주사위</span><span>가상 동전 · 로컬 저장 · v0.3</span></footer>
+<footer><span>잿불의 주사위</span><span>가상 동전 · 로컬 저장 · v0.3.1</span></footer>
 </div>
 <div id="modalOverlay" class="overlay" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-header"><div><div class="overline" id="modalSub"></div><h2 id="modalTitle"></h2></div><button id="closeModal" class="close" aria-label="닫기">×</button></div><div id="modalBody"></div></section></div>
 <script src="core.js"></script>
