@@ -8,16 +8,45 @@ const TYPES={
  ivory:{name:'순례자의 주사위',desc:'2와 3이 더 자주 나온다. 조합형 주사위.',weights:[1,2,2,1,1,1],price:55,material:'상아색 목재'}
 };
 const TOKENS={
- retry:{name:'재기의 인장',desc:'활성화 후 다음 파클 1회를 무효화하고 같은 주사위를 다시 던진다.',price:0,icon:'✦'},
- dawn:{name:'여명의 인장',desc:'활성화 후 다음 점수 확정에 250점을 더한다. 파클이 발생하면 효과가 사라진다.',price:110,icon:'✺'},
- smith:{name:'장인의 인장',desc:'굴린 주사위 중 선택한 1개를 즉시 다시 굴린다.',price:90,icon:'⚒'}
+ retry:{name:'재기의 인장',desc:'활성화 후 다음 파클 1회를 무효화하고 같은 주사위를 다시 던진다.',price:30,kind:'general',icon:'✦'},
+ dawn:{name:'여명의 인장',desc:'활성화 후 다음 점수 확정에 250점을 더한다. 파클이 발생하면 효과가 사라진다.',price:110,kind:'general',icon:'✺'},
+ smith:{name:'장인의 인장',desc:'굴린 주사위 중 선택한 1개를 즉시 다시 굴린다.',price:90,kind:'general',icon:'⚒'}
 };
-const TARGET=3000;
+const Core=FarkleCore;
 const $=id=>document.getElementById(id);
-function getDefault(){return {coins:250,owned:{bone:6,ember:1,jade:1},deck:['bone','bone','bone','bone','ember','jade'],tokens:['retry'],token:'retry',wins:0,losses:0,sound:true};}
-function load(){try{let data=JSON.parse(localStorage.getItem('ember-farkle-v1'));if(data&&Array.isArray(data.deck)&&data.deck.length===6&&data.deck.every(t=>TYPES[t])&&TOKENS[data.token]&&Number.isFinite(data.coins))return {...getDefault(),...data}}catch{}return getDefault()}
-let profile=load();
-function save(){try{localStorage.setItem('ember-farkle-v1',JSON.stringify(profile))}catch{}}
+const MODE_LABELS={cash:'동전 내기',dice:'특수 주사위 내기',badge:'징표 내기','dice-all':'전부 걸기'};
+const STORAGE='ember-farkle-v2';
+function defaultRival(){
+ return {coins:500,owned:{bone:6,ember:1,brass:1,onyx:1},deck:['bone','bone','bone','ember','brass','onyx'],tokens:['dawn','retry','smith'],token:'dawn'};
+}
+function getDefault(){return {coins:250,owned:{bone:6,ember:1,jade:1},deck:['bone','bone','bone','bone','ember','jade'],tokens:['retry'],token:'retry',wins:0,losses:0,sound:true,rival:defaultRival()};}
+function normalizeAccount(account,fallback){
+ const base={...fallback,...(account||{})},owned={bone:6},deck=[];
+ for(const id of Object.keys(TYPES))if(id!=='bone'&&Number.isInteger(base.owned?.[id])&&base.owned[id]>0)owned[id]=base.owned[id];
+ const used={};
+ for(const id of Array.isArray(base.deck)?base.deck.slice(0,6):[]){
+  if(id!=='bone'&&TYPES[id]&&(used[id]||0)<(owned[id]||0)){deck.push(id);used[id]=(used[id]||0)+1}else deck.push('bone');
+ }
+ while(deck.length<6)deck.push('bone');
+ const tokens=Array.isArray(base.tokens)?base.tokens.filter(id=>TOKENS[id]):[];
+ return {...base,coins:Number.isFinite(base.coins)?Math.max(0,Math.floor(base.coins)):fallback.coins,owned,deck,tokens,token:tokens.includes(base.token)?base.token:null};
+}
+function loadGame(){
+ const fallback=getDefault();
+ try {
+  const raw=JSON.parse(localStorage.getItem(STORAGE));
+  const legacy=raw?null:JSON.parse(localStorage.getItem('ember-farkle-v1'));
+  const saved=raw?.profile||legacy;
+  if(!saved)return {profile:fallback,match:null};
+  const profile=normalizeAccount(saved,fallback);
+  profile.rival=normalizeAccount(saved.rival,defaultRival());
+  return {profile,match:raw?.match||null};
+ }catch{return {profile:fallback,match:null};}
+}
+const loaded=loadGame();
+let profile=loaded.profile;
+function save(){try{const match=state.phase==='lobby'||state.phase==='done'?null:{...state,selection:[...state.selection]};localStorage.setItem(STORAGE,JSON.stringify({profile,match}));}catch{}}
+
 function scoring(vals){
  if(!vals.length)return 0;
  const c=Array(7).fill(0);for(const v of vals)c[v]++;
@@ -42,8 +71,17 @@ function legalChoices(dice){
  }return choices.sort((a,b)=>b.score-a.score||a.indexes.length-b.indexes.length);
 }
 function rollValue(type,rng=Math.random){let w=TYPES[type].weights,d=rng()*w.reduce((a,b)=>a+b,0);for(let i=0;i<6;i++){d-=w[i];if(d<0)return i+1;}return 6;}
-let state={phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},points:0,held:[],dice:[],selection:new Set(),stake:25,tokenUsed:false,armed:null,match:0,logs:[]};
-const aiDeck=['bone','bone','bone','bone','bone','ember'];
+function newState(match=0){
+ return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,logs:[],message:'대결을 시작하면 주사위를 던집니다.',messageKind:'',pendingDice:null};
+}
+function restoreMatch(data){
+ if(!data||!data.terms||!['ready','rolling','choosing','ai-ready','ai-choice','banked','bust','prize'].includes(data.phase)||!['player','ai'].includes(data.side))return newState();
+ return {...newState(data.match),...data,selection:new Set(data.selection||[])};
+}
+let state=restoreMatch(loaded.match);
+function target(){return state.terms&&state.phase!=='lobby'&&state.phase!=='done'?state.terms.target:Core.targetFor($('mode').value,Number($('stake').value));}
+function equippedBadge(side){return state.terms&&state.phase!=='lobby'&&state.phase!=='done'?state.terms.badges[side]:(side==='player'?profile.token:profile.rival.token);}
+
 let audio;
 function sound(type='clack'){
  if(!profile.sound)return;
@@ -74,63 +112,93 @@ function cubeNode(type,value,opts={}){
  if(opts.rolling){el.classList.add('rolling');el.style.setProperty('--delay',(opts.delay||0)+'ms');el.style.setProperty('--startx',(opts.startx||0)+'px')}
  let cube=document.createElement('div');cube.className='cube';for(let i=1;i<=6;i++){let face=document.createElement('div');face.className='face face'+i;for(let p=0;p<9;p++){let pip=document.createElement('div');pip.className='pip'+(pipPos[i].includes(p)?' on':'');face.append(pip)}cube.append(face)}el.append(cube);return el;
 }
-function getDeck(side=state.side){return side==='player'?profile.deck:aiDeck;}
+function getDeck(side=state.side){return state.terms&&state.phase!=='lobby'&&state.phase!=='done'?state.terms.decks[side]:(side==='player'?profile.deck:profile.rival.deck);}
 function diceFor(types){return types.map((type,i)=>({type,value:rollValue(type),rot:Math.round((Math.random()-.5)*24),key:i}))}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function log(msg,kind=''){state.logs.unshift({msg,kind});state.logs=state.logs.slice(0,12);renderHistory()}
-function notice(msg,kind=''){let e=$('notice');e.textContent=msg;e.className='notice '+kind}
+function notice(msg,kind=''){state.message=msg;state.messageKind=kind;let e=$('notice');e.textContent=msg;e.className='notice '+kind}
 function selectScore(){return scoring([...state.selection].map(i=>state.dice[i].value))}
 function canSelect(){return state.phase==='choosing'&&state.side==='player'}
 function renderDice(rolling=false,only=null){
  let area=$('diceArea');area.innerHTML='';
  let ds=state.dice.length?state.dice:(state.phase==='lobby'?profile.deck.map((type,i)=>({type,value:[1,2,3,4,5,6][i],rot:[-9,6,-5,10,-10,4][i]})):[]);
- ds.forEach((d,i)=>{let clickable=canSelect();let node=cubeNode(d.type,d.value,{rot:d.rot,selected:state.selection.has(i),click:clickable?()=>{if(!canSelect())return;if(state.selection.has(i))state.selection.delete(i);else state.selection.add(i);sound('select');renderDice();renderUI()}:null,rolling:rolling&&(only===null||only===i),delay:only===null?i*55:0,startx:(ds.length/2-i)*38});area.append(node)});
+ ds.forEach((d,i)=>{let clickable=canSelect();let node=cubeNode(d.type,d.value,{rot:d.rot,selected:state.selection.has(i),click:clickable?()=>{if(!canSelect())return;if(state.selection.has(i))state.selection.delete(i);else state.selection.add(i);sound('select');redraw()}:null,rolling:rolling&&(only===null||only===i),delay:only===null?i*55:0,startx:(ds.length/2-i)*38});area.append(node)});
  let h=$('heldArea');h.innerHTML='';for(const d of state.held)h.append(cubeNode(d.type,d.value));for(let i=state.held.length;i<6;i++){let e=document.createElement('div');e.className='held-placeholder';h.append(e)}
 }
 function renderHistory(){const h=$('history');h.replaceChildren();if(!state.logs.length){const d=document.createElement('div');d.textContent='아직 대결 기록이 없습니다.';h.append(d);return;}for(let x of state.logs){let e=document.createElement('div');e.textContent=x.msg;e.className=x.kind;h.append(e)}}
 function renderLoadout(){
  const l=$('loadoutDice');l.replaceChildren();
  profile.deck.forEach((t,i)=>{let w=document.createElement('div');w.className='equip-preview';w.append(cubeNode(t,[1,5,3,4,5,6][i]));let s=document.createElement('span');s.textContent=TYPES[t].name;w.append(s);l.append(w)});
- $('activeToken').textContent=TOKENS[profile.token].name;$('tokenDesc').textContent=TOKENS[profile.token].desc;
+ const token=TOKENS[profile.token];
+ $('activeToken').textContent=token?.name||'장착 없음';$('tokenDesc').textContent=token?.desc||'주사위함에서 징표를 장착할 수 있습니다.';
+ $('rivalCoins').textContent=profile.rival.coins+' 동전';
+ const r=$('rivalDice');r.replaceChildren();
+ profile.rival.deck.forEach((t,i)=>{let w=document.createElement('div');w.className='equip-preview';w.append(cubeNode(t,[1,5,3,4,5,6][i]));let label=document.createElement('span');label.textContent=TYPES[t].name;w.append(label);r.append(w)});
+ $('rivalToken').textContent=TOKENS[profile.rival.token]?.name||'장착 없음';
 }
 function renderUI(){
- $('wallet').textContent=profile.coins;
+ $('wallet').textContent=profile.coins.toLocaleString('ko-KR');
  $('soundBtn').textContent=profile.sound?'♪':'×';$('soundBtn').title=profile.sound?'효과음 끄기':'효과음 켜기';
+ const lobby=state.phase==='lobby'||state.phase==='done',ready=state.phase==='ready'&&state.side==='player',choosing=canSelect();
+ const activeTarget=target();
+ $('targetScore').textContent=activeTarget.toLocaleString('ko-KR');
  $('playerScore').textContent=state.scores.player.toLocaleString('ko-KR');$('aiScore').textContent=state.scores.ai.toLocaleString('ko-KR');
- $('playerProgress').style.width=Math.min(100,state.scores.player/TARGET*100)+'%';$('aiProgress').style.width=Math.min(100,state.scores.ai/TARGET*100)+'%';
+ $('playerProgress').style.width=Math.min(100,state.scores.player/(state.terms?.target||activeTarget)*100)+'%';$('aiProgress').style.width=Math.min(100,state.scores.ai/(state.terms?.target||activeTarget)*100)+'%';
  $('round').textContent=String(state.round).padStart(2,'0');
- $('playerTurn').hidden=state.side!=='player'||state.phase==='done'||state.phase==='lobby';$('aiTurn').hidden=state.side!=='ai'||state.phase==='done';
- $('playerScoreCard').classList.toggle('active',state.side==='player'&&state.phase!=='done');$('aiScoreCard').classList.toggle('active',state.side==='ai'&&state.phase!=='done');
+ $('matchStage').textContent=state.overtime?'연장 '+state.overtime:state.terms&&state.scores.player>=state.terms.target&&state.turns.player>state.turns.ai?'응수 턴':'VS';
+ $('playerTurns').textContent=state.turns.player+'턴 완료';$('aiTurns').textContent=state.turns.ai+'턴 완료';
+ $('playerTurn').hidden=state.side!=='player'||lobby||state.phase==='prize';$('aiTurn').hidden=state.side!=='ai'||lobby||state.phase==='prize';
+ $('playerScoreCard').classList.toggle('active',state.side==='player'&&!lobby);$('aiScoreCard').classList.toggle('active',state.side==='ai'&&!lobby);
  $('turnPoints').innerHTML=state.points.toLocaleString('ko-KR')+' <small>점</small>';
  $('diceCount').textContent=(['lobby','ready','ai-ready'].includes(state.phase)?6:state.phase==='rolling'?(state.rollCount??state.dice.length):state.dice.length)+' / 6';
  let s=selectScore(),selected=state.selection.size,valid=s>0;
  $('selectionPoints').textContent=selected?(valid?'+'+s.toLocaleString('ko-KR'):'불가'):'0';
  $('selectionPoints').style.color=selected&&!valid?'#e9a188':'#edcf8c';
- const lobby=state.phase==='lobby'||state.phase==='done',ready=state.phase==='ready'&&state.side==='player',choosing=canSelect();
- $('stake').disabled=!lobby;$('deckBtn').disabled=!lobby;
+ $('stake').disabled=!lobby;$('mode').disabled=!lobby;$('deckBtn').disabled=!lobby;
+ $('cashSetting').hidden=$('mode').value!=='cash';
+ const mode=lobby?$('mode').value:state.terms.mode;
+ const terms=lobby?null:state.terms;
+ if(mode==='cash'){
+  const bet=lobby?Number($('stake').value):terms.stake;
+  $('wagerPlayer').textContent=bet?bet+' 동전':'연습';$('wagerRival').textContent=bet?bet+' 동전':'연습';
+ }else if(mode==='dice'){
+  const names=side=>Core.special(terms?.decks[side]||(side==='player'?profile.deck:profile.rival.deck)).map(t=>TYPES[t].name);
+  $('wagerPlayer').textContent=names('player').join(' · ')||'특수 주사위 없음';$('wagerRival').textContent=names('ai').join(' · ')||'특수 주사위 없음';
+ }else{
+  $('wagerPlayer').textContent=TOKENS[terms?.badges.player??profile.token]?.name||'징표 없음';$('wagerRival').textContent=TOKENS[terms?.badges.ai??profile.rival.token]?.name||'징표 없음';
+ }
+ $('wagerMode').textContent=MODE_LABELS[mode]+(mode==='dice'?' · 승자가 1개 선택':'');
  $('rollBtn').disabled=!(lobby||ready||(choosing&&valid));
  $('rollBtn').textContent=lobby?'대결 시작':ready?'주사위 던지기':selected===state.dice.length&&valid?'모두 다시 던지기':'보관 후 다시 던지기';
- $('bankBtn').disabled=!(choosing&&valid);
- $('autoBtn').disabled=!choosing;
- let token=TOKENS[profile.token];$('tokenBtn').disabled=state.tokenUsed||state.side!=='player'||(profile.token==='smith'?!(choosing&&selected===1):!(ready||choosing));
- $('tokenBtn').textContent=state.armed?'✦ 활성화됨':state.tokenUsed?'✦ 사용 완료':'✦ 징표 사용';$('tokenBtn').title=token.desc;
+ $('bankBtn').disabled=!(choosing&&valid);$('autoBtn').disabled=!choosing;
+ const tokenId=equippedBadge('player'),token=TOKENS[tokenId];
+ $('tokenBtn').disabled=!token||state.tokenUsed.player||state.side!=='player'||(tokenId==='smith'?!(choosing&&selected===1):!(ready||choosing));
+ $('tokenBtn').textContent=!token?'징표 없음':state.armed.player?'✦ 활성화됨':state.tokenUsed.player?'✦ 사용 완료':'✦ 징표 사용';$('tokenBtn').title=token?.desc||'장착된 징표가 없습니다.';
  $('record').textContent=profile.wins+'승 '+profile.losses+'패';
- let hint=lobby?'판돈을 선택한 뒤 대결을 시작하세요. 실제 결제나 현금 거래는 없습니다.':state.side==='ai'?'나그네가 자신의 차례를 진행하고 있습니다.':state.phase==='banked'?'점수를 확정했습니다.':ready?'주사위 6개를 던져 차례를 시작하세요.':choosing?(selected?(valid?'선택한 주사위를 확정하거나 보관하고 남은 주사위를 다시 던지세요.':'선택한 주사위 전부가 점수 조합을 이루어야 합니다.'):'점수가 되는 주사위를 클릭해 선택하세요.'):'주사위가 멈출 때까지 기다려 주세요.';
- if(state.armed)hint+=' · '+TOKENS[state.armed].name+' 활성화 중';
+ let hint=lobby?'대결 유형과 판돈을 선택하세요.':state.phase==='prize'?'획득할 특수 주사위를 선택하세요.':state.side==='ai'?(state.scores.player>=state.terms.target?'동일 턴을 위한 나그네의 응수 차례입니다.':'나그네가 자신의 차례를 진행하고 있습니다.'):state.phase==='banked'?'점수를 확정했습니다.':ready?'주사위 6개를 던져 차례를 시작하세요.':choosing?(selected?(valid?'선택한 주사위를 확정하거나 보관하고 남은 주사위를 다시 던지세요.':'선택한 주사위 전부가 점수 조합을 이루어야 합니다.'):'점수가 되는 주사위를 클릭해 선택하세요.'):'주사위가 멈출 때까지 기다려 주세요.';
+ if(state.armed.player)hint+=' · '+TOKENS[state.armed.player].name+' 활성화 중';
  $('hint').textContent=hint;
 }
-function redraw(){renderDice();renderUI()}
+function redraw(){renderDice();renderUI();save()}
 function startMatch(){
- const bet=Number($('stake').value);
- if(![0,10,25,50,100].includes(bet)||bet>profile.coins){notice('소지금이 부족합니다. 낮은 판돈 또는 연습을 선택하세요.','bad');return;}
- state={phase:'ready',side:'player',round:1,scores:{player:0,ai:0},points:0,held:[],dice:[],selection:new Set(),stake:bet,tokenUsed:false,armed:null,match:state.match+1,logs:[]};
- log('대결 시작 · '+(bet?bet+' 동전':'연습 대결'));notice('컵을 흔들어 첫 주사위를 던지세요.');redraw();
+ if(!unlocked())return;
+ const bet=Number($('stake').value),mode=$('mode').value;
+ let terms;
+ try{terms=Core.makeTerms(profile,profile.rival,mode,bet,TOKENS)}catch(e){notice(e.message,'bad');return;}
+ state={...newState(state.match+1),phase:'ready',terms};
+ log('대결 시작 · '+MODE_LABELS[mode]+' · '+terms.target.toLocaleString('ko-KR')+'점');
+ notice('컵을 흔들어 첫 주사위를 던지세요.');redraw();
 }
 function beginSide(side){
  state.side=side;state.phase=side==='player'?'ready':'ai-ready';state.points=0;state.held=[];state.dice=[];state.selection=new Set();
- if(side==='player'){state.round++;notice('당신의 차례입니다.');}else{notice('나그네의 차례입니다.')}
+ if(side==='player'){state.round++;notice(state.overtime?'연장 '+state.overtime+'라운드 · 당신의 차례입니다.':'당신의 차례입니다.');}
+ else{
+  notice(state.scores.player>=state.terms.target?'나그네의 응수 차례입니다.':'나그네의 차례입니다.');
+  if(equippedBadge('ai')==='retry'&&!state.tokenUsed.ai){state.tokenUsed.ai=true;state.armed.ai='retry';log('나그네 · 재기의 인장 활성화');}
+ }
  redraw();
 }
+
 function commitSelection(){
  let indexes=[...state.selection];let score=scoring(indexes.map(i=>state.dice[i].value));if(score<=0)return null;
  state.points+=score;
@@ -142,75 +210,123 @@ function commitSelection(){
  return {score,remains};
 }
 async function roll(types,only=null){
- const match=state.match,side=state.side;state.phase='rolling';state.rollCount=only===null?types.length:state.dice.length;state.selection.clear();notice('주사위를 섞는 중…');renderDice();renderUI();
+ const match=state.match;state.phase='rolling';state.rollCount=only===null?types.length:state.dice.length;state.selection.clear();
+ // Persist the outcome before animation so refreshing does not reroll the dice.
+ state.pendingDice=only===null?diceFor(types):state.dice.map((d,i)=>i===only?{...d,value:rollValue(d.type),rot:Math.round((Math.random()-.5)*24)}:d);
+ notice('주사위를 섞는 중…');redraw();
  $('cup').classList.remove('shaking');void $('cup').offsetWidth;$('cup').classList.add('shaking');sound('shake');
- await wait(640);if(state.match!==match)return;
- if(only===null)state.dice=diceFor(types);else state.dice[only]={...state.dice[only],value:rollValue(state.dice[only].type),rot:Math.round((Math.random()-.5)*24)};
- renderDice(true,only);renderUI();sound('clack');
- await wait(1000+state.dice.length*55);if(state.match!==match)return;
- $('cup').classList.remove('shaking');
- let choices=legalChoices(state.dice);
+ await wait(640);if(state.match!==match||state.phase!=='rolling')return;
+ state.dice=state.pendingDice;renderDice(true,only);renderUI();sound('clack');
+ await wait(1000+state.dice.length*55);if(state.match!==match||state.phase!=='rolling')return;
+ $('cup').classList.remove('shaking');resolveRoll();
+}
+function later(fn,ms){
+ const match=state.match;
+ setTimeout(()=>{if(state.match===match)fn()},ms);
+}
+function resolveRoll(){
+ if(state.phase!=='rolling')return;
+ if(state.pendingDice)state.dice=state.pendingDice;
+ state.pendingDice=null;
+ const side=state.side,choices=legalChoices(state.dice);
  if(!choices.length){
-   if(side==='player'&&state.armed==='retry'){state.armed=null;notice('재기의 인장! 파클 무효 · 다시 던집니다.','good');log('재기의 인장으로 파클 무효','good');await wait(1050);return roll(state.dice.map(d=>d.type));}
-   if(side==='player')state.armed=null;
-   state.phase='bust';notice('파클! 이번 차례의 '+state.points+'점을 잃었습니다.','bad');log((side==='player'?'나':'나그네')+' · 파클 ('+state.points+'점 소멸)','bad');state.points=0;redraw();
-   await wait(1450);if(state.match!==match)return;return switchTurn();
+  if(state.armed[side]==='retry'){
+   state.armed[side]=null;
+   notice('재기의 인장! 파클 무효 · 다시 던집니다.','good');log((side==='player'?'나':'나그네')+' · 재기의 인장으로 파클 무효','good');
+   // Generate and checkpoint the replacement roll immediately.
+   return roll(state.dice.map(d=>d.type));
+  }
+  state.armed[side]=null;state.phase='bust';notice('파클! 이번 차례의 '+state.points+'점을 잃었습니다.','bad');
+  log((side==='player'?'나':'나그네')+' · 파클 ('+state.points+'점 소멸)','bad');state.points=0;redraw();later(switchTurn,1450);return;
  }
  state.phase=side==='player'?'choosing':'ai-choice';notice(side==='player'?'점수가 되는 눈을 골라 보관하세요.':'나그네가 점수 조합을 고르는 중…');redraw();
- if(side==='ai'){await wait(830);if(state.match===match)aiChoose(choices)}
+ if(side==='ai')later(()=>aiChoose(choices),830);
 }
 function bank(){
- let side=state.side;
+ const side=state.side;
  let score=state.points;
- if(side==='player'&&state.armed==='dawn'){score+=250;state.armed=null;log('여명의 인장 +250점','good')}
  if(!score)return;
+ if(side==='ai'&&equippedBadge('ai')==='dawn'&&!state.tokenUsed.ai){state.tokenUsed.ai=true;state.armed.ai='dawn';}
+ if(state.armed[side]==='dawn'){score+=250;state.armed[side]=null;log((side==='player'?'나':'나그네')+' · 여명의 인장 +250점','good')}
  state.scores[side]+=score;state.points=0;state.selection.clear();state.phase='banked';
  notice((side==='player'?'나':'나그네')+' · '+score+'점 확정','good');log((side==='player'?'나':'나그네')+' · '+score+'점 확정','good');redraw();
- if(state.scores[side]>=TARGET){setTimeout(()=>endMatch(side),850);return;}
- setTimeout(switchTurn,1150);
+ later(switchTurn,1150);
 }
 function switchTurn(){
- if(state.phase==='done'||state.phase==='lobby')return;
- if(state.side==='player'){beginSide('ai');setTimeout(()=>{if(state.phase==='ai-ready')roll([...aiDeck])},800);}
- else{beginSide('player')}
+ if(state.phase!=='banked'&&state.phase!=='bust')return;
+ state.turns[state.side]++;
+ const outcome=Core.roundOutcome(state.scores,state.turns,state.terms.target);
+ if(outcome.status==='win')return endMatch(outcome.winner);
+ if(outcome.status==='overtime'){state.overtime++;log('동점 · 연장 '+state.overtime+'라운드 진입','good')}
+ if(state.side==='player'){beginSide('ai');later(()=>{if(state.phase==='ai-ready')roll([...getDeck('ai')])},800);}
+ else beginSide('player');
 }
 function aiChoose(choices){
  if(state.phase!=='ai-choice')return;
- // Compare legal subsets using immediate value and dice retained; never inspect future rolls.
  let best=choices.reduce((a,b)=>{
   const utility=x=>x.score+((x.indexes.length===state.dice.length?6:state.dice.length-x.indexes.length)*27);
   return utility(b)>utility(a)?b:a;
  });
- state.selection=new Set(best.indexes);renderDice();renderUI();sound('select');
+ // Smith uses its one reroll on an unclaimed die, not on an existing scoring combination.
+ if(equippedBadge('ai')==='smith'&&!state.tokenUsed.ai&&best.score<=150&&state.dice.length>=3){
+  const i=state.dice.findIndex((_,j)=>!best.indexes.includes(j));
+  if(i>=0){state.tokenUsed.ai=true;log('나그네 · 장인의 인장 사용','good');return roll(null,i);}
+ }
+ state.selection=new Set(best.indexes);redraw();sound('select');
  let current=state.points+best.score,remaining=state.dice.length-best.indexes.length;
- let needed=TARGET-state.scores.ai, gap=state.scores.player-state.scores.ai;
+ const target=state.terms.target, gap=state.scores.player-state.scores.ai;
  let threshold=[Infinity,200,350,500,650,800,1000][remaining||6];
  if(gap>800)threshold+=100;
- if(state.scores.player>=2400)threshold+=100;
- let shouldBank=current>=needed||current>=threshold||(remaining===1&&current>=150);
- setTimeout(()=>{if(state.phase!=='ai-choice')return;let decision=commitSelection();if(!decision)return;if(shouldBank)bank();else roll(decision.remains)},720);
+ if(state.scores.player>=target*.8)threshold+=100;
+ const extra=equippedBadge('ai')==='dawn'&&!state.tokenUsed.ai?250:0,possible=current+extra;
+ // On the equal-turn reply or overtime, banking below the leader loses now.
+ let shouldBank;
+ if(state.scores.player>=target){
+  shouldBank=possible>gap||(possible===gap&&(remaining===1||remaining===2||current>=threshold));
+ }else shouldBank=possible>=target-state.scores.ai||current>=threshold||(remaining===1&&current>=150);
+ later(()=>{if(state.phase!=='ai-choice')return;const d=commitSelection();if(!d)return;if(shouldBank)bank();else roll(d.remains)},720);
 }
 function endMatch(side){
- if(state.phase==='done')return;
- state.phase='done';let win=side==='player';let amount=win?(state.stake||5):-state.stake;
- profile.coins=Math.max(0,profile.coins+amount);if(win)profile.wins++;else profile.losses++;save();
- notice(win?'승리!':'패배. 다음 대결을 준비하세요.',win?'good':'bad');log(win?'승리 · +'+amount+' 동전':'패배 · '+amount+' 동전',win?'good':'bad');redraw();
- openModal('result',{win,amount});
+ if(state.phase==='done'||state.phase==='prize')return;
+ state.winner=side;
+ if(state.terms.mode==='dice'&&side==='player'){
+  state.phase='prize';notice('승리! 획득할 특수 주사위를 선택하세요.','good');redraw();openModal('prize');return;
+ }
+ const choice=state.terms.mode==='dice'?Core.prizeOptions(state.terms,side).sort((a,b)=>TYPES[b].price-TYPES[a].price)[0]:null;
+ finishSettlement(side,choice);
 }
+function finishSettlement(side,choice=null){
+ if(state.phase==='done')return;
+ const win=side==='player';
+ let result;
+ try{result=Core.settle(profile,profile.rival,state.terms,side,choice)}catch(e){notice(e.message,'bad');return;}
+ state.phase='done';
+ if(win)profile.wins++;else profile.losses++;
+ if(!profile.rival.token&&profile.rival.tokens.length)profile.rival.token=profile.rival.tokens[0];
+ const names=[...result.dice.map(t=>TYPES[t].name),...result.badges.map(t=>TOKENS[t].name)];
+ const amount=win?result.coins:-result.coins;
+ const reward=names.length?names.join(' · ')+(win?' 획득':' 상실'):(amount>0?'+':'')+amount+' 동전';
+ notice(win?'승리!':'패배. 다음 대결을 준비하세요.',win?'good':'bad');log((win?'승리 · ':'패배 · ')+reward,win?'good':'bad');
+ renderLoadout();redraw();openModal('result',{win,amount,reward});
+}
+
 $('rollBtn').onclick=()=>{
  if(state.phase==='lobby'||state.phase==='done')return startMatch();
- if(state.phase==='ready'&&state.side==='player')return roll([...profile.deck]);
+ if(state.phase==='ready'&&state.side==='player')return roll([...getDeck('player')]);
  if(canSelect()){let x=commitSelection();if(x)roll(x.remains)}
 };
 $('autoBtn').onclick=()=>{if(!canSelect())return;let best=legalChoices(state.dice)[0];if(best){state.selection=new Set(best.indexes);sound('select');redraw()}};
 $('bankBtn').onclick=()=>{if(!canSelect())return;let x=commitSelection();if(x)bank()};
 $('tokenBtn').onclick=()=>{
  if($('tokenBtn').disabled)return;
- let token=profile.token;state.tokenUsed=true;
- if(token==='smith'){let idx=[...state.selection][0];notice('장인의 인장 · 선택한 주사위 재굴림','good');log('장인의 인장 사용','good');roll(null,idx)}
- else{state.armed=token;notice(TOKENS[token].name+' 활성화','good');log(TOKENS[token].name+' 활성화','good');renderUI()}
+ let token=equippedBadge('player');state.tokenUsed.player=true;
+ if(token==='smith'){let idx=[...state.selection][0];log('장인의 인장 사용','good');roll(null,idx)}
+ else{state.armed.player=token;notice(TOKENS[token].name+' 활성화','good');log(TOKENS[token].name+' 활성화','good');redraw()}
  sound('select')
 };
+$('mode').onchange=()=>{renderUI();notice('대결 조건을 선택하세요.');};
+$('stake').onchange=()=>{renderUI();notice('대결 조건을 선택하세요.');};
+
 $('soundBtn').onclick=()=>{profile.sound=!profile.sound;save();renderUI();sound('select')};
 let modalType=null;
 function equipCounts(){const counts={};for(let t of profile.deck)counts[t]=(counts[t]||0)+1;return counts}
@@ -234,29 +350,50 @@ function itemCard(type,shop){
 }
 function tokenCard(id,shop){
  const t=TOKENS[id];let c=div('item-card'),top=div('item-top');top.append(div('seal',t.icon));let info=div('');info.append(div('item-name',t.name));top.append(info);c.append(top,div('item-detail',t.desc));
- let actions=div('item-actions'),owned=profile.tokens.includes(id);
- if(shop){actions.append(button(owned?'보유 중':t.price+' 동전 · 구매',()=>{if(!unlocked()||owned||profile.coins<t.price)return;profile.coins-=t.price;profile.tokens.push(id);save();renderUI();openModal('shop')},owned||!unlocked()||profile.coins<t.price,'buy'))}
- else{actions.append(button(profile.token===id?'장착 중':'장착',()=>{if(!unlocked()||!owned)return;profile.token=id;save();renderUI();renderLoadout();openModal('collection')},!unlocked()||!owned||profile.token===id))}
+ let actions=div('item-actions'),count=profile.tokens.filter(x=>x===id).length;
+ c.append(div('item-detail','보유 '+count+'개 · 일반 징표'));
+ if(shop){actions.append(button(t.price+' 동전 · 구매',()=>{if(!unlocked()||profile.coins<t.price)return;profile.coins-=t.price;profile.tokens.push(id);save();renderUI();openModal('shop')},!unlocked()||profile.coins<t.price,'buy'))}
+ else if(profile.token===id){actions.append(button('장착 해제',()=>{if(!unlocked())return;profile.token=null;save();renderUI();renderLoadout();openModal('collection')},!unlocked()))}
+ else actions.append(button('장착',()=>{if(!unlocked()||!count)return;profile.token=id;save();renderUI();renderLoadout();openModal('collection')},!unlocked()||!count));
  c.append(actions);return c;
 }
+
 function openModal(type,data={}){
- modalType=type;$('modalOverlay').hidden=false;let body=$('modalBody');body.replaceChildren();
+ if(state.phase==='prize'&&type!=='prize')return;modalType=type;$('modalOverlay').hidden=false;$('closeModal').hidden=type==='prize';let body=$('modalBody');body.replaceChildren();
  document.querySelectorAll('.header nav .nav').forEach(n=>n.classList.remove('active'));const nav={collection:'collectionNav',shop:'shopNav',rules:'rulesNav'}[type]||'tableNav';$(nav).classList.add('active');
  if(type==='collection'){
   modalHeader('나의 주사위함','COLLECTION');let p=document.createElement('p');p.textContent=unlocked()?'기본 주사위를 특수 주사위로 교체해 6개를 편성하세요. 막대는 각 눈의 상대적인 확률입니다.':'대결 중에는 편성을 변경할 수 없습니다.';body.append(p);
   let deck=div('deck-summary');for(let [t,count] of Object.entries(equipCounts())){let s=document.createElement('span');s.textContent=TYPES[t].name+' × '+count;deck.append(s)}body.append(deck);
   let g=div('inventory-grid');for(let t of Object.keys(TYPES).filter(t=>profile.owned[t]))g.append(itemCard(t,false));body.append(g);
-  let heading=document.createElement('h3');heading.textContent='징표 · 한 판에 한 번';body.append(heading);let tokens=div('inventory-grid');for(let id of profile.tokens)tokens.append(tokenCard(id,false));body.append(tokens);
+  let heading=document.createElement('h3');heading.textContent='징표 · 한 판에 한 번';body.append(heading);let tokens=div('inventory-grid');for(let id of new Set(profile.tokens))tokens.append(tokenCard(id,false));if(!profile.tokens.length)tokens.append(div('item-detail','보유 징표 없음 · 상인에게서 구매할 수 있습니다.'));body.append(tokens);
  }else if(type==='shop'){
   modalHeader('방랑 상인','MERCHANT');let p=document.createElement('p');p.textContent='소지금 '+profile.coins+' 동전 · 가상 게임 재화로만 구매할 수 있습니다.'+(unlocked()?'':' 대결 종료 후 구매할 수 있습니다.');body.append(p);let heading=document.createElement('h3');heading.textContent='특수 주사위';body.append(heading);let g=div('inventory-grid');for(let t of Object.keys(TYPES).filter(t=>TYPES[t].price))g.append(itemCard(t,true));body.append(g);
   heading=document.createElement('h3');heading.textContent='징표';body.append(heading);let tokens=div('inventory-grid');for(let id of Object.keys(TOKENS))tokens.append(tokenCard(id,true));body.append(tokens);
  }else if(type==='rules'){
-  modalHeader('파클 규칙','HOW TO PLAY');body.innerHTML='<p>주사위 6개로 시작합니다. 점수가 되는 눈을 하나 이상 골라 보관하고, 남은 주사위를 다시 던지거나 현재 차례의 점수를 확정할 수 있습니다.</p><p><strong>파클:</strong> 새로 던진 주사위에서 점수가 되는 눈이 하나도 없으면 이번 차례의 모든 점수를 잃고 차례가 넘어갑니다. 이미 확정한 점수는 잃지 않습니다.</p><p><strong>뜨거운 주사위:</strong> 6개를 모두 점수 조합에 사용하면 6개를 다시 굴릴 수 있습니다. 점수 확정을 선택하는 것도 가능합니다.</p><p><strong>승리:</strong> 먼저 누적 3,000점에 도달하면 승리합니다. 승리 시 판돈만큼 동전을 얻고, 패배하면 판돈만큼 잃습니다. 무료 연습 승리 시 5동전을 받습니다.</p><h3>점수 조합</h3><div class="rule-list"><div><span>1 하나</span><strong>100점</strong></div><div><span>5 하나</span><strong>50점</strong></div><div><span>1 세 개</span><strong>1,000점</strong></div><div><span>같은 눈 세 개</span><strong>눈 × 100점</strong></div><div><span>같은 눈 4개</span><strong>트리플 × 2</strong></div><div><span>같은 눈 5개</span><strong>트리플 × 4</strong></div><div><span>같은 눈 6개</span><strong>트리플 × 8</strong></div><div><span>1–6 스트레이트</span><strong>1,500점</strong></div><div><span>세 쌍 (서로 다른 눈)</span><strong>1,500점</strong></div><div><span>트리플 2개</span><strong>2,500점</strong></div></div><p>선택한 주사위는 모두 조합을 구성해야 합니다. 예를 들어 1, 5, 2를 한꺼번에 선택할 수 없지만 1과 5만 선택하면 150점입니다. 특수 주사위의 확률은 주사위함에서 확인할 수 있고, 장착한 징표는 한 판에 한 번 쓸 수 있습니다.</p>';
+  modalHeader('파클 규칙','HOW TO PLAY');body.innerHTML='<p>주사위 6개로 시작합니다. 점수가 되는 눈을 하나 이상 골라 보관하고, 남은 주사위를 다시 던지거나 현재 차례의 점수를 확정할 수 있습니다.</p><p><strong>파클:</strong> 새로 던진 주사위에서 점수가 되는 눈이 하나도 없으면 이번 차례의 모든 점수를 잃고 차례가 넘어갑니다. 이미 확정한 점수는 잃지 않습니다.</p><p><strong>뜨거운 주사위:</strong> 6개를 모두 점수 조합에 사용하면 6개를 다시 굴릴 수 있습니다. 점수 확정을 선택하는 것도 가능합니다.</p><p><strong>승리:</strong> 목표 점수는 내기 조건에 따라 달라집니다. 양측이 같은 횟수의 차례를 마쳤을 때만 판정하며, 목표 점수에 도달한 라운드 종료 시 더 높은 점수가 승리합니다. 동점이면 연장전을 반복합니다.</p><p><strong>내기:</strong> 동전 내기는 판돈을, 특수 주사위 내기는 패자의 장착 특수 주사위 중 1개를, 징표 내기는 패자가 장착한 일반 징표를 승자가 획득합니다. 연습 승리 시 5동전을 받습니다.</p><h3>점수 조합</h3><div class="rule-list"><div><span>1 하나</span><strong>100점</strong></div><div><span>5 하나</span><strong>50점</strong></div><div><span>1 세 개</span><strong>1,000점</strong></div><div><span>같은 눈 세 개</span><strong>눈 × 100점</strong></div><div><span>같은 눈 4개</span><strong>트리플 × 2</strong></div><div><span>같은 눈 5개</span><strong>트리플 × 4</strong></div><div><span>같은 눈 6개</span><strong>트리플 × 8</strong></div><div><span>1–6 스트레이트</span><strong>1,500점</strong></div><div><span>세 쌍 (서로 다른 눈)</span><strong>1,500점</strong></div><div><span>트리플 2개</span><strong>2,500점</strong></div></div><p>선택한 주사위는 모두 조합을 구성해야 합니다. 예를 들어 1, 5, 2를 한꺼번에 선택할 수 없지만 1과 5만 선택하면 150점입니다. 특수 주사위의 확률은 주사위함에서 확인할 수 있고, 장착한 징표는 한 판에 한 번 쓸 수 있습니다.</p>';
+ }else if(type==='prize'){
+  modalHeader('승리 · 주사위 선택','PRIZE');body.append(div('item-detail','나그네가 이번 대결에 장착한 특수 주사위 중 하나를 선택하세요.'));
+  const grid=div('inventory-grid');
+  for(const id of Core.prizeOptions(state.terms,'player')){
+   const card=div('item-card'),top=div('item-top');top.append(cubeNode(id,id==='jade'?5:1),div('item-name',TYPES[id].name));card.append(top,div('item-detail',TYPES[id].desc),button('이 주사위 획득',()=>{if(state.phase==='prize')finishSettlement('player',id)},false,'control'));grid.append(card);
+  }body.append(grid);
  }else if(type==='result'){
-  modalHeader('대결 종료','RESULT');let r=div('result-modal');let h=document.createElement('h3');h.textContent=data.win?'승리했습니다!':'나그네의 승리';let p=document.createElement('p');p.textContent='나 '+state.scores.player.toLocaleString('ko-KR')+'점 · 나그네 '+state.scores.ai.toLocaleString('ko-KR')+'점';r.append(h,p,div('result-amount',(data.amount>0?'+':'')+data.amount+' 동전'),button('테이블로 돌아가기',closeModal,false,'primary'));body.append(r)
+  modalHeader('대결 종료','RESULT');let r=div('result-modal');let h=document.createElement('h3');h.textContent=data.win?'승리했습니다!':'나그네의 승리';let p=document.createElement('p');p.textContent='나 '+state.scores.player.toLocaleString('ko-KR')+'점 · 나그네 '+state.scores.ai.toLocaleString('ko-KR')+'점';r.append(h,p,div('result-amount',data.reward),button('테이블로 돌아가기',closeModal,false,'primary'));body.append(r)
  }
  $('closeModal').focus();
 }
-function closeModal(){$('modalOverlay').hidden=true;modalType=null;document.querySelectorAll('.header nav .nav').forEach(n=>n.classList.remove('active'));$('tableNav').classList.add('active')}
+function closeModal(){if(state.phase==='prize')return;$('modalOverlay').hidden=true;modalType=null;document.querySelectorAll('.header nav .nav').forEach(n=>n.classList.remove('active'));$('tableNav').classList.add('active')}
 $('tableNav').onclick=closeModal;$('collectionNav').onclick=()=>openModal('collection');$('deckBtn').onclick=()=>openModal('collection');$('shopNav').onclick=()=>openModal('shop');$('rulesNav').onclick=()=>openModal('rules');$('rulesBtn').onclick=()=>openModal('rules');$('closeModal').onclick=closeModal;$('modalOverlay').onclick=e=>{if(e.target===$('modalOverlay'))closeModal()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modalType)closeModal()});
-texture();renderLoadout();renderHistory();redraw();
+function resume(){
+ if(state.terms){
+  $('mode').value=state.terms.mode==='dice-all'?'dice':state.terms.mode;
+  if(state.terms.mode==='cash')$('stake').value=String(state.terms.stake);
+ }
+ texture();renderLoadout();renderHistory();notice(state.message,state.messageKind);redraw();
+ if(state.phase==='rolling')later(resolveRoll,250);
+ else if(state.phase==='ai-ready')later(()=>roll([...getDeck('ai')]),500);
+ else if(state.phase==='ai-choice')later(()=>aiChoose(legalChoices(state.dice)),500);
+ else if(state.phase==='banked'||state.phase==='bust')later(switchTurn,500);
+ else if(state.phase==='prize')openModal('prize');
+}
+resume();

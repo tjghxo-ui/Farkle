@@ -9,7 +9,7 @@ const vm = require('node:vm');
 const src = readFileSync(resolve(__dirname, '../dist/game.js'), 'utf8');
 const boundary = src.indexOf('let state=');
 assert.ok(boundary > 0, 'v0.1 rule definitions not found');
-const ctx = vm.createContext({ localStorage: { getItem: () => null } });
+const ctx = vm.createContext({ FarkleCore: require('../dist/core.js'), localStorage: { getItem: () => null } });
 vm.runInContext(src.slice(0, boundary) + ';globalThis.rules={scoring,legalChoices,rollValue,TYPES};', ctx);
 const { scoring, legalChoices, rollValue, TYPES } = ctx.rules;
 const cases = [

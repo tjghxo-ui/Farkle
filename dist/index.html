@@ -17,12 +17,13 @@
   <section class="arena">
     <div class="arena-top">
       <div><div class="overline">THE EMBER TABLE</div><h2>잿불 선술집</h2><p>한 번 더 던질 것인가, 멈출 것인가.</p></div>
-      <div class="table-settings"><div><span class="setting-label">승리 점수</span><strong>3,000</strong></div><div class="stake-setting"><span class="setting-label">판돈 (가상 동전)</span><select id="stake" aria-label="판돈"><option value="0">연습 · 0</option><option value="10">10 동전</option><option value="25" selected>25 동전</option><option value="50">50 동전</option><option value="100">100 동전</option></select></div></div>
+      <div class="table-settings"><div><span class="setting-label">목표 점수</span><strong id="targetScore">3,000</strong></div><div class="stake-setting"><label class="setting-label" for="mode">대결 유형</label><select id="mode" aria-label="대결 유형"><option value="cash">동전 내기</option><option value="dice">특수 주사위 내기</option><option value="badge">징표 내기</option></select></div><div class="stake-setting" id="cashSetting"><label class="setting-label" for="stake">판돈 (가상 동전)</label><select id="stake" aria-label="판돈"><option value="0">연습 · 0</option><option value="10">10 동전</option><option value="25" selected>25 동전</option><option value="50">50 동전</option><option value="100">100 동전</option></select></div></div>
     </div>
+    <div class="wager-strip" aria-label="내기 조건"><div class="wager-title" id="wagerMode">동전 내기</div><div><span class="wager-label">나</span><strong id="wagerPlayer">25 동전</strong></div><span class="wager-vs">⇄</span><div><span class="wager-label">나그네</span><strong id="wagerRival">25 동전</strong></div></div>
     <div class="scoreboard">
-      <div id="playerScoreCard" class="competitor active"><div class="profile-emblem shield">♙</div><div class="score-data"><div class="player-label">나 <span class="turn-badge" id="playerTurn">내 차례</span></div><strong id="playerScore">0</strong><div class="progress"><div id="playerProgress"></div></div></div></div>
-      <div class="versus"><span>ROUND</span><strong id="round">01</strong><small>VS</small></div>
-      <div id="aiScoreCard" class="competitor rival"><div class="score-data"><div class="player-label" >나그네 <span id="aiTurn" class="turn-badge" hidden>상대 차례</span></div><strong id="aiScore">0</strong><div class="progress"><div id="aiProgress"></div></div></div><div class="profile-emblem rival-mark">♜</div></div>
+      <div id="playerScoreCard" class="competitor active"><div class="profile-emblem shield">♙</div><div class="score-data"><div class="player-label">나 <span class="turn-badge" id="playerTurn">내 차례</span></div><strong id="playerScore">0</strong><div class="progress"><div id="playerProgress"></div></div><span class="completed-turns" id="playerTurns">0턴 완료</span></div></div>
+      <div class="versus"><span>ROUND</span><strong id="round">01</strong><small id="matchStage">VS</small></div>
+      <div id="aiScoreCard" class="competitor rival"><div class="score-data"><div class="player-label" >나그네 <span id="aiTurn" class="turn-badge" hidden>상대 차례</span></div><strong id="aiScore">0</strong><div class="progress"><div id="aiProgress"></div></div><span class="completed-turns" id="aiTurns">0턴 완료</span></div><div class="profile-emblem rival-mark">♜</div></div>
     </div>
     <div class="wood-frame">
       <section class="tray" aria-label="주사위 테이블">
@@ -44,13 +45,15 @@
     <section class="side-card loadout"><div class="sec-head"><h3>나의 주사위</h3><button class="text-button" id="deckBtn">편성</button></div><p class="side-sub">현재 장착된 6개</p><div id="loadoutDice" class="loadout-dice"></div>
       <div class="insignia-panel"><div class="seal">✦</div><div><span class="side-sub">장착된 징표</span><strong id="activeToken">재기의 인장</strong><p id="tokenDesc"></p></div></div>
     </section>
+    <section class="side-card rival-loadout"><div class="sec-head"><h3>나그네의 편성</h3><span class="side-sub" id="rivalCoins">500 동전</span></div><div id="rivalDice" class="loadout-dice rival-dice"></div><div class="insignia-panel"><div class="seal">✺</div><div><span class="side-sub">장착된 징표</span><strong id="rivalToken">여명의 인장</strong></div></div></section>
     <section class="side-card"><div class="sec-head"><h3>점수표</h3><button class="text-button" id="rulesBtn">전체 규칙</button></div><div class="score-list"><div><span><i class="mini-face one">⚀</i> 1</span><strong>100</strong></div><div><span><i class="mini-face">⚄</i> 5</span><strong>50</strong></div><div><span>1 × 3</span><strong>1,000</strong></div><div><span>같은 눈 × 3</span><strong>눈 × 100</strong></div><div><span>같은 눈 × 4 / 5 / 6</span><strong>2 / 4 / 8배</strong></div><div><span>1–6 / 3쌍</span><strong>1,500</strong></div><div><span>트리플 2개</span><strong>2,500</strong></div></div></section>
     <section class="side-card ledger"><div class="sec-head"><h3>대결 기록</h3><span class="side-sub" id="record">0승 0패</span></div><div id="history" class="history"></div></section>
   </aside>
 </main>
-<footer><span>잿불의 주사위</span><span>가상 동전 · 로컬 저장 · v0.1</span></footer>
+<footer><span>잿불의 주사위</span><span>가상 동전 · 로컬 저장 · v0.2</span></footer>
 </div>
 <div id="modalOverlay" class="overlay" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-header"><div><div class="overline" id="modalSub"></div><h2 id="modalTitle"></h2></div><button id="closeModal" class="close" aria-label="닫기">×</button></div><div id="modalBody"></div></section></div>
+<script src="core.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
