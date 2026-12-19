@@ -2,7 +2,7 @@
 
 중세 선술집을 돌아다니며 특수 주사위와 징표를 수집하고 가상의 동전을 걸어 대결하는 오리지널 파클 게임. 실제 화폐 결제나 환전은 없다.
 
-## 현재 개발 버전: v0.3.1 — 브램필드
+## 현재 개발 버전: v0.3.2 — 브램필드
 
 첫 번째 지역인 농촌 브램필드를 구현했다.
 
@@ -70,7 +70,7 @@ npm test
 - `dist/world.js`: 브램필드 NPC·시간·만남·상점 규칙
 - `dist/game.js`: 점수, 주사위, AI, 화면 및 상태 제어
 - `dist/assets/bramfield-atlas.webp`: 지역 3종 및 NPC 6인 오리지널 일러스트 아틀라스
-- `dist/assets/bramfield-characters.webp`: 투명 배경의 NPC 6인 스프라이트
+- `dist/assets/characters/`: NPC ID별 투명 일러스트 6개 (개별 파일로 연결)
 - `dist/assets/bramfield-tavern.webp`: 선술집 공통 배경
 - `scripts/dev.mjs`: 로컬 정적 개발 서버
 - `tests/`: 자동 회귀 테스트

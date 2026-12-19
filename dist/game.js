@@ -93,7 +93,7 @@ function rivalName(){return npc().name}
 Object.defineProperty(profile,'rival',{enumerable:false,get:()=>world.accounts[npcId()]});
 function rerollBadge(id){return id==='smith'||id==='luck'}
 function setAtlas(element,index){element.style.setProperty('--atlas-x',(index%3)*50+'%');element.style.setProperty('--atlas-y',Math.floor(index/3)*50+'%')}
-function setPortrait(element,index,name){element.style.setProperty('--portrait-x',(index%3)*50+'%');element.style.setProperty('--portrait-y',Math.floor(index/3)*100+'%');element.setAttribute('aria-label',name+' 일러스트')}
+function setPortrait(element,id){const n=World.NPCS[id];element.setAttribute('src',n.portrait);element.setAttribute('alt',n.name+' 일러스트')}
 function currentModes(){
  const modes=[],r=profile.rival,n=npc(); 
  if(World.stakeOptions(npcId(),profile,r).length)modes.push('cash');
@@ -169,7 +169,7 @@ function renderLoadout(){
  const token=TOKENS[profile.token];
  $('activeToken').textContent=token?.name||'장착 없음';$('tokenDesc').textContent=token?.desc||'주사위함에서 징표를 장착할 수 있습니다.';
  $('rivalCoins').textContent=profile.rival.coins+' 동전';
- $('rivalTitle').textContent=rivalName()+'의 편성';$('rivalName').textContent=rivalName();setPortrait($('matchPortrait'),npc().portrait,rivalName());
+ $('rivalTitle').textContent=rivalName()+'의 편성';$('rivalName').textContent=rivalName();setPortrait($('matchPortrait'),npcId());
  $('wagerRivalName').textContent=rivalName();
  const r=$('rivalDice');r.replaceChildren();
  profile.rival.deck.forEach((t,i)=>{let w=document.createElement('div');w.className='equip-preview';w.append(cubeNode(t,[1,5,3,4,5,6][i]));let label=document.createElement('span');label.textContent=TYPES[t].name;w.append(label);r.append(w)});
@@ -453,7 +453,7 @@ function renderWorld(){
  $('worldPortrait').hidden=$('worldForeground').hidden=!encounter||place!=='tavern';
  if(encounter){
   const n=World.NPCS[encounter.npcId],account=world.accounts[encounter.npcId];
-  setPortrait($('worldPortrait'),n.portrait,n.name);$('encounterName').textContent=n.name;$('encounterRole').textContent=n.role;
+  setPortrait($('worldPortrait'),encounter.npcId);$('encounterName').textContent=n.name;$('encounterRole').textContent=n.role;
   $('encounterLine').textContent='“'+n.line+'”';
   $('encounterInfo').textContent=World.stakeOptions(encounter.npcId,profile,account).length?('동전 내기 '+n.min+'–'+n.max+'G'):'현재 감당 가능한 동전 내기 없음';
   $('encounterEquipment').textContent=Core.special(account.deck).length+'개 특수 주사위 · '+(TOKENS[account.token]?.name||'징표 없음');

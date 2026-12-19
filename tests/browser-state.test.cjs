@@ -12,7 +12,7 @@ class Element {
  replaceChildren(...values){this.children=[...values]}
  set innerHTML(value){this._html=value;this.children=[];}
  get innerHTML(){return this._html;}
- setAttribute(){} addEventListener(){} focus(){}
+ setAttribute(key,value){this.attrs??={};this.attrs[key]=String(value)} getAttribute(key){return this.attrs?.[key]??null} addEventListener(){} focus(){}
 }
 function browser(storage=new Map()){
  const els=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],new Element()]));
@@ -104,14 +104,39 @@ test('encounter portraits share the tavern scene, and match identity stays in th
  b.run('goWorld("tavern");spendTime(()=>.99)');
  assert.equal(b.els.get('worldPortrait').hidden,false);
  assert.equal(b.els.get('worldForeground').hidden,false);
- assert.equal(b.els.get('worldPortrait').style['--portrait-x'],'100%');
- assert.equal(b.els.get('worldPortrait').style['--portrait-y'],'100%');
+ assert.equal(b.els.get('worldPortrait').getAttribute('src'),'assets/characters/felix.webp');
+ assert.equal(b.els.get('worldPortrait').getAttribute('alt'),'펠릭스 일러스트');
  b.run('openEncounter()');
- assert.equal(b.els.get('matchPortrait').style['--portrait-x'],'100%');
- assert.equal(b.els.get('matchPortrait').style['--portrait-y'],'100%');
+ assert.equal(b.els.get('matchPortrait').getAttribute('src'),'assets/characters/felix.webp');
+ assert.equal(b.els.get('matchPortrait').getAttribute('alt'),'펠릭스 일러스트');
  assert.equal(b.els.get('rivalName').textContent,'펠릭스');
  assert.ok(!html.includes('opponent-nameplate'));
  b.run('goWorld("village")');
  assert.equal(b.els.get('worldPortrait').hidden,true);
  assert.equal(b.els.get('worldForeground').hidden,true);
+});
+
+test('each NPC has its own named WebP asset and matching illustration throughout encounter, match and refresh',()=>{
+ const expected={oswin:'오스윈',toby:'토비',edmund:'에드먼드',marta:'마르타',elsie:'엘시',felix:'펠릭스'};
+ const hashes=new Set();
+ const {createHash}=require('node:crypto');
+ for(const [id,name] of Object.entries(expected)){
+  const path='assets/characters/'+id+'.webp';
+  const asset=readFileSync(resolve(root,path));
+  assert.equal(asset.subarray(0,4).toString(),'RIFF');
+  assert.equal(asset.subarray(8,12).toString(),'WEBP');
+  hashes.add(createHash('sha256').update(asset).digest('hex'));
+  const b=browser();encounter(b,id);
+  assert.equal(b.els.get('encounterName').textContent,name);
+  assert.equal(b.els.get('rivalName').textContent,name);
+  for(const element of ['worldPortrait','matchPortrait']){
+   assert.equal(b.els.get(element).getAttribute('src'),path);
+   assert.equal(b.els.get(element).getAttribute('alt'),name+' 일러스트');
+  }
+  b.run('startMatch()');
+  const after=browser(b.storage);
+  assert.equal(after.els.get('rivalName').textContent,name);
+  assert.equal(after.els.get('matchPortrait').getAttribute('src'),path);
+ }
+ assert.equal(hashes.size,6);
 });
