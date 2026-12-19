@@ -216,14 +216,17 @@ function cubeNode(type,value,opts={}){
  if(opts.selected)el.classList.add('selected');
  if(opts.rolling){el.classList.add('rolling');el.style.setProperty('--delay',(opts.delay||0)+'ms');el.style.setProperty('--startx',(opts.startx||0)+'px')}
  let cube=document.createElement('div');cube.className='cube';for(let i=1;i<=6;i++){let face=document.createElement('div');face.className='face face'+i;for(let p=0;p<9;p++){let pip=document.createElement('div');pip.className='pip'+(pipPos[i].includes(p)?' on':'');face.append(pip)}cube.append(face)}el.append(cube);
- if(opts.keyIndex!=null)el.setAttribute('aria-keyshortcuts',String(opts.keyIndex));
+ if(opts.keyIndex!=null){
+  el.setAttribute('aria-keyshortcuts',String(opts.keyIndex));
+  const key=document.createElement('kbd');key.className='dice-hotkey';key.textContent=String(opts.keyIndex);key.setAttribute('aria-hidden','true');el.append(key);
+ }
  return el;
 }
 function getDeck(side=state.side){return state.terms&&state.phase!=='lobby'&&state.phase!=='done'?state.terms.decks[side]:(side==='player'?profile.deck:profile.rival.deck);}
 function diceFor(types){return types.map((type,i)=>({type,value:rollValue(type),rot:Math.round((Math.random()-.5)*24),key:i}))}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function log(msg,kind=''){state.logs.unshift({msg,kind});state.logs=state.logs.slice(0,12)}
-function notice(msg,kind=''){state.message=msg;state.messageKind=kind;let e=$('notice');e.textContent=msg;e.className='notice '+kind}
+function notice(msg,kind=''){state.message=msg;state.messageKind=kind;let e=$('notice');e.textContent=msg;e.title=msg;e.className='notice '+kind}
 function selectScore(){return scoring([...state.selection].map(i=>state.dice[i].value))}
 function canSelect(){return state.phase==='choosing'&&state.side==='player'}
 function toggleDie(index){
@@ -286,10 +289,12 @@ function renderUI(){
  $('playerTurn').hidden=state.side!=='player'||lobby||state.phase==='prize';$('aiTurn').hidden=state.side!=='ai'||lobby||state.phase==='prize';
  $('playerScoreCard').classList.toggle('active',state.side==='player'&&!lobby);$('aiScoreCard').classList.toggle('active',state.side==='ai'&&!lobby);
  $('turnPoints').innerHTML=state.points.toLocaleString('ko-KR')+' <small>점</small>';
+ $('turnPoints').title=state.points.toLocaleString('ko-KR')+'점';
  $('diceCount').textContent=(['lobby','ready','ai-ready'].includes(state.phase)?6:state.phase==='rolling'?(state.rollCount??state.dice.length):state.dice.length)+' / 6';
  let s=selectScore(),selected=state.selection.size,valid=s>0;
  $('selectionPoints').textContent=selected?(valid?'+'+s.toLocaleString('ko-KR'):'불가'):'0';
  $('selectionPoints').style.color=selected&&!valid?'#e9a188':'#edcf8c';
+ $('selectionPoints').title=selected&&!valid?'점수가 되는 조합이 아니다.':$('selectionPoints').textContent+'점';
  $('deckBtn').disabled=!lobby;
  const terms=state.terms,mode=terms?.mode||'cash';
  if(mode==='cash'){
@@ -309,14 +314,7 @@ function renderUI(){
  renderTableBadge('player');renderTableBadge('ai');
  $('leaveMatch').hidden=true;
  $('resultPanel').hidden=state.phase!=='done';
- // Short contextual guidance; the table controls themselves show key bindings.
- let hint='';
- if(choosing&&selected&&!valid)hint='점수가 되는 조합이 아니다.';
- else if(choosing&&!selected)hint='숫자 1–6 · 선택/해제';
- else if(state.phase==='prize')hint='주사위 하나를 고르자.';
- if(state.armed.player&&state.phase!=='done')hint+=(hint?' · ':'')+TOKENS[state.armed.player].name+' 활성화';
- $('hint').hidden=!hint;
- $('hint').textContent=hint;
+
 }
 function redraw(){renderDice();renderUI();save()}
 function startMatch(){

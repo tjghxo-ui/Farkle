@@ -383,13 +383,15 @@ test('evening final match keeps its backdrop; returning at night shows the quiet
  assert.equal(b.els.get('tavernIntro').textContent,'모두가 집으로 돌아간 것 같다.');
  assert.equal(b.els.get('meetBtn').hidden,true);
 });
-test('the compact match guidance preserves invalid selection feedback and no longer repeats all action instructions',()=>{
- const b=browser();encounter(b,'oswin');assert.equal(b.els.get('hint').hidden,true);
+test('match selection uses the existing score and buttons for feedback without any dynamic guidance row',()=>{
+ const b=browser();encounter(b,'oswin');assert.equal(b.els.has('hint'),false);
  keyboardChoice(b,[1,2,3,5]);b.key('2');
- assert.equal(b.els.get('hint').textContent,'점수가 되는 조합이 아니다.');
- assert.equal(b.els.get('hint').hidden,false);assert.equal(b.els.get('bankBtn').disabled,true);
+ assert.equal(b.els.get('selectionPoints').textContent,'불가');
+ assert.equal(b.els.get('bankBtn').disabled,true);
  b.key('2');b.key('1');
- assert.equal(b.els.get('hint').hidden,true);assert.equal(b.els.get('bankBtn').disabled,false);
+ assert.equal(b.els.get('selectionPoints').textContent,'+100');
+ assert.equal(b.els.get('bankBtn').disabled,false);
+ assert.equal(b.els.has('hint'),false);
 });
 
 test('NPC remembers a completed match across rest and reload, and suggests a legal rematch without forcing it',()=>{
@@ -608,7 +610,8 @@ test('A and the auto button toggle between best selection and clearing any selec
  b.key('3');assert.equal(b.run('selectScore()'),-1);
  b.key('a');assert.equal(b.run('state.selection.size'),0);
  b.els.get('autoBtn').onclick();assert.equal(b.run('selectScore()'),150);
- assert.equal(b.els.get('diceArea').children[0].children.length,1); // no visual keycap
+ assert.equal(b.els.get('diceArea').children[0].children[1].textContent,'1');
+ assert.equal(b.els.get('diceArea').children[3].children[1].textContent,'4');
  assert.equal(b.els.get('heldArea').children.length,0); // no empty guides
 });
 test('equipped badge props are absent without equipment, and reflect activation and use',()=>{
@@ -670,4 +673,14 @@ test('four unique badge webp assets exist and the playing surface contains no gu
  assert.equal(hashes.size,4);
  const tray=html.split('<section class="tray"')[1].split('</section>')[0];
  assert.ok(!/tray-engraving|tray-corner|tray-caption|turnPoints|selectionPoints|diceCount|notice/.test(tray));
+});
+
+test('unboxed number labels reflect current dice positions only during player selection',()=>{
+ const b=browser();encounter(b,'oswin');keyboardChoice(b,[1,2,3,4,5,6]);
+ const labels=()=>b.els.get('diceArea').children.map(n=>n.children[1]?.textContent);
+ assert.deepEqual(labels(),['1','2','3','4','5','6']);
+ b.key('1');assert.deepEqual(labels(),['1','2','3','4','5','6']);
+ b.key('a');assert.deepEqual(labels(),['1','2','3','4','5','6']);
+ keyboardChoice(b,[1,5,3]);assert.deepEqual(labels(),['1','2','3']);
+ b.run('state.phase="ai-choice";state.side="ai";redraw()');assert.deepEqual(labels(),[undefined,undefined,undefined]);
 });
