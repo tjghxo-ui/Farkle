@@ -190,3 +190,20 @@ main{max-width:1500px;margin:0 auto;padding:30px clamp(16px,4vw,60px);display:gr
 #tavernIntro{font-size:16px;line-height:1.65;font-style:italic;color:#e5cda9;margin:0}
 .world-message:not(.good):not(.bad){color:#c9b697;font-style:italic}
 .world-rest:has(#worldMessage[hidden]){padding-bottom:0}
+
+/* A brief silhouette reveal at a new tavern encounter; normal scene lighting
+   remains in the filter chain at every stage. No layout or gameplay changes. */
+.world-portrait.npc-arrival-pending{opacity:0}
+.world-portrait.npc-arrival{animation:npc-arrival .7s ease-out}
+@keyframes npc-arrival{
+ 0%{opacity:0;filter:var(--character-light) brightness(0) drop-shadow(0 6px 5px #28190954)}
+ 24%{opacity:.9;filter:var(--character-light) brightness(.06) drop-shadow(0 6px 5px #28190954)}
+ 100%{opacity:1;filter:var(--character-light) brightness(1) drop-shadow(0 6px 5px #28190954)}
+}
+@media(prefers-reduced-motion:reduce){.world-portrait.npc-arrival{animation:none}}
+.settings-row{font-weight:600;color:#e6c695;margin-bottom:10px}
+.settings-danger{border:1px solid #b67958;background:#6b382b;color:#f5dfc9;padding:9px 16px;border-radius:6px;font-weight:600}
+.settings-danger:not(:disabled):hover{background:#874b35;border-color:#d5a07e}
+.reset-warning{color:#d8bea2;font-size:14px;line-height:1.6}
+.settings-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+.settings-actions .secondary{padding:9px 16px;border-radius:6px}

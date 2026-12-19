@@ -7,27 +7,27 @@ const root=resolve(__dirname,'../dist');
 const source=readFileSync(resolve(root,'game.js'),'utf8');
 const html=readFileSync(resolve(root,'index.html'),'utf8');
 class Element {
- constructor(){this.children=[];this.style={setProperty:(key,value)=>{this.style[key]=value}};this.classList={add(){},remove(){},toggle(){}};this.hidden=false;this.value='';this.disabled=false;this.textContent='';this._html='';this.offsetWidth=1;}
+ constructor(){this.children=[];this.style={setProperty:(key,value)=>{this.style[key]=value}};this.classes=new Set();this.classList={add:(...xs)=>xs.forEach(x=>this.classes.add(x)),remove:(...xs)=>xs.forEach(x=>this.classes.delete(x)),contains:x=>this.classes.has(x),toggle:(x,force)=>{const enabled=force??!this.classes.has(x);if(enabled)this.classes.add(x);else this.classes.delete(x);return enabled}};this.hidden=false;this.value='';this.disabled=false;this.textContent='';this._html='';this.offsetWidth=1;}
  append(...values){this.children.push(...values);}
  replaceChildren(...values){this.children=[...values]}
  set innerHTML(value){this._html=value;this.children=[];}
  get innerHTML(){return this._html;}
- setAttribute(key,value){this.attrs??={};this.attrs[key]=String(value)} getAttribute(key){return this.attrs?.[key]??null} addEventListener(){} focus(){}
+ setAttribute(key,value){this.attrs??={};this.attrs[key]=String(value)} getAttribute(key){return this.attrs?.[key]??null} addEventListener(name,fn){this.handlers??={};this.handlers[name]=fn;} click(){if(!this.disabled){this.onclick?.();this.handlers?.click?.();}} focus(){}
 }
 function browser(storage=new Map()){
  const els=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],new Element()]));
- const timers=[],listeners=new Map();
+ const timers=[],listeners=new Map(),navigation={reloads:0};
  const document={
   getElementById:id=>{assert.ok(els.has(id),'Missing HTML id '+id);return els.get(id)},
   createElement:()=>new Element(),
-  querySelectorAll:()=>['tableNav','collectionNav','shopNav','rulesNav'].map(id=>els.get(id)),
+  querySelectorAll:()=>['tableNav','collectionNav','shopNav','rulesNav','worldNav'].map(id=>els.get(id)),
   addEventListener(name,fn){const callbacks=listeners.get(name)||[];callbacks.push(fn);listeners.set(name,callbacks)},documentElement:new Element()
  };
- const ctx=vm.createContext({document,window:{},FarkleCore:require('../dist/core.js'),FarkleRules:require('../dist/rules.js'),FarkleAI:require('../dist/ai.js'),FarkleDialogue:require('../dist/dialogue.js'),BramfieldWorld:require('../dist/world.js'),localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setTimeout:fn=>{timers.push(fn);return timers.length;}});
+ const ctx=vm.createContext({document,window:{location:{reload:()=>navigation.reloads++}},FarkleCore:require('../dist/core.js'),FarkleRules:require('../dist/rules.js'),FarkleAI:require('../dist/ai.js'),FarkleDialogue:require('../dist/dialogue.js'),BramfieldWorld:require('../dist/world.js'),localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},setTimeout:fn=>{timers.push(fn);return timers.length;}});
  vm.runInContext(source,ctx);
  const run=code=>vm.runInContext(code,ctx);
  const key=(key,opts={})=>{const event={key,target:{tagName:"BODY"},defaultPrevented:false,preventDefault(){this.defaultPrevented=true},...opts};for(const fn of listeners.get("keydown")||[])fn(event);return event.defaultPrevented};
- return {run,els,storage,timers,key};
+ return {run,els,storage,timers,key,navigation};
 }
 const rolls={oswin:0,toby:.37,edmund:.50,marta:.56,elsie:.7,felix:.99};
 function meet(b,which='felix'){
@@ -466,4 +466,58 @@ test('pre-v0.6.2 save keeps all assets and has no fabricated NPC history',()=>{
  assert.equal(b.run('profile.wins'),20);assert.equal(b.run('profile.owned.ember'),1);
  assert.equal(b.run('World.memoryFor(world,"felix").matches'),0);
  assert.ok(b.els.get('encounterLine').textContent.includes('여행길에는'));
+});
+
+test('appearance plays on a new encounter once, not on offers, navigation, reload or the match portrait',()=>{
+ const b=browser(),portrait=b.els.get('worldPortrait');
+ assert.equal(portrait.classList.contains('npc-arrival'),false);
+ meet(b,'felix');assert.equal(portrait.classList.contains('npc-arrival'),true);
+ b.run('selectEncounterOffer("cash",10);clearEncounterOffer()');
+ assert.equal(portrait.classList.contains('npc-arrival'),true);
+ portrait.onanimationend({animationName:'npc-arrival'});
+ b.run('renderWorld();selectEncounterOffer("cash",10);clearEncounterOffer()');
+ assert.equal(portrait.classList.contains('npc-arrival'),false);
+ b.run('goWorld("shop");goWorld("tavern")');
+ assert.equal(portrait.classList.contains('npc-arrival'),false);
+ const reloaded=browser(b.storage);assert.equal(reloaded.els.get('worldPortrait').classList.contains('npc-arrival'),false);
+ b.run('selectEncounterOffer("cash",10);openEncounter()');
+ assert.equal(b.els.get('matchPortrait').classList.contains('npc-arrival'),false);
+ assert.equal(portrait.classList.contains('npc-arrival'),false);
+ b.run('finishSettlement("player");goWorld("tavern");spendTime(()=>0)');
+ assert.equal(portrait.classList.contains('npc-arrival'),true);
+ assert.equal(b.run('world.encounter.npcId'),'oswin');
+});
+test('late image decoding cannot replay an old arrival on a different encounter',async()=>{
+ const b=browser(),portrait=b.els.get('worldPortrait'),pending=[];
+ portrait.decode=()=>new Promise(resolve=>pending.push(resolve));
+ meet(b,'oswin');assert.equal(portrait.classList.contains('npc-arrival-pending'),true);
+ b.els.get('declineBtn').click();assert.equal(portrait.classList.contains('npc-arrival-pending'),false);
+ b.run('spendTime(()=>.99)');
+ assert.equal(portrait.classList.contains('npc-arrival-pending'),true);
+ pending[0]();await Promise.resolve();
+ assert.equal(portrait.classList.contains('npc-arrival'),false);
+ pending[1]();await Promise.resolve();
+ assert.equal(portrait.classList.contains('npc-arrival'),true);
+ assert.equal(portrait.getAttribute('src'),'assets/characters/felix.webp');
+});
+test('settings reset requires confirmation, clears only game save keys and returns to a fresh world',()=>{
+ const b=browser();encounter(b,'oswin','cash',5);b.run('finishSettlement("player");goWorld("tavern");World.rest(world);goWorld("shop");purchase("farmer")');
+ b.storage.set('ember-farkle-v1','old');b.storage.set('ember-farkle-v2','old');b.storage.set('unrelated','preserve');
+ b.els.get('settingsBtn').click();assert.equal(b.run('modalType'),'settings');
+ b.els.get('modalBody').children[1].click();assert.equal(b.run('modalType'),'reset');
+ b.els.get('modalBody').children[1].children[0].click();assert.equal(b.run('modalType'),'settings');
+ assert.equal(b.navigation.reloads,0);assert.ok(b.storage.has('ember-farkle-v3'));
+ b.els.get('modalBody').children[1].click();b.els.get('modalBody').children[1].children[1].click();
+ assert.equal(b.navigation.reloads,1);for(const v of [1,2,3])assert.equal(b.storage.has('ember-farkle-v'+v),false);
+ assert.equal(b.storage.get('unrelated'),'preserve');
+ const fresh=browser(b.storage);assert.equal(fresh.run('world.day'),1);assert.equal(fresh.run('world.slot'),0);
+ assert.equal(fresh.run('profile.coins'),50);assert.equal(fresh.run('world.stock.farmer'),2);
+ assert.equal(fresh.run('Object.keys(world.memories).length'),0);
+});
+test('settings never deletes an active match and the reset function is guarded',()=>{
+ const b=browser();encounter(b,'oswin','cash',5);
+ b.els.get('settingsBtn').click();assert.equal(b.els.get('modalBody').children[1].disabled,true);
+ b.run('openModal("reset");resetGame()');assert.equal(b.navigation.reloads,0);
+ assert.equal(b.els.get('modalBody').children[1].children[1].disabled,true);
+ assert.equal(b.run('state.phase'),'ready');assert.ok(b.storage.has('ember-farkle-v3'));
 });

@@ -1,6 +1,6 @@
 {
   "name": "farkle-ember-dice",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "private": true,
   "description": "잿불의 주사위 — Farkle 프로토타입",
   "scripts": {
