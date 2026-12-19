@@ -219,10 +219,7 @@ function cubeNode(type,value,opts={}){
  if(opts.selected)el.classList.add('selected');
  if(opts.rolling){el.classList.add('rolling');el.style.setProperty('--delay',(opts.delay||0)+'ms');el.style.setProperty('--startx',(opts.startx||0)+'px')}
  let cube=document.createElement('div');cube.className='cube';for(let i=1;i<=6;i++){let face=document.createElement('div');face.className='face face'+i;for(let p=0;p<9;p++){let pip=document.createElement('div');pip.className='pip'+(pipPos[i].includes(p)?' on':'');face.append(pip)}cube.append(face)}el.append(cube);
- if(opts.keyIndex!=null){
-  el.setAttribute('aria-keyshortcuts',String(opts.keyIndex));
-  const key=document.createElement('kbd');key.className='dice-hotkey';key.textContent=String(opts.keyIndex);key.setAttribute('aria-hidden','true');el.append(key);
- }
+ if(opts.keyIndex!=null)el.setAttribute('aria-keyshortcuts',String(opts.keyIndex));
  return el;
 }
 function getDeck(side=state.side){return state.terms&&state.phase!=='lobby'&&state.phase!=='done'?state.terms.decks[side]:(side==='player'?profile.deck:profile.rival.deck);}
@@ -241,7 +238,7 @@ function toggleDie(index){
 // Presentation-only phases; the persisted pendingDice is always the authority.
 let rollVisual=null;
 function renderDice(rolling=false,only=null){
- const area=$('diceArea');area.innerHTML='';
+ const area=$('diceArea'),keys=$('diceKeys');area.innerHTML='';keys.replaceChildren();
  const visual=state.phase==='rolling'?rollVisual:null;
  const ds=visual?.stage==='collect'?visual.dice:state.dice.length?state.dice:(state.phase==='lobby'?profile.deck.map((type,i)=>({type,value:[1,2,3,4,5,6][i],rot:[-9,6,-5,10,-10,4][i]})):[]);
  ds.forEach((d,i)=>{
@@ -249,6 +246,10 @@ function renderDice(rolling=false,only=null){
   // Keep the other dice in place during a single-die badge reroll.
   if(state.phase==='rolling'&&(!visual||visual.stage==='shake')&&(!visual||visual.only===null||visual.only===i))node.classList.add('in-cup');
   area.append(node);
+  if(clickable){
+   const key=document.createElement('kbd');key.className='dice-hotkey';key.textContent=String(i+1);
+   key.classList.toggle('selected-key',state.selection.has(i));keys.append(key);
+  }
  });
  const h=$('heldArea');h.innerHTML='';for(const d of state.held)h.append(cubeNode(d.type,d.value));
 }

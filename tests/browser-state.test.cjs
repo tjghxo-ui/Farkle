@@ -611,8 +611,8 @@ test('A and the auto button toggle between best selection and clearing any selec
  b.key('3');assert.equal(b.run('selectScore()'),-1);
  b.key('a');assert.equal(b.run('state.selection.size'),0);
  b.els.get('autoBtn').onclick();assert.equal(b.run('selectScore()'),150);
- assert.equal(b.els.get('diceArea').children[0].children[1].textContent,'1');
- assert.equal(b.els.get('diceArea').children[3].children[1].textContent,'4');
+ assert.equal(b.els.get('diceKeys').children[0].textContent,'1');
+ assert.equal(b.els.get('diceKeys').children[3].textContent,'4');
  assert.equal(b.els.get('heldArea').children.length,0); // no empty guides
 });
 test('equipped badge props are absent without equipment, and reflect activation and use',()=>{
@@ -678,12 +678,12 @@ test('four unique badge webp assets exist and the playing surface contains no gu
 
 test('unboxed number labels reflect current dice positions only during player selection',()=>{
  const b=browser();encounter(b,'oswin');keyboardChoice(b,[1,2,3,4,5,6]);
- const labels=()=>b.els.get('diceArea').children.map(n=>n.children[1]?.textContent);
+ const labels=()=>b.els.get('diceKeys').children.map(n=>n.textContent);
  assert.deepEqual(labels(),['1','2','3','4','5','6']);
  b.key('1');assert.deepEqual(labels(),['1','2','3','4','5','6']);
  b.key('a');assert.deepEqual(labels(),['1','2','3','4','5','6']);
  keyboardChoice(b,[1,5,3]);assert.deepEqual(labels(),['1','2','3']);
- b.run('state.phase="ai-choice";state.side="ai";redraw()');assert.deepEqual(labels(),[undefined,undefined,undefined]);
+ b.run('state.phase="ai-choice";state.side="ai";redraw()');assert.deepEqual(labels(),[]);
 });
 
 test('Krendel and Kren are displayed while existing wallets and numeric stakes remain intact',()=>{
@@ -744,4 +744,28 @@ test('a legacy pre-schedule Marta tavern encounter remains at the tavern on relo
  b.storage.set('ember-farkle-v3',JSON.stringify(raw));const r=browser(b.storage);
  assert.equal(r.els.get('encounterCard').hidden,false);r.run('goWorld("shop")');assert.equal(r.els.get('shopClosed').hidden,false);
  r.run('goWorld("tavern")');assert.equal(r.run('openEncounter()'),true);assert.equal(r.run('state.scenePlace'),'tavern');
+});
+
+test('number row is separate from rotated dice, reflects selection and clears before rolling',()=>{
+ const b=browser();encounter(b,'oswin');keyboardChoice(b,[1,5,2,3,4,6]);
+ const area=b.els.get('diceArea'),keys=b.els.get('diceKeys');
+ assert.equal(area.children.length,6);
+ assert.equal(keys.children.length,6);
+ assert.ok(area.children.every(n=>n.children.length===1)); // cube only
+ assert.ok(keys.children.every((n,i)=>n.textContent===String(i+1)));
+ b.key('1');assert.ok(keys.children[0].classList.contains('selected-key'));
+ assert.ok(!keys.children[1].classList.contains('selected-key'));
+ b.key('1');assert.ok(!keys.children[0].classList.contains('selected-key'));
+ b.key('2');b.key(' ');assert.equal(keys.children.length,0);assert.equal(area.children.length,5);
+});
+
+test('table metrics retain complete score and remaining dice values without numeric ellipsis',()=>{
+ const b=browser();encounter(b,'oswin');keyboardChoice(b,[1,1,1,1,1,1]);
+ b.run('state.points=12350;redraw()');b.key('a');
+ assert.equal(b.els.get('turnPoints').innerHTML,'12,350 <small>점</small>');
+ assert.equal(b.els.get('selectionPoints').textContent,'+8,000');
+ assert.equal(b.els.get('diceCount').textContent,'6 / 6');
+ const css=readFileSync(resolve(root,'style.css'),'utf8');
+ assert.match(css,/grid-template-columns:170px 156px 144px minmax\(0,1fr\)/);
+ assert.match(css,/\.match-view \.table-metric strong\{[^}]*flex-shrink:0[^}]*overflow:visible[^}]*text-overflow:clip/);
 });
