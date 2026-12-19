@@ -24,55 +24,76 @@ function browser(storage=new Map()){
   querySelectorAll:()=>['tableNav','collectionNav','shopNav','rulesNav'].map(id=>els.get(id)),
   addEventListener(){},documentElement:new Element()
  };
- const ctx=vm.createContext({document,window:{},FarkleCore:require('../dist/core.js'),localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setTimeout:fn=>{timers.push(fn);return timers.length;}});
+ const ctx=vm.createContext({document,window:{},FarkleCore:require('../dist/core.js'),BramfieldWorld:require('../dist/world.js'),localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setTimeout:fn=>{timers.push(fn);return timers.length;}});
  vm.runInContext(source,ctx);
  const run=code=>vm.runInContext(code,ctx);
  return {run,els,storage,timers};
 }
-test('browser starts, previews selected mode and locks wager conditions when a match begins',()=>{
- const b=browser();assert.equal(b.els.get('targetScore').textContent,'3,000');
- b.els.get('mode').value='dice';b.run('renderUI()');
- assert.equal(b.els.get('targetScore').textContent,'4,000');assert.match(b.els.get('wagerPlayer').textContent,/불씨/);
- b.run('startMatch()');
- assert.equal(b.run('state.phase'),'ready');assert.equal(b.els.get('mode').disabled,true);assert.equal(b.els.get('deckBtn').disabled,true);
- assert.equal(b.run('state.terms.eligible.player.length'),2);
+function encounter(b,which='felix'){
+ const roll={oswin:0,toby:.37,edmund:.50,marta:.56,elsie:.7,felix:.99}[which];
+ b.run('goWorld("tavern");spendTime(()=>'+roll+');openEncounter()');
+ assert.equal(b.run('state.opponentId'),which);
+}
+function gear(b){
+ b.run('profile.coins=250;profile.owned.ember=1;profile.deck[0]="ember";profile.tokens=["retry"];profile.token="retry";configureStakeUI()');
+}
+test('fresh game opens the village and a chance encounter consumes one of five time slots',()=>{
+ const b=browser();
+ assert.equal(b.els.get('worldView').hidden,false);assert.equal(b.els.get('matchView').hidden,true);
+ assert.equal(b.run('profile.coins'),50);assert.equal(b.run('world.slot'),0);
+ b.run('goWorld("tavern");spendTime(()=>0)');
+ assert.equal(b.run('world.encounter.npcId'),'oswin');assert.equal(b.run('world.slot'),1);
+ assert.equal(b.els.get('encounterName').textContent,'오스윈');assert.equal(b.els.get('meetBtn').disabled,true);
+ b.run('openEncounter()');assert.equal(b.els.get('matchView').hidden,false);
+ assert.equal(b.els.get('targetScore').textContent,'2,000');
 });
-test('player reaching goal starts AI reply and higher equal-turn total wins',()=>{
- const b=browser();b.run('startMatch(); state.scores.player=3100; state.scores.ai=2500; state.turns={player:2,ai:2}; state.phase="banked"; switchTurn()');
- assert.equal(b.run('state.side'),'ai');assert.equal(b.run('state.phase'),'ai-ready');assert.equal(b.run('state.turns.player'),3);assert.equal(b.run('profile.coins'),250);
- b.run('state.scores.ai=3350; state.phase="banked"; switchTurn()');
- assert.equal(b.run('state.phase'),'done');assert.equal(b.run('profile.losses'),1);assert.equal(b.run('profile.coins'),225);assert.equal(b.run('profile.rival.coins'),525);
+test('player reaching goal starts the acquired NPC reply and equal-turn higher total wins',()=>{
+ const b=browser();encounter(b,'oswin');
+ b.els.get('stake').value='10';b.run('startMatch(); state.scores.player=2600; state.scores.ai=2300; state.turns={player:2,ai:2}; state.phase="banked"; switchTurn()');
+ assert.equal(b.run('state.side'),'ai');assert.equal(b.run('state.phase'),'ai-ready');assert.equal(b.run('state.turns.player'),3);assert.equal(b.run('profile.coins'),50);
+ b.run('state.scores.ai=2700; state.phase="banked"; switchTurn()');
+ assert.equal(b.run('state.phase'),'done');assert.equal(b.run('profile.losses'),1);assert.equal(b.run('profile.coins'),40);assert.equal(b.run('world.accounts.oswin.coins'),160);
+ assert.equal(b.run('world.encounter'),null);assert.equal(b.run('world.matches'),1);assert.equal(b.run('world.slot'),1);
 });
-test('equal-turn tie enters overtime repeatedly and does not settle items',()=>{
- const b=browser();b.run('startMatch(); state.scores={player:3000,ai:3000}; state.turns={player:4,ai:3}; state.side="ai"; state.phase="banked"; switchTurn()');
- assert.equal(b.run('state.overtime'),1);assert.equal(b.run('state.side'),'player');assert.equal(b.run('profile.coins'),250);
- b.run('state.scores={player:3150,ai:3150}; state.turns={player:5,ai:4}; state.side="ai"; state.phase="banked"; switchTurn()');
+test('equal-turn tie enters overtime repeatedly and does not consume another day slot',()=>{
+ const b=browser();encounter(b,'oswin');b.run('startMatch(); state.scores={player:2500,ai:2500}; state.turns={player:4,ai:3}; state.side="ai"; state.phase="banked"; switchTurn()');
+ assert.equal(b.run('state.overtime'),1);assert.equal(b.run('state.side'),'player');assert.equal(b.run('world.slot'),1);
+ b.run('state.scores={player:2600,ai:2600}; state.turns={player:5,ai:4}; state.side="ai"; state.phase="banked"; switchTurn()');
  assert.equal(b.run('state.overtime'),2);assert.equal(b.run('profile.wins'),0);
 });
-test('prize choice is mandatory and survives refresh, then transfers exactly one die',()=>{
- let b=browser();b.els.get('mode').value='dice';b.run('startMatch(); state.scores={player:4100,ai:4000};state.turns={player:4,ai:3};state.side="ai";state.phase="banked";switchTurn()');
+test('prize choice survives refresh then transfers one of the encountered NPC dice',()=>{
+ let b=browser();encounter(b);gear(b);b.els.get('mode').value='dice';
+ b.run('startMatch(); state.scores={player:4100,ai:4000};state.turns={player:4,ai:3};state.side="ai";state.phase="banked";switchTurn()');
  assert.equal(b.run('state.phase'),'prize');assert.equal(b.els.get('closeModal').hidden,true);
  b.run('closeModal();openModal("shop")');assert.equal(b.run('modalType'),'prize');
- const before=b.run('profile.rival.owned.brass');
- b=browser(b.storage);assert.equal(b.run('state.phase'),'prize');assert.equal(b.run('modalType'),'prize');assert.equal(b.run('profile.rival.owned.brass'),before);
- b.run('finishSettlement("player","brass")');assert.equal(b.run('state.phase'),'done');assert.equal(b.run('profile.owned.brass'),1);assert.equal(b.run('profile.rival.owned.brass'),undefined);
- const reload=browser(b.storage);assert.equal(reload.run('profile.owned.brass'),1);assert.equal(reload.run('profile.wins'),1);assert.equal(reload.run('state.phase'),'lobby');
+ b=browser(b.storage);assert.equal(b.run('state.phase'),'prize');assert.equal(b.run('modalType'),'prize');assert.equal(b.run('state.opponentId'),'felix');
+ b.run('finishSettlement("player","farmer")');assert.equal(b.run('state.phase'),'done');assert.equal(b.run('profile.owned.farmer'),1);assert.equal(b.run('world.accounts.felix.owned.farmer'),undefined);
+ const reload=browser(b.storage);assert.equal(reload.run('profile.owned.farmer'),1);assert.equal(reload.run('profile.wins'),1);assert.equal(reload.run('state.phase'),'lobby');assert.equal(reload.run('world.encounter'),null);
 });
-test('badge transfer updates both inventories and opponent equips another owned badge',()=>{
- const b=browser();b.els.get('mode').value='badge';b.run('startMatch();state.scores={player:5150,ai:5000};state.turns={player:5,ai:4};state.side="ai";state.phase="banked";switchTurn()');
- assert.equal(b.run('state.phase'),'done');assert.equal(b.run('profile.tokens.includes("dawn")'),true);assert.equal(b.run('profile.rival.tokens.includes("dawn")'),false);
- assert.equal(b.run('profile.rival.token'),'retry');
+test('badge transfer updates the encountered NPC only and chooses remaining badge',()=>{
+ const b=browser();encounter(b);gear(b);b.els.get('mode').value='badge';
+ b.run('startMatch();state.scores={player:5150,ai:5000};state.turns={player:5,ai:4};state.side="ai";state.phase="banked";switchTurn()');
+ assert.equal(b.run('state.phase'),'done');assert.equal(b.run('profile.tokens.includes("luck")'),true);assert.equal(b.run('world.accounts.felix.tokens.includes("luck")'),false);
+ assert.equal(b.run('world.accounts.felix.token'),'retry');assert.equal(b.run('world.accounts.marta.token'),'luck');
 });
-test('roll outcome is checkpointed before the animation, and survives refresh unchanged',()=>{
- const b=browser();b.run('startMatch();roll([...getDeck("player")])');
- assert.equal(b.run('state.phase'),'rolling');
- const outcome=b.run('JSON.stringify(state.pendingDice)');
- assert.equal(JSON.parse(outcome).length,6);
- const after=browser(b.storage);assert.equal(after.run('state.phase'),'rolling');assert.equal(after.run('JSON.stringify(state.pendingDice)'),outcome);
+test('roll outcome checkpoint and opponent identity survive refresh',()=>{
+ const b=browser();encounter(b,'oswin');b.run('startMatch();roll([...getDeck("player")])');
+ assert.equal(b.run('state.phase'),'rolling');const outcome=b.run('JSON.stringify(state.pendingDice)');assert.equal(JSON.parse(outcome).length,6);
+ const after=browser(b.storage);assert.equal(after.run('state.phase'),'rolling');assert.equal(after.run('state.opponentId'),'oswin');assert.equal(after.run('JSON.stringify(state.pendingDice)'),outcome);
 });
-test('v0.1 local profile is migrated, retaining coins, collection and equip choices',()=>{
+test('v0.2 and v0.1 settled profiles migrate without modifying old save',()=>{
  const old={coins:75,owned:{bone:6,ember:2},deck:['bone','bone','bone','bone','ember','ember'],tokens:['retry'],token:'retry',wins:3,losses:2,sound:false};
- const b=browser(new Map([['ember-farkle-v1',JSON.stringify(old)]]));
- assert.equal(b.run('profile.coins'),75);assert.equal(b.run('profile.owned.ember'),2);assert.equal(b.run('profile.wins'),3);
- assert.equal(b.run('profile.rival.coins'),500);
+ const oldJson=JSON.stringify({profile:old,match:null});
+ const b=browser(new Map([['ember-farkle-v2',oldJson]]));assert.equal(b.run('profile.coins'),75);assert.equal(b.run('profile.owned.ember'),2);assert.equal(b.run('profile.wins'),3);
+ assert.equal(b.storage.get('ember-farkle-v2'),oldJson);assert.equal(b.run('world.accounts.oswin.coins'),150);
+});
+test('shop buys local stock, updates player and merchant and persists on reload',()=>{
+ let b=browser();b.run('goWorld("shop");purchase("farmer")');
+ assert.equal(b.run('profile.coins'),26);assert.equal(b.run('world.stock.farmer'),1);assert.equal(b.run('world.accounts.marta.coins'),374);assert.equal(b.run('world.slot'),0);
+ b=browser(b.storage);assert.equal(b.run('profile.owned.farmer'),1);assert.equal(b.run('world.stock.farmer'),1);
+});
+test('Edmund strictly disallows item wagers even when a player has a special die and badge',()=>{
+ const b=browser();encounter(b,'edmund');gear(b);
+ assert.equal(b.run('JSON.stringify(currentModes())'),'["cash"]');
+ b.els.get('mode').value='dice';b.run('startMatch()');assert.equal(b.run('state.phase'),'lobby');
 });

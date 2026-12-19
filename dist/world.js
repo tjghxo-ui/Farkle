@@ -1,0 +1,58 @@
+/* Region and encounter state, independent of the game interface. */
+(function(root,factory){
+ const api=factory();
+ if(typeof module==='object'&&module.exports)module.exports=api;else root.BramfieldWorld=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ const SLOTS=5, TIMES=['아침','늦은 아침','정오','오후','저녁'];
+ const NPCS={
+  oswin:{name:'오스윈',role:'선술집 주인',coins:150,min:5,max:15,extra:[],badges:[],portrait:0,weight:[5,4,2,4,6],line:'어서 오게. 한 판쯤 굴리고 갈 텐가?',style:'steady'},
+  toby:{name:'토비',role:'농부의 아들',coins:80,min:5,max:20,extra:[],badges:[],portrait:1,weight:[2,3,5,5,4],line:'오늘은 운이 좋을 것 같아! 주사위 한 판 할래?',style:'bold'},
+  edmund:{name:'에드먼드',role:'브램필드의 실력자',coins:200,min:5,max:10,extra:['oldwood'],badges:[],portrait:2,weight:[1,2,3,5,5],line:'운만 믿어서는 오래 버티기 어렵지. 동전만 걸겠네.',style:'steady',cashOnly:true},
+  marta:{name:'마르타',role:'잡화점 상인',coins:350,min:10,max:30,extra:['farmer','wood'],badges:['luck'],portrait:3,weight:[1,1,2,3,5],line:'장사도 주사위도 결국 선택이 중요하지.',style:'steady'},
+  elsie:{name:'엘시',role:'양치기',coins:100,min:0,max:5,extra:['shepherd'],badges:[],portrait:4,weight:[5,4,4,2,1],line:'커다란 판돈은 부담스러워. 가볍게 한 판 어때?',style:'cautious'},
+  felix:{name:'펠릭스',role:'떠돌이 행상',coins:250,min:10,max:25,extra:['farmer','wood','shepherd'],badges:['luck','retry'],portrait:5,weight:[1,2,2,4,5],line:'여행길에는 흥미로운 주사위가 참 많더군. 보여주지.',style:'bold'}
+ };
+ const SHOP={
+  bone:{stock:12,price:6},
+  farmer:{stock:2,price:24},
+  wood:{stock:1,price:36},
+  luck:{stock:1,price:48,badge:true}
+ };
+ function account(n){
+  const owned={bone:6};for(const type of n.extra)owned[type]=(owned[type]||0)+1;
+  return {coins:n.coins,owned,deck:[...Array(6-n.extra.length).fill('bone'),...n.extra],tokens:[...n.badges],token:n.badges[0]||null};
+ }
+ function fresh(){
+  return {region:'bramfield',day:1,slot:0,place:'village',encounter:null,met:{},matches:0,
+   accounts:Object.fromEntries(Object.entries(NPCS).map(([id,n])=>[id,account(n)])),
+   stock:Object.fromEntries(Object.entries(SHOP).map(([id,x])=>[id,x.stock]))};
+ }
+ function canSpend(w){return w.slot<SLOTS&&!w.encounter;}
+ function meet(w,rng=Math.random){
+  if(!canSpend(w))throw Error('오늘의 시간이 부족하거나 현재 만남을 끝내지 않았습니다.');
+  const slot=w.slot,entries=Object.entries(NPCS);
+  let weights=entries.map(([id,n])=>n.weight[slot]*Math.pow(.5,w.met[id]||0));
+  let pick=rng()*weights.reduce((a,b)=>a+b,0),i=weights.findIndex(weight=>(pick-=weight)<0);
+  if(i<0)i=entries.length-1;
+  const id=entries[i][0];w.met[id]=(w.met[id]||0)+1;w.slot++;
+  w.encounter={npcId:id,day:w.day,slot,started:false};w.place='tavern';return w.encounter;
+ }
+ function decline(w){if(!w.encounter||w.encounter.started)throw Error('진행 중인 대결은 건너뛸 수 없습니다.');w.encounter=null;}
+ function start(w){if(!w.encounter||w.encounter.started)throw Error('현재 만남에서는 더 이상 대결할 수 없습니다.');w.encounter.started=true;return w.encounter;}
+ function finish(w){if(!w.encounter?.started)throw Error('진행 중인 대결이 없습니다.');w.matches++;w.encounter=null;w.place='tavern';}
+ function rest(w){if(w.encounter?.started)throw Error('대결을 마친 후 휴식하세요.');w.day++;w.slot=0;w.met={};w.matches=0;w.encounter=null;w.place='village';}
+ function work(w,player){if(!canSpend(w))throw Error('오늘의 남은 시간이 없습니다.');w.slot++;player.coins+=5;return 5;}
+ function stakeOptions(npcId,player,rival){
+  const n=NPCS[npcId];if(!n)return [];
+  return [0,5,10,15,20,25,30].filter(x=>x>=n.min&&x<=n.max&&x<=player.coins&&x<=rival.coins);
+ }
+ function buy(w,player,id){
+  const item=SHOP[id];if(!item||!w.stock[id])throw Error('판매 재고가 없습니다.');
+  if(player.coins<item.price)throw Error('소지금이 부족합니다.');
+  player.coins-=item.price;w.accounts.marta.coins+=item.price;w.stock[id]--;
+  if(item.badge)player.tokens.push(id);else player.owned[id]=(player.owned[id]||0)+1;
+  return item.price;
+ }
+ return Object.freeze({SLOTS,TIMES,NPCS,SHOP,fresh,canSpend,meet,decline,start,finish,rest,work,stakeOptions,buy});
+});

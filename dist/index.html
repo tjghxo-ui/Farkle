@@ -10,20 +10,53 @@
 <div id="app">
 <header class="header">
   <div class="brand"><div class="crest">✦</div><div><h1>잿불의 주사위</h1><div class="brand-sub">F A R K L E</div></div></div>
-  <nav aria-label="메뉴"><button id="tableNav" class="nav active">대결</button><button id="collectionNav" class="nav">주사위함</button><button id="shopNav" class="nav">상인</button><button id="rulesNav" class="nav">규칙</button></nav>
+  <nav aria-label="메뉴"><button id="worldNav" class="nav active">마을</button><button id="tableNav" class="nav">선술집</button><button id="shopNav" class="nav">잡화점</button><button id="collectionNav" class="nav">주사위함</button><button id="rulesNav" class="nav">규칙</button></nav>
   <div class="right-head"><button id="soundBtn" class="sound" aria-label="효과음 켜기/끄기">♪</button><div class="wallet"><span class="coin">◉</span><div><small>소지금</small><strong id="wallet">250</strong></div></div></div>
 </header>
-<main>
+<main id="worldView" class="world-view">
+  <div class="world-top">
+    <div><div class="overline">BRAMFIELD</div><h2 id="worldTitle">브램필드</h2><p id="worldSub">밀밭과 목조 가옥이 이어진 작은 농촌 마을</p></div>
+    <section class="time-panel" aria-label="현재 시간"><div class="time-row"><strong id="dayLabel">1일차</strong><span id="dayTime">아침</span></div><div id="hourSlots" class="hour-slots"></div><div class="time-row sub"><span>남은 시간 <b id="remainingSlots">5 / 5</b></span><span id="worldMatches">0회 대결</span></div></section>
+  </div>
+  <div class="world-layout">
+    <div class="world-illustration"><div id="worldArt" class="atlas-art world-art" role="img" aria-label="브램필드 지역 일러스트"></div><div class="world-art-caption">브램필드</div></div>
+    <section class="world-panel">
+      <div id="villageActions" class="world-actions">
+        <button id="visitTavern" class="place-button"><strong>오스윈의 선술집</strong><span>시간을 보내며 손님을 만난다</span></button>
+        <button id="visitShop" class="place-button"><strong>마르타의 잡화점</strong><span>지역 한정 주사위와 징표를 구매한다</span></button>
+        <button id="workBtn" class="place-button"><strong>마을 일 돕기</strong><span>시간 1칸 · 5동전 획득</span></button>
+      </div>
+      <div id="tavernActions" hidden class="world-actions">
+        <p class="world-description">이곳에서 시간을 보내면 선술집에 들른 손님을 만날 수 있습니다. 만남에 시간 1칸이 필요합니다.</p>
+        <button id="meetBtn" class="primary world-button">시간 보내기 · 1칸</button>
+        <div id="encounterCard" class="encounter-card" hidden>
+          <div class="encounter-person"><div id="worldPortrait" class="atlas-art portrait-art" role="img" aria-label="만난 NPC 일러스트"></div><div><h3 id="encounterName"></h3><span id="encounterRole"></span></div></div>
+          <blockquote id="encounterLine"></blockquote>
+          <p id="encounterInfo" class="encounter-info"></p><p id="encounterEquipment" class="encounter-info"></p>
+          <div class="encounter-buttons"><button id="challengeBtn" class="primary world-button">대결하기</button><button id="declineBtn" class="secondary world-button">그냥 보내기</button></div>
+        </div>
+      </div>
+      <div id="shopPanel" hidden><h3>판매 물품</h3><p class="world-description">브램필드에서 구할 수 있는 한정된 물품입니다. 구매하면 남은 재고와 소지금이 변경됩니다.</p><div id="shopItems" class="inventory-grid"></div></div>
+      <div class="world-rest"><button id="restBtn" class="secondary world-button">휴식 · 다음 날</button><p id="worldMessage" class="world-message" role="status" aria-live="polite"></p></div>
+    </section>
+  </div>
+</main>
+<main id="matchView" class="match-view" hidden>
   <section class="arena">
     <div class="arena-top">
-      <div><div class="overline">THE EMBER TABLE</div><h2>잿불 선술집</h2><p>한 번 더 던질 것인가, 멈출 것인가.</p></div>
+      <div><button class="text-button leave-match" id="leaveMatch">선술집으로 돌아가기</button><h2>브램필드 · 오스윈의 선술집</h2></div>
       <div class="table-settings"><div><span class="setting-label">목표 점수</span><strong id="targetScore">3,000</strong></div><div class="stake-setting"><label class="setting-label" for="mode">대결 유형</label><select id="mode" aria-label="대결 유형"><option value="cash">동전 내기</option><option value="dice">특수 주사위 내기</option><option value="badge">징표 내기</option></select></div><div class="stake-setting" id="cashSetting"><label class="setting-label" for="stake">판돈 (가상 동전)</label><select id="stake" aria-label="판돈"><option value="0">연습 · 0</option><option value="10">10 동전</option><option value="25" selected>25 동전</option><option value="50">50 동전</option><option value="100">100 동전</option></select></div></div>
     </div>
-    <div class="wager-strip" aria-label="내기 조건"><div class="wager-title" id="wagerMode">동전 내기</div><div><span class="wager-label">나</span><strong id="wagerPlayer">25 동전</strong></div><span class="wager-vs">⇄</span><div><span class="wager-label">나그네</span><strong id="wagerRival">25 동전</strong></div></div>
+    <div class="wager-strip" aria-label="내기 조건"><div class="wager-title" id="wagerMode">동전 내기</div><div><span class="wager-label">나</span><strong id="wagerPlayer">25 동전</strong></div><span class="wager-vs">⇄</span><div><span class="wager-label" id="wagerRivalName">오스윈</span><strong id="wagerRival">25 동전</strong></div></div>
     <div class="scoreboard">
       <div id="playerScoreCard" class="competitor active"><div class="profile-emblem shield">♙</div><div class="score-data"><div class="player-label">나 <span class="turn-badge" id="playerTurn">내 차례</span></div><strong id="playerScore">0</strong><div class="progress"><div id="playerProgress"></div></div><span class="completed-turns" id="playerTurns">0턴 완료</span></div></div>
       <div class="versus"><span>ROUND</span><strong id="round">01</strong><small id="matchStage">VS</small></div>
-      <div id="aiScoreCard" class="competitor rival"><div class="score-data"><div class="player-label" >나그네 <span id="aiTurn" class="turn-badge" hidden>상대 차례</span></div><strong id="aiScore">0</strong><div class="progress"><div id="aiProgress"></div></div><span class="completed-turns" id="aiTurns">0턴 완료</span></div><div class="profile-emblem rival-mark">♜</div></div>
+      <div id="aiScoreCard" class="competitor rival"><div class="score-data"><div class="player-label" ><span id="rivalName">오스윈</span> <span id="aiTurn" class="turn-badge" hidden>상대 차례</span></div><strong id="aiScore">0</strong><div class="progress"><div id="aiProgress"></div></div><span class="completed-turns" id="aiTurns">0턴 완료</span></div><div class="profile-emblem rival-mark">♜</div></div>
+    </div>
+    <div class="opponent-scene">
+      <div class="opponent-backdrop atlas-art"></div>
+      <div id="matchPortrait" class="atlas-art match-portrait" role="img" aria-label="대결 상대 일러스트"></div>
+      <div class="opponent-nameplate"><strong id="sceneName">오스윈</strong><span id="sceneRole">선술집 주인</span></div>
     </div>
     <div class="wood-frame">
       <section class="tray" aria-label="주사위 테이블">
@@ -45,15 +78,16 @@
     <section class="side-card loadout"><div class="sec-head"><h3>나의 주사위</h3><button class="text-button" id="deckBtn">편성</button></div><p class="side-sub">현재 장착된 6개</p><div id="loadoutDice" class="loadout-dice"></div>
       <div class="insignia-panel"><div class="seal">✦</div><div><span class="side-sub">장착된 징표</span><strong id="activeToken">재기의 인장</strong><p id="tokenDesc"></p></div></div>
     </section>
-    <section class="side-card rival-loadout"><div class="sec-head"><h3>나그네의 편성</h3><span class="side-sub" id="rivalCoins">500 동전</span></div><div id="rivalDice" class="loadout-dice rival-dice"></div><div class="insignia-panel"><div class="seal">✺</div><div><span class="side-sub">장착된 징표</span><strong id="rivalToken">여명의 인장</strong></div></div></section>
+    <section class="side-card rival-loadout"><div class="sec-head"><h3 id="rivalTitle">오스윈의 편성</h3><span class="side-sub" id="rivalCoins">500 동전</span></div><div id="rivalDice" class="loadout-dice rival-dice"></div><div class="insignia-panel"><div class="seal">✺</div><div><span class="side-sub">장착된 징표</span><strong id="rivalToken">여명의 인장</strong></div></div></section>
     <section class="side-card"><div class="sec-head"><h3>점수표</h3><button class="text-button" id="rulesBtn">전체 규칙</button></div><div class="score-list"><div><span><i class="mini-face one">⚀</i> 1</span><strong>100</strong></div><div><span><i class="mini-face">⚄</i> 5</span><strong>50</strong></div><div><span>1 × 3</span><strong>1,000</strong></div><div><span>같은 눈 × 3</span><strong>눈 × 100</strong></div><div><span>같은 눈 × 4 / 5 / 6</span><strong>2 / 4 / 8배</strong></div><div><span>1–6 / 3쌍</span><strong>1,500</strong></div><div><span>트리플 2개</span><strong>2,500</strong></div></div></section>
     <section class="side-card ledger"><div class="sec-head"><h3>대결 기록</h3><span class="side-sub" id="record">0승 0패</span></div><div id="history" class="history"></div></section>
   </aside>
 </main>
-<footer><span>잿불의 주사위</span><span>가상 동전 · 로컬 저장 · v0.2</span></footer>
+<footer><span>잿불의 주사위</span><span>가상 동전 · 로컬 저장 · v0.3</span></footer>
 </div>
 <div id="modalOverlay" class="overlay" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-header"><div><div class="overline" id="modalSub"></div><h2 id="modalTitle"></h2></div><button id="closeModal" class="close" aria-label="닫기">×</button></div><div id="modalBody"></div></section></div>
 <script src="core.js"></script>
+<script src="world.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

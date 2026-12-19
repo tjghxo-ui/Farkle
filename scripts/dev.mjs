@@ -10,6 +10,8 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
+  ['/assets/bramfield-atlas.webp', ['assets/bramfield-atlas.webp', 'image/webp']],
+  ['/world.js', ['world.js', 'text/javascript; charset=utf-8']],
   ['/core.js', ['core.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/game.js', ['game.js', 'text/javascript; charset=utf-8']],

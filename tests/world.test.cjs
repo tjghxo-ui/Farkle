@@ -1,0 +1,44 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const W=require('../dist/world.js');
+test('five encounters consume all time even if some are passed; no sixth match',()=>{
+ const w=W.fresh();
+ for(let i=0;i<5;i++){W.meet(w,()=>.99);if(i===2)W.decline(w);else{W.start(w);W.finish(w)}}
+ assert.equal(w.matches,4);assert.equal(w.slot,5);assert.equal(W.canSpend(w),false);
+ assert.throws(()=>W.meet(w),/시간/);
+});
+test('one encounter permits one match and prevents working or resting during play',()=>{
+ const w=W.fresh();W.meet(w,()=>0);W.start(w);
+ assert.throws(()=>W.start(w));assert.throws(()=>W.decline(w));
+ assert.throws(()=>W.rest(w));assert.throws(()=>W.work(w,{coins:0}));
+ W.finish(w);assert.throws(()=>W.start(w));
+});
+test('rest resets the day and schedule but not NPC and shop assets',()=>{
+ const w=W.fresh();const p={coins:100,owned:{},tokens:[]};
+ W.meet(w,()=>.99);W.start(w);w.accounts.felix.coins-=10;W.finish(w);
+ W.buy(w,p,'farmer');W.rest(w);
+ assert.equal(w.day,2);assert.equal(w.slot,0);assert.equal(w.matches,0);
+ assert.deepEqual(w.met,{});assert.equal(w.accounts.felix.coins,240);assert.equal(w.stock.farmer,1);
+});
+test('work consumes a time slot and rewards five in-game coins',()=>{
+ const w=W.fresh(),p={coins:0};W.work(w,p);assert.equal(p.coins,5);assert.equal(w.slot,1);
+});
+test('encounter schedule changes over the day and repeated encounter weight decreases',()=>{
+ const morning=W.fresh(),evening=W.fresh();
+ evening.slot=4;
+ assert.equal(W.meet(morning,()=>.28).npcId,'oswin');
+ assert.equal(W.meet(evening,()=>.28).npcId,'toby');
+ const less=W.fresh();less.met.oswin=3;
+ assert.equal(W.meet(less,()=>.20).npcId,'toby');
+});
+test('small local stock and funds constrain purchases, including sold-out items',()=>{
+ const w=W.fresh(),p={coins:24,owned:{},tokens:[]};W.buy(w,p,'farmer');assert.equal(p.coins,0);
+ assert.throws(()=>W.buy(w,p,'farmer'),/소지금/);p.coins=100;W.buy(w,p,'farmer');
+ assert.throws(()=>W.buy(w,p,'farmer'),/재고/);W.buy(w,p,'luck');
+ assert.deepEqual(p.tokens,['luck']);assert.equal(w.accounts.marta.coins,446);
+});
+test('match stakes depend on individual NPC range and both wallets',()=>{
+ const w=W.fresh();assert.deepEqual(W.stakeOptions('marta',{coins:16},w.accounts.marta),[10,15]);
+ assert.deepEqual(W.stakeOptions('elsie',{coins:0},w.accounts.elsie),[0]);
+ assert.deepEqual(W.stakeOptions('edmund',{coins:4},w.accounts.edmund),[]);
+});
