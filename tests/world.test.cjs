@@ -42,3 +42,15 @@ test('match stakes depend on individual NPC range and both wallets',()=>{
  assert.deepEqual(W.stakeOptions('elsie',{coins:0},w.accounts.elsie),[0]);
  assert.deepEqual(W.stakeOptions('edmund',{coins:4},w.accounts.edmund),[]);
 });
+
+test('all twelve independent day-night backgrounds exist and all six time slots resolve to valid images',()=>{
+ const {readFileSync}=require('node:fs');const {resolve}=require('node:path');const {createHash}=require('node:crypto');
+ const assets=new Map();
+ for(const place of ['village','tavern','shop'])for(let i=0;i<=W.SLOTS;i++){
+  const scene=W.sceneFor(place,i);assert.equal(scene.slot,i);assert.equal(scene.time,W.TIMES[i]||'밤');
+  const asset=readFileSync(resolve(__dirname,'../dist',scene.image));
+  assert.equal(asset.subarray(0,4).toString(),'RIFF');assert.equal(asset.subarray(8,12).toString(),'WEBP');
+  assets.set(scene.image,createHash('sha256').update(asset).digest('hex'));
+ }
+ assert.equal(assets.size,12);assert.equal(new Set(assets.values()).size,12);
+});

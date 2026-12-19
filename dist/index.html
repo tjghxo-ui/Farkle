@@ -16,10 +16,10 @@
 <main id="worldView" class="world-view">
   <div class="world-top">
     <div><div class="overline">BRAMFIELD</div><h2 id="worldTitle">브램필드</h2><p id="worldSub">밀밭과 목조 가옥이 이어진 작은 농촌 마을</p></div>
-    <section class="time-panel" aria-label="현재 시간"><div class="time-row"><strong id="dayLabel">1일차</strong><span id="dayTime">아침</span></div><div id="hourSlots" class="hour-slots"></div><div class="time-row sub"><span>남은 시간 <b id="remainingSlots">5 / 5</b></span><span id="worldMatches">0회 대결</span></div></section>
+    <section class="time-panel" aria-label="현재 시간"><div class="time-row"><strong id="dayLabel">1일차</strong><span id="dayTime">아침</span></div><div id="hourSlots" class="hour-slots"></div><div class="time-row sub"><span>남은 시간 <b id="remainingSlots">5 / 5</b></span></div></section>
   </div>
   <div class="world-layout">
-    <div class="world-illustration"><div id="worldArt" class="atlas-art world-art" role="img" aria-label="브램필드 지역 일러스트"></div><img id="worldPortrait" class="character-art world-portrait" alt="" hidden><div id="worldForeground" class="tavern-foreground" aria-hidden="true" hidden></div></div>
+    <div id="worldIllustration" class="world-illustration"><div id="worldArt" class="world-art" role="img" aria-label="브램필드 지역 일러스트"></div><img id="worldPortrait" class="character-art world-portrait" alt="" hidden><div id="worldForeground" class="tavern-foreground" aria-hidden="true" hidden></div></div>
     <section class="world-panel">
       <div id="villageActions" class="world-actions">
         <button id="visitTavern" class="place-button"><strong>오스윈의 선술집</strong><span>시간을 보내며 손님을 만난다</span></button>
@@ -27,13 +27,19 @@
         <button id="workBtn" class="place-button"><strong>마을 일 돕기</strong><span>시간 1칸 · 5동전 획득</span></button>
       </div>
       <div id="tavernActions" hidden class="world-actions">
-        <p class="world-description">이곳에서 시간을 보내면 선술집에 들른 손님을 만날 수 있습니다. 만남에 시간 1칸이 필요합니다.</p>
+        <p id="tavernIntro" class="world-description">이곳에서 시간을 보내면 선술집에 들른 손님을 만날 수 있습니다. 만남에 시간 1칸이 필요합니다.</p>
         <button id="meetBtn" class="primary world-button">시간 보내기 · 1칸</button>
         <div id="encounterCard" class="encounter-card" hidden>
           <div class="encounter-person"><h3 id="encounterName"></h3><span id="encounterRole"></span></div>
           <blockquote id="encounterLine"></blockquote>
-          <p id="encounterInfo" class="encounter-info"></p><p id="encounterEquipment" class="encounter-info"></p>
-          <div class="encounter-buttons"><button id="challengeBtn" class="primary world-button">대결하기</button><button id="declineBtn" class="secondary world-button">그냥 보내기</button></div>
+          <p id="encounterEquipment" class="encounter-info"></p>
+          <div id="encounterOffers" class="dialogue-choices" aria-label="내기 제안"></div>
+          <div id="offerReview" class="offer-review" hidden>
+            <div class="offer-summary"><strong id="offerTitle"></strong><span id="offerTarget"></span></div>
+            <div id="offerAssets" class="offer-assets"></div>
+            <div class="encounter-buttons"><button id="challengeBtn" class="primary world-button">좋아, 시작하지.</button><button id="changeOfferBtn" class="secondary world-button">다른 내기를 제안한다.</button></div>
+          </div>
+          <button id="declineBtn" class="dialogue-choice dialogue-decline"><span>다음에 하지.</span></button>
         </div>
       </div>
       <div id="shopPanel" hidden><h3>판매 물품</h3><p class="world-description">브램필드에서 구할 수 있는 한정된 물품입니다. 구매하면 남은 재고와 소지금이 변경됩니다.</p><div id="shopItems" class="inventory-grid"></div></div>
@@ -44,8 +50,8 @@
 <main id="matchView" class="match-view" hidden>
   <section class="arena">
     <div class="arena-top">
-      <div><button class="text-button leave-match" id="leaveMatch">선술집으로 돌아가기</button><h2>브램필드 · 오스윈의 선술집</h2></div>
-      <div class="table-settings"><div><span class="setting-label">목표 점수</span><strong id="targetScore">3,000</strong></div><div class="stake-setting"><label class="setting-label" for="mode">대결 유형</label><select id="mode" aria-label="대결 유형"><option value="cash">동전 내기</option><option value="dice">특수 주사위 내기</option><option value="badge">징표 내기</option></select></div><div class="stake-setting" id="cashSetting"><label class="setting-label" for="stake">판돈 (가상 동전)</label><select id="stake" aria-label="판돈"><option value="0">연습 · 0</option><option value="10">10 동전</option><option value="25" selected>25 동전</option><option value="50">50 동전</option><option value="100">100 동전</option></select></div></div>
+      <div><button class="text-button leave-match" id="leaveMatch" hidden>선술집으로 돌아가기</button><h2>브램필드 · 오스윈의 선술집</h2></div>
+      <div class="table-settings"><div><span class="setting-label">시간</span><strong id="matchTime" class="match-time">1일차 · 아침</strong></div><div><span class="setting-label">목표 점수</span><strong id="targetScore">2,000</strong></div></div>
     </div>
     <div class="wager-strip" aria-label="내기 조건"><div class="wager-title" id="wagerMode">동전 내기</div><div><span class="wager-label">나</span><strong id="wagerPlayer">25 동전</strong></div><span class="wager-vs">⇄</span><div><span class="wager-label" id="wagerRivalName">오스윈</span><strong id="wagerRival">25 동전</strong></div></div>
     <div class="scoreboard">
@@ -71,7 +77,7 @@
       <div class="utility"><button id="autoBtn" data-shortcut="A" aria-keyshortcuts="A" class="secondary" disabled>점수 자동 선택</button><button id="tokenBtn" data-shortcut="Q" aria-keyshortcuts="Q" class="secondary token-btn" disabled>✦ 징표 사용</button></div>
       <div class="main-actions"><button id="rollBtn" data-shortcut="Space" aria-keyshortcuts="Space" class="primary">대결 시작</button><button id="bankBtn" data-shortcut="Enter" aria-keyshortcuts="Enter" class="bank" disabled>점수 확정</button></div>
     </div>
-    <div class="turn-hint" id="hint" aria-live="polite">판돈을 선택한 뒤 대결을 시작하세요. 실제 결제나 현금 거래는 없습니다.</div>
+    <div class="turn-hint" id="hint" aria-live="polite">주사위를 던져 차례를 시작하세요.</div>
   </section>
   <aside class="sidebar">
     <section class="side-card loadout"><div class="sec-head"><h3>나의 주사위</h3><button class="text-button" id="deckBtn">편성</button></div><p class="side-sub">현재 장착된 6개</p><div id="loadoutDice" class="loadout-dice"></div>
@@ -79,10 +85,9 @@
     </section>
     <section class="side-card rival-loadout"><div class="sec-head"><h3 id="rivalTitle">오스윈의 편성</h3><span class="side-sub" id="rivalCoins">500 동전</span></div><div id="rivalDice" class="loadout-dice rival-dice"></div><div class="insignia-panel"><div class="seal">✺</div><div><span class="side-sub">장착된 징표</span><strong id="rivalToken">여명의 인장</strong></div></div></section>
     <section class="side-card"><div class="sec-head"><h3>점수표</h3><button class="text-button" id="rulesBtn">전체 규칙</button></div><div class="score-list"><div><span><i class="mini-face one">⚀</i> 1</span><strong>100</strong></div><div><span><i class="mini-face">⚄</i> 5</span><strong>50</strong></div><div><span>1 × 3</span><strong>1,000</strong></div><div><span>같은 눈 × 3</span><strong>눈 × 100</strong></div><div><span>같은 눈 × 4 / 5 / 6</span><strong>2 / 4 / 8배</strong></div><div><span>1–6 / 3쌍</span><strong>1,500</strong></div><div><span>트리플 2개</span><strong>2,500</strong></div></div></section>
-    <section class="side-card ledger"><div class="sec-head"><h3>대결 기록</h3><span class="side-sub" id="record">0승 0패</span></div><div id="history" class="history"></div></section>
   </aside>
 </main>
-<footer><span>잿불의 주사위</span><span>가상 동전 · 로컬 저장 · v0.3.3</span></footer>
+<footer><span>잿불의 주사위</span><span>가상 동전 · 로컬 저장 · v0.4.0</span></footer>
 </div>
 <div id="modalOverlay" class="overlay" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-header"><div><div class="overline" id="modalSub"></div><h2 id="modalTitle"></h2></div><button id="closeModal" class="close" aria-label="닫기">×</button></div><div id="modalBody"></div></section></div>
 <script src="core.js"></script>

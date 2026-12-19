@@ -5,6 +5,17 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
  const SLOTS=5, TIMES=['아침','늦은 아침','정오','오후','저녁'];
+ const SCENES=['dawn','day','day','dusk','dusk','night'];
+ const LIGHTS=['dawn','late-morning','noon','afternoon','evening','night'];
+ // The reservation spends one time slot immediately; the scene remains at the
+ // hour of that encounter until it is completed or declined.
+ function sceneSlot(w){return Number.isInteger(w.encounter?.slot)?w.encounter.slot:w.slot;}
+ function sceneFor(place,slot){
+  const i=Math.max(0,Math.min(SLOTS,Number.isInteger(slot)?slot:0));
+  const location=['village','tavern','shop'].includes(place)?place:'village';
+  return {slot:i,time:TIMES[i]||'밤',light:LIGHTS[i],image:'assets/scenes/'+location+'-'+SCENES[i]+'.webp'};
+ }
+
  const NPCS={
   oswin:{name:'오스윈',role:'선술집 주인',coins:150,min:5,max:15,extra:[],badges:[],portrait:'assets/characters/oswin.webp',weight:[5,4,2,4,6],line:'어서 오게. 한 판쯤 굴리고 갈 텐가?',style:'steady'},
   toby:{name:'토비',role:'농부의 아들',coins:80,min:5,max:20,extra:[],badges:[],portrait:'assets/characters/toby.webp',weight:[2,3,5,5,4],line:'오늘은 운이 좋을 것 같아! 주사위 한 판 할래?',style:'bold'},
@@ -36,7 +47,7 @@
   let pick=rng()*weights.reduce((a,b)=>a+b,0),i=weights.findIndex(weight=>(pick-=weight)<0);
   if(i<0)i=entries.length-1;
   const id=entries[i][0];w.met[id]=(w.met[id]||0)+1;w.slot++;
-  w.encounter={npcId:id,day:w.day,slot,started:false};w.place='tavern';return w.encounter;
+  w.encounter={npcId:id,day:w.day,slot,started:false,offer:null};w.place='tavern';return w.encounter;
  }
  function decline(w){if(!w.encounter||w.encounter.started)throw Error('진행 중인 대결은 건너뛸 수 없습니다.');w.encounter=null;}
  function start(w){if(!w.encounter||w.encounter.started)throw Error('현재 만남에서는 더 이상 대결할 수 없습니다.');w.encounter.started=true;return w.encounter;}
@@ -54,5 +65,5 @@
   if(item.badge)player.tokens.push(id);else player.owned[id]=(player.owned[id]||0)+1;
   return item.price;
  }
- return Object.freeze({SLOTS,TIMES,NPCS,SHOP,fresh,canSpend,meet,decline,start,finish,rest,work,stakeOptions,buy});
+ return Object.freeze({SLOTS,TIMES,NPCS,SHOP,sceneSlot,sceneFor,fresh,canSpend,meet,decline,start,finish,rest,work,stakeOptions,buy});
 });

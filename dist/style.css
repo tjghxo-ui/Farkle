@@ -30,7 +30,7 @@ main{max-width:1500px;margin:0 auto;padding:30px clamp(16px,4vw,60px);display:gr
 .time-row strong{font-size:17px}.time-row.sub{font-size:12px;color:#c3ad8c}.hour-slots{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:9px 0}.hour-dot{height:13px;border-radius:3px;border:1px solid #bd9657;background:linear-gradient(#dbb77f,#a67e48)}.hour-dot.spent{background:#181611;border-color:#655038}
 .world-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.85fr);gap:18px;align-items:start}
 .world-illustration{border:1px solid #9a7447;box-shadow:0 8px 25px #0007;border-radius:9px;overflow:hidden;background:#211910;position:relative}
-.world-art{width:100%;aspect-ratio:4/3}.character-art{display:block;object-fit:contain;width:auto;max-width:100%;pointer-events:none}.tavern-art,.tavern-foreground{background:url('assets/bramfield-tavern.webp') center / 100% 100% no-repeat}.world-portrait{position:absolute;bottom:22%;left:50%;height:73%;aspect-ratio:1;transform:translateX(-50%);filter:drop-shadow(0 6px 5px #28190954)}.tavern-foreground{position:absolute;inset:0;clip-path:inset(75% 0 0);pointer-events:none}
+.world-art{width:100%;aspect-ratio:4/3}.character-art{display:block;object-fit:contain;width:auto;max-width:100%;pointer-events:none}.world-portrait{position:absolute;bottom:22%;left:50%;height:73%;aspect-ratio:1;transform:translateX(-50%);filter:drop-shadow(0 6px 5px #28190954)}.tavern-foreground{position:absolute;inset:0;clip-path:inset(75% 0 0);pointer-events:none}
 .world-panel{border:1px solid #745636;background:linear-gradient(130deg,#322719,#221b14);border-radius:9px;padding:18px;box-shadow:0 6px 22px #0007}
 .world-actions{display:flex;flex-direction:column;gap:10px}
 .place-button{display:flex;text-align:left;flex-direction:column;gap:6px;padding:17px 19px;background:linear-gradient(115deg,#674525,#35271a);border:1px solid #987143;border-radius:6px}.place-button strong{font-size:17px;color:#efd1a0}.place-button span{color:#c6b397;font-size:13px}.place-button:not(:disabled):hover{background:#795a35;border-color:#e0b97c}
@@ -45,7 +45,7 @@ main{max-width:1500px;margin:0 auto;padding:30px clamp(16px,4vw,60px);display:gr
 .match-view .scoreboard{grid-column:1;grid-row:3/5;display:flex;flex-direction:column;justify-content:space-between;min-height:100%;margin-bottom:0;padding:6px;gap:12px;border-radius:8px;background:linear-gradient(150deg,#3d2c1e,#241c15)}
 .match-view .competitor{padding:12px 11px;display:flex;flex-direction:column;justify-content:center;align-items:stretch;border-radius:5px;gap:7px}.match-view .competitor .profile-emblem{display:none}.match-view .score-data{text-align:left}.match-view .score-data strong{font-size:36px}.match-view .rival .player-label{justify-content:flex-start}.match-view .competitor.rival{order:-1}.match-view .versus{border:0;background:#1b1510;border-radius:5px;padding:10px;order:0}.match-view #playerScoreCard{order:1}.match-view .progress{height:6px}.match-view .completed-turns{margin-top:6px}
 .opponent-scene{grid-column:2;grid-row:3;min-height:160px;height:clamp(180px,20vw,250px);position:relative;border:1px solid #8a653f;border-radius:10px 10px 0 0;overflow:hidden;background:#251b13}
-.opponent-backdrop{position:absolute;inset:0;background:url('assets/bramfield-tavern.webp') center 36% / cover no-repeat;filter:brightness(.88) saturate(.94)}
+.opponent-backdrop{position:absolute;inset:0;background:#39271a}
 .match-portrait{position:absolute;bottom:-1px;height:100%;aspect-ratio:1;left:50%;transform:translateX(-50%);filter:drop-shadow(0 3px 6px #21150c55)}
 
 .match-view .wood-frame{grid-column:2;grid-row:4;border-radius:0 0 13px 13px;padding:9px}.match-view .tray{height:clamp(300px,32vw,365px);min-height:300px;background-image:var(--noise),repeating-linear-gradient(1deg,#654322 0px,#56361d 5px,#79542c 13px,#54361c 18px);border-color:#33200e}.match-view .tray::after{border-color:#c3a17240}.match-view .tray-caption,.match-view .notice{color:#f4dfbd;text-shadow:0 2px 4px #27190e}.match-view .tray-corner{color:#e0be7b4a}.match-view .tray-engraving{color:#d9bd8c77}.match-view .dice-area{padding-top:12px;gap:clamp(8px,2vw,28px)}.match-view .tray-bottom{border-color:#c3aa7d45}
@@ -59,3 +59,32 @@ main{max-width:1500px;margin:0 auto;padding:30px clamp(16px,4vw,60px);display:gr
 .dice-slot.selected .dice-hotkey{background:#634a2a;border-color:#f0c87f}
 .actions button[data-shortcut]::after{content:attr(data-shortcut);display:inline-block;vertical-align:middle;margin-left:7px;font:600 10px/1.2 system-ui,sans-serif;border:1px solid currentColor;border-radius:3px;padding:2px 4px;opacity:.85}
 @media(max-width:480px){.actions button[data-shortcut]::after{margin-left:4px;font-size:9px;padding:1px 3px}.dice-hotkey{font-size:10px;min-width:15px;bottom:-6px;padding:1px 3px}}
+
+/* v0.4: location art and consistent lighting within a reserved time slot. */
+.world-illustration,.match-view{--scene-filter:brightness(1);--character-light:brightness(1);--table-cast:transparent}
+.world-art,.tavern-foreground{background:var(--scene-bg) center / 100% 100% no-repeat;filter:var(--scene-filter)}
+.opponent-backdrop{background:var(--scene-bg) center 36% / cover no-repeat;filter:var(--scene-filter)}
+.world-portrait{filter:var(--character-light) drop-shadow(0 6px 5px #28190954)}
+.match-portrait{filter:var(--character-light) drop-shadow(0 3px 6px #21150c55)}
+[data-time="dawn"]{--scene-filter:brightness(.98) saturate(.95);--character-light:brightness(.99) saturate(.94);--table-cast:#d9bd8d0b}
+[data-time="late-morning"]{--scene-filter:brightness(1.03) saturate(.94);--character-light:brightness(1.03);--table-cast:#dfc4940c}
+[data-time="noon"]{--scene-filter:brightness(1.04) saturate(1);--character-light:brightness(1.04);--table-cast:#ebd3ab0d}
+[data-time="afternoon"]{--scene-filter:brightness(1.03) saturate(.96);--character-light:brightness(.99) sepia(.12) saturate(1.09);--table-cast:#d7812f19}
+[data-time="evening"]{--scene-filter:brightness(.9) saturate(1.06);--character-light:brightness(.87) sepia(.21) saturate(1.08);--table-cast:#863f1c1c}
+[data-time="night"]{--scene-filter:brightness(.94);--character-light:brightness(.8) sepia(.16);--table-cast:#18223a1c}
+.match-view .tray{background-image:var(--noise),linear-gradient(var(--table-cast),var(--table-cast)),repeating-linear-gradient(1deg,#654322 0px,#56361d 5px,#79542c 13px,#54361c 18px)}
+.match-view .match-time{font-size:16px;color:#e6c89a;white-space:nowrap}
+@media(min-width:951px){.match-view .sidebar{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Dialogue choices replace all editable wager controls on the table. */
+.encounter-card .dialogue-choices{display:flex;flex-direction:column;gap:7px;margin-top:14px}
+.dialogue-choice{display:flex;width:100%;gap:10px;justify-content:space-between;align-items:center;text-align:left;padding:11px 13px;background:linear-gradient(110deg,#4b3521,#302419);border:1px solid #8f6a41;border-radius:5px;color:#f0d9b5;font-size:13px;line-height:1.45}
+.dialogue-choice:not(:disabled):hover,.dialogue-choice:focus-visible{border-color:#e6c180;background:#624628;color:#fff0d1}
+.dialogue-line{min-width:0;flex:1;font-weight:600}
+.dialogue-meta{color:#d7b988;font-size:12px;white-space:nowrap}
+.dialogue-decline{margin-top:10px;background:#2b231b;color:#bda98d;border-color:#655039}
+.offer-review{margin-top:14px;padding:12px;border:1px solid #9d784a;border-radius:6px;background:#312416}
+.offer-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#edcea0;font-size:14px}
+.offer-summary span{font-weight:700;white-space:nowrap}
+.offer-assets{margin-top:9px;color:#cbb797;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.offer-review .encounter-buttons{flex-wrap:wrap}
+.offer-review .encounter-buttons button{flex:1 1 120px;font-size:12px;padding-inline:10px;white-space:normal}
