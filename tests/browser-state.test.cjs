@@ -521,3 +521,23 @@ test('settings never deletes an active match and the reset function is guarded',
  assert.equal(b.els.get('modalBody').children[1].children[1].disabled,true);
  assert.equal(b.run('state.phase'),'ready');assert.ok(b.storage.has('ember-farkle-v3'));
 });
+test('visual-novel layout is scoped to the tavern and restores correctly on reload and navigation',()=>{
+ const b=browser(),view=b.els.get('worldView');
+ assert.equal(view.getAttribute('data-place'),'village');
+ gear(b);meet(b,'felix');
+ assert.equal(view.getAttribute('data-place'),'tavern');
+ const offers=b.els.get('encounterOffers');
+ assert.equal(offers.children.length,b.run('availableOffers("felix").length'));
+ assert.equal(offers.children.length,6);
+ offers.children[0].click();
+ assert.equal(offers.hidden,true);assert.equal(b.els.get('offerReview').hidden,false);
+ b.els.get('changeOfferBtn').click();
+ assert.equal(offers.hidden,false);assert.equal(b.els.get('offerReview').hidden,true);
+ b.run('goWorld("shop")');assert.equal(view.getAttribute('data-place'),'shop');
+ assert.equal(b.els.get('worldPortrait').hidden,true);
+ b.run('goWorld("tavern")');assert.equal(view.getAttribute('data-place'),'tavern');
+ assert.equal(b.els.get('worldPortrait').hidden,false);
+ const resumed=browser(b.storage);assert.equal(resumed.els.get('worldView').getAttribute('data-place'),'tavern');
+ resumed.run('selectEncounterOffer("dice",0);openEncounter()');
+ assert.equal(resumed.els.get('worldView').hidden,true);assert.equal(resumed.els.get('matchView').hidden,false);
+});

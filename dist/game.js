@@ -636,6 +636,7 @@ const VILLAGE_ATMOSPHERE=[
 ];
 function renderWorld(animateArrival=false){
  const place=world.place,encounter=world.encounter,slot=World.sceneSlot(world);
+ $('worldView').setAttribute('data-place',place);
  const scene=paintScene($('worldIllustration'),place,slot);
  $('dayLabel').textContent=world.day+'일차';$('dayTime').textContent=scene.time;
  $('remainingSlots').textContent=(World.SLOTS-world.slot)+' / '+World.SLOTS;
