@@ -23,7 +23,7 @@ function browser(storage=new Map()){
   querySelectorAll:()=>['tableNav','collectionNav','shopNav','rulesNav'].map(id=>els.get(id)),
   addEventListener(name,fn){const callbacks=listeners.get(name)||[];callbacks.push(fn);listeners.set(name,callbacks)},documentElement:new Element()
  };
- const ctx=vm.createContext({document,window:{},FarkleCore:require('../dist/core.js'),FarkleRules:require('../dist/rules.js'),FarkleAI:require('../dist/ai.js'),BramfieldWorld:require('../dist/world.js'),localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setTimeout:fn=>{timers.push(fn);return timers.length;}});
+ const ctx=vm.createContext({document,window:{},FarkleCore:require('../dist/core.js'),FarkleRules:require('../dist/rules.js'),FarkleAI:require('../dist/ai.js'),FarkleDialogue:require('../dist/dialogue.js'),BramfieldWorld:require('../dist/world.js'),localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setTimeout:fn=>{timers.push(fn);return timers.length;}});
  vm.runInContext(source,ctx);
  const run=code=>vm.runInContext(code,ctx);
  const key=(key,opts={})=>{const event={key,target:{tagName:"BODY"},defaultPrevented:false,preventDefault(){this.defaultPrevented=true},...opts};for(const fn of listeners.get("keydown")||[])fn(event);return event.defaultPrevented};
@@ -389,4 +389,81 @@ test('the compact match guidance preserves invalid selection feedback and no lon
  assert.equal(b.els.get('hint').hidden,false);assert.equal(b.els.get('bankBtn').disabled,true);
  b.key('2');b.key('1');
  assert.equal(b.els.get('hint').hidden,true);assert.equal(b.els.get('bankBtn').disabled,false);
+});
+
+test('NPC remembers a completed match across rest and reload, and suggests a legal rematch without forcing it',()=>{
+ let b=browser();encounter(b,'oswin','cash',10);
+ b.run('state.scores={player:2500,ai:1750};finishSettlement("player")');
+ assert.equal(b.run('World.memoryFor(world,"oswin").lastMatch.winner'),'player');
+ assert.equal(b.run('World.memoryFor(world,"oswin").matches'),1);
+ assert.equal(b.run('World.memoryFor(world,"felix").matches'),0);
+ b.els.get('rollBtn').onclick();b.els.get('restBtn').onclick();b=browser(b.storage);
+ meet(b,'oswin');
+ assert.ok(b.els.get('encounterLine').textContent.includes('지난번'));
+ assert.equal(b.els.get('encounterOffers').children[0].children[0].textContent,'지난번처럼 10동전을 걸지.');
+ assert.equal(b.run('world.encounter.offer'),null);
+ assert.equal(b.run('World.memoryFor(world,"oswin").meetings'),1);
+ assert.equal(b.run('selectEncounterOffer("cash",5)'),true);
+});
+test('declining once is remembered without an invented match, and rest while talking counts as a passed encounter',()=>{
+ let b=browser();meet(b,'toby');b.els.get('declineBtn').onclick();
+ assert.equal(b.run('World.memoryFor(world,"toby").lastMeeting.outcome'),'declined');
+ assert.equal(b.run('World.memoryFor(world,"toby").lastMatch'),null);
+ b.els.get('restBtn').onclick();meet(b,'toby');
+ assert.ok(b.els.get('encounterLine').textContent.includes('오늘'));
+ assert.equal(b.run('World.memoryFor(world,"toby").meetings'),1);
+ b.els.get('restBtn').onclick();
+ assert.equal(b.run('World.memoryFor(world,"toby").meetings'),2);
+ assert.equal(b.run('World.memoryFor(world,"toby").matches'),0);
+});
+test('NPC remembers specific lost die only after prize selection and prefers reclaiming it over a more valuable eligible die',()=>{
+ let b=browser();gear(b);encounter(b,'felix','dice');
+ b.run('endMatch("player")');
+ assert.equal(b.run('World.memoryFor(world,"felix").lastMatch'),null);
+ b=browser(b.storage);assert.equal(b.run('state.phase'),'prize');
+ b.run('finishSettlement("player","farmer")');
+ assert.equal(b.run('World.memoryFor(world,"felix").claims[0].id'),'farmer');
+ assert.equal(b.run('World.memoryFor(world,"felix").matches'),1);
+ b.run('finishSettlement("player","farmer")');
+ assert.equal(b.run('World.memoryFor(world,"felix").matches'),1);
+ b.els.get('rollBtn').onclick();b.els.get('restBtn').onclick();b=browser(b.storage);
+ b.run('profile.deck[1]="farmer";save()');meet(b,'felix');
+ assert.ok(b.els.get('encounterLine').textContent.includes('농부의 주사위'));
+ assert.equal(b.els.get('encounterOffers').children[0].children[0].textContent,'그때의 주사위를 다시 걸지.');
+ b.run('selectEncounterOffer("dice",0)');
+ assert.ok(b.els.get('encounterLine').textContent.includes('농부의 주사위'));
+ b.run('openEncounter();endMatch("ai")');
+ assert.equal(b.run('profile.owned.farmer'),undefined);
+ assert.equal(b.run('profile.owned.ember'),1);
+ assert.equal(b.run('state.receipt.dice[0]'),'farmer');
+ assert.equal(b.run('World.memoryFor(world,"felix").claims.length'),0);
+});
+test('claim for unequipped dice cannot be represented as a legal recovery wager',()=>{
+ const b=browser();gear(b);encounter(b,'felix','dice');b.run('finishSettlement("player","farmer")');
+ b.els.get('rollBtn').onclick();b.els.get('restBtn').onclick();meet(b,'felix');
+ assert.ok(b.els.get('encounterLine').textContent.includes('농부의 주사위'));
+ assert.equal(b.run('Dialogue.recoverable(world,"felix",profile,availableOffers("felix"))'),null);
+ assert.equal(b.run('Dialogue.reply(world,"felix",profile,{mode:"dice",stake:0},availableOffers("felix"))'),null);
+ b.run('profile.owned.farmer=0;renderWorld()');
+ assert.ok(!b.els.get('encounterLine').textContent.includes('농부의 주사위'));
+});
+test('general badge claim is restored by the normal badge wager and cleared after recovery',()=>{
+ const b=browser();gear(b);encounter(b,'felix','badge');b.run('finishSettlement("player")');
+ assert.equal(b.run('World.memoryFor(world,"felix").claims[0].id'),'luck');
+ b.els.get('rollBtn').onclick();b.els.get('restBtn').onclick();b.run('profile.token="luck"');meet(b,'felix');
+ assert.ok(b.els.get('encounterLine').textContent.includes('소박한 행운의 징표'));
+ assert.equal(b.els.get('encounterOffers').children[0].children[0].textContent,'지난번 징표를 다시 걸어보자.');
+ b.run('selectEncounterOffer("badge",0);openEncounter();endMatch("ai")');
+ assert.equal(b.run('World.memoryFor(world,"felix").claims.length'),0);
+ assert.equal(b.run('profile.tokens.includes("luck")'),false);
+ assert.equal(b.run('world.accounts.felix.tokens.includes("luck")'),true);
+});
+test('pre-v0.6.2 save keeps all assets and has no fabricated NPC history',()=>{
+ let b=browser();gear(b);b.run('save()');
+ const old=JSON.parse(b.storage.get('ember-farkle-v3'));delete old.world.memories;
+ old.profile.wins=20;old.profile.losses=10;
+ b.storage.set('ember-farkle-v3',JSON.stringify(old));b=browser(b.storage);meet(b,'felix');
+ assert.equal(b.run('profile.wins'),20);assert.equal(b.run('profile.owned.ember'),1);
+ assert.equal(b.run('World.memoryFor(world,"felix").matches'),0);
+ assert.ok(b.els.get('encounterLine').textContent.includes('여행길에는'));
 });

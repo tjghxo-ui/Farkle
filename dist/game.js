@@ -1,6 +1,6 @@
 'use strict';
 const {TYPES,TOKENS,scoring,legalChoices,rollValue}=FarkleRules;
-const AI=FarkleAI;
+const AI=FarkleAI,Dialogue=FarkleDialogue;
 const Core=FarkleCore,World=BramfieldWorld;
 const $=id=>document.getElementById(id);
 const MODE_LABELS={cash:'동전 내기',dice:'특수 주사위 내기',badge:'징표 내기','dice-all':'전부 걸기'};
@@ -29,7 +29,7 @@ function loadGame(){
   const profile=normalizeAccount(saved,fallback);delete profile.rival;
   const world=raw?.world?.region==='bramfield'?raw.world:World.fresh();
   const defaults=World.fresh();
-  world.met??={};if(world.encounter?.npcId)world.met[world.encounter.npcId]=Math.max(1,world.met[world.encounter.npcId]||0);
+  world.memories??={};world.met??={};if(world.encounter?.npcId)world.met[world.encounter.npcId]=Math.max(1,world.met[world.encounter.npcId]||0);
   for(const id of Object.keys(World.NPCS))world.accounts[id]=normalizeAccount(world.accounts[id],defaults.accounts[id]);
   return {profile,world,match:raw?.match||null};
  }catch{return empty();}
@@ -394,7 +394,13 @@ function endMatch(side){
  if(state.terms.mode==='dice'&&side==='player'){
   state.phase='prize';notice('승리 · 주사위 선택','good');redraw();openModal('prize');return;
  }
- const choice=state.terms.mode==='dice'?Core.prizeOptions(state.terms,side).sort((a,b)=>TYPES[b].price-TYPES[a].price)[0]:null;
+ let choice=null;
+ if(state.terms.mode==='dice'){
+  const eligible=Core.prizeOptions(state.terms,side);
+  // If a previously lost die is part of this legal wager, take it back.
+  // Otherwise retain the original value-based prize preference.
+  choice=World.claimFor(world,npcId(),'dice',eligible)?.id||eligible.sort((a,b)=>TYPES[b].price-TYPES[a].price)[0];
+ }
  finishSettlement(side,choice);
 }
 function finishSettlement(side,choice=null){
@@ -403,7 +409,7 @@ function finishSettlement(side,choice=null){
  let result;
  try{result=Core.settle(profile,profile.rival,state.terms,side,choice)}catch(e){notice(e.message,'bad');return;}
  state.phase='done';react(side+'Win');
- World.finish(world);
+ World.finish(world,{winner:side,mode:state.terms.mode,stake:state.terms.stake,result,scores:state.scores});
  if(win)profile.wins++;else profile.losses++;
  if(!profile.rival.token&&profile.rival.tokens.length)profile.rival.token=profile.rival.tokens[0];
  const names=[...result.dice.map(t=>TYPES[t].name),...result.badges.map(t=>TOKENS[t].name)];
@@ -553,13 +559,15 @@ function renderEncounter(e){
  if(!validOffer(e.npcId,e.offer))e.offer=null;
  const selected=e.offer;
  setPortrait($('worldPortrait'),e.npcId);$('encounterName').textContent=n.name;$('encounterRole').textContent=n.role;
- $('encounterLine').textContent='“'+(selected?replyFor(e.npcId,selected):n.line)+'”';
+ $('encounterLine').textContent='“'+(selected?(Dialogue.reply(world,e.npcId,profile,selected,choices)||replyFor(e.npcId,selected)):Dialogue.greeting(world,e.npcId,profile,choices))+'”';
  $('encounterEquipment').textContent='특수 주사위: '+(Core.special(account.deck).map(t=>TYPES[t].name).join(' · ')||'없음')+' / 징표: '+(TOKENS[account.token]?.name||'없음');
  const list=$('encounterOffers');list.replaceChildren();list.hidden=!!selected;
  if(!selected){
-  for(const offer of choices){
+  const suggestion=Dialogue.suggestedOffer(world,e.npcId,profile,choices)?.offer;
+  const ordered=suggestion?[suggestion,...choices.filter(o=>o!==suggestion)]:choices;
+  for(const offer of ordered){
    const b=document.createElement('button');b.type='button';b.className='dialogue-choice';
-   b.append(div('dialogue-line',offerLine(offer)),div('dialogue-meta',Core.targetFor(offer.mode,offer.stake).toLocaleString('ko-KR')+'점'));
+   b.append(div('dialogue-line',Dialogue.offerLine(world,e.npcId,profile,offer,choices)||offerLine(offer)),div('dialogue-meta',Core.targetFor(offer.mode,offer.stake).toLocaleString('ko-KR')+'점'));
    b.addEventListener('click',()=>selectEncounterOffer(offer.mode,offer.stake));list.append(b);
   }
   if(!choices.length)list.append(div('world-description','지금은 걸 만한 것이 없다.'));

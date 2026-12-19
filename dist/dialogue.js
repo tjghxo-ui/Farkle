@@ -1,0 +1,151 @@
+/* In-world dialogue derived from the actual, settled history of one NPC. */
+(function(root,factory){
+ const cjs=typeof module==='object'&&module.exports;
+ const api=factory(cjs?require('./world.js'):root.BramfieldWorld,cjs?require('./rules.js'):root.FarkleRules);
+ if(cjs)module.exports=api;else root.FarkleDialogue=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(W,R){
+ 'use strict';
+ const LINES={
+  oswin:{
+   familiar:['어서 오게. 자네 자리는 비워 뒀네.','오늘도 한 잔 하러 왔나?'],
+   declined:['지난번엔 주사위 소리도 못 들었군.','저번엔 바쁘게 돌아갔지. 오늘은 좀 앉아 가게.'],
+   lost:['지난번엔 자네가 한 수 위였지.','허허, 저번 내기를 생각하면 아직도 아쉽군.'],
+   won:['지난번처럼 좋은 판이 되면 좋겠군.','이번에는 자네 운이 더 좋을지도 모르지.'],
+   losing:['자네한테 몇 번이나 당하는 건지, 허허.','오늘만큼은 주인 체면을 좀 세워 보겠네.'],
+   winning:['이런, 자네 얼굴을 보면 자꾸 이긴 판이 생각나는군.','오늘은 자네가 이길 차례일지도 모르겠어.'],
+   away:['허허, 오랜만이군. 자리에 앉게.','그동안 어디 다녀온 겐가?'],
+   claim:item=>'그때 잃은 '+item+', 오늘 다시 걸어 보겠나?',
+   remembers:item=>'자네가 가져간 '+item+', 아직도 기억나는군.',
+   reward:item=>'지난번 얻은 '+item+', 제법 괜찮더군.',
+   takeback:item=>'허허, '+item+'! 되찾을 기회라니 좋지.'
+  },
+  toby:{
+   familiar:['왔구나! 오늘도 주사위 굴릴 거야?','기다렸어. 한 판 하자!'],
+   declined:['저번엔 그냥 가 버렸잖아. 오늘은 꼭 한 판 하자!','지난번엔 아쉬웠어. 오늘은 어때?'],
+   lost:['지난번엔 졌지만 이번엔 내가 이길 거야!','저번 판 생각이 아직 나.'],
+   won:['지난번 내 운 봤지? 이번에도 기대해!','또 왔네! 지난번보단 잘 굴려 봐!'],
+   losing:['이번엔 진짜 다를 거라고!','몇 번이나 졌는지 세기도 싫어.'],
+   winning:['나 요즘 주사위에 재능 있는 것 같아!','이러다가 마을 최고의 실력자가 되겠는데?'],
+   away:['와, 정말 오랜만이야!','어디 갔다 이제 온 거야?'],
+   claim:item=>'내 '+item+'! 오늘은 꼭 되찾을 거야!',
+   remembers:item=>'저번에 잃어버린 '+item+' 생각이 나.',
+   reward:item=>'그때 받은 '+item+', 볼 때마다 기분이 좋아!',
+   takeback:item=>'좋아! 내 '+item+', 기다려!'
+  },
+  edmund:{
+   familiar:['왔군. 오늘도 한 수 겨뤄 보겠나?','앉게. 지난번처럼 동전을 걸지.'],
+   declined:['저번에는 시간이 없었나 보군.','오늘은 주사위를 굴릴 여유가 있겠지?'],
+   lost:['지난 판의 판단을 다시 생각해 봤네.','자네가 더 노련했던 판이었지.'],
+   won:['지난번 승부는 나쁘지 않았네.','이긴 판도 한 번이면 그뿐이야.'],
+   losing:['같은 실수를 다시 범하지는 않겠네.','이제 자네의 습관을 조금 알 것 같군.'],
+   winning:['운은 늘 한쪽으로만 흐르지 않지.','오늘은 지난번과 다른 판이 되겠군.'],
+   away:['오랜만이군. 잘 지냈나?','얼굴을 본 지 꽤 됐지.'],
+   claim:item=>'지난번 내 '+item+'이 생각나는군.',
+   remembers:item=>'그 '+item+', 기억하고 있네.',
+   reward:item=>'지난번의 '+item+'은 잘 간직하고 있네.',
+   takeback:item=>'좋네. '+item+', 되찾을 기회군.'
+  },
+  marta:{
+   familiar:['또 오셨네요. 바쁜 일은 없으신가요?','한 판이면 충분하겠죠?'],
+   declined:['지난번에도 그냥 일어나셨죠. 오늘은 어떠세요?','그때는 이야기도 짧았네요.'],
+   lost:['지난번엔 제 쪽이 손해를 봤죠.','손해 본 판은 쉽게 잊히지 않는답니다.'],
+   won:['지난번은 꽤 수지맞는 판이었어요.','또 뵙네요. 이번에도 좋은 거래가 되길 바라요.'],
+   losing:['이러다 제 단골 중 가장 무서운 분이 되겠어요.','몇 번 손해를 봤으니 오늘은 잘 계산해야겠네요.'],
+   winning:['연달아 제 운이 좋았네요. 이번엔 어떨지.','지난번 덕분에 주머니가 좀 든든해졌어요.'],
+   away:['오랜만이네요. 어디 다녀오셨어요?','한동안 안 보이시던데, 반가워요.'],
+   claim:item=>'지난번의 '+item+', 다시 걸어 보실래요?',
+   remembers:item=>'그때 잃은 '+item+', 아직 아쉬워요.',
+   reward:item=>'그때 받은 '+item+', 잘 두고 있어요.',
+   takeback:item=>'좋아요. 이번엔 '+item+', 꼭 되찾고 싶네요.'
+  },
+  elsie:{
+   familiar:['또 만나네요. 오늘도 반가워요!','잠깐 앉았다 가실래요?'],
+   declined:['지난번엔 급히 가셨죠. 오늘은 괜찮으세요?','오늘은 한 판 할 시간이 있으세요?'],
+   lost:['지난번엔 아쉬웠지만 즐거웠어요.','오늘은 저도 좀 더 잘 굴려 볼게요.'],
+   won:['저번에는 운이 참 좋았죠.','오늘도 즐거운 판이면 좋겠어요.'],
+   losing:['제가 자꾸 지네요. 그래도 재미있어요.','이번에는 너무 욕심내지 않을게요.'],
+   winning:['요즘 운이 제 편인 것 같아요.','또 이기면 조금 미안할 것 같아요.'],
+   away:['한동안 안 보이셨네요. 잘 지내셨어요?','오랜만이에요!'],
+   claim:item=>'지난번 '+item+', 혹시 다시 걸어 보실래요?',
+   remembers:item=>'그때 잃은 '+item+', 아직 생각나요.',
+   reward:item=>'그때 받은 '+item+', 잘 가지고 있어요.',
+   takeback:item=>'좋아요. 이번엔 '+item+', 제게 돌아오면 좋겠어요.'
+  },
+  felix:{
+   familiar:['또 만났군. 여행길이 참 좁다니까.','자네였군. 흥미로운 판이 되겠어.'],
+   declined:['지난번엔 서둘러 가더군. 오늘은 앉아 보게.','그때는 한 판도 못 했지. 오늘은 어떤가?'],
+   lost:['지난번엔 내가 한 수 배웠지.','그 판은 쉽게 잊히지 않더군.'],
+   won:['지난번 내 솜씨를 기억하나?','이번엔 자네가 나를 놀라게 해 보게.'],
+   losing:['자네에게 계속 지는 것도 이제 슬슬 재미없군.','몇 번을 졌지만, 오늘은 내가 여행길에서 배운 솜씨를 보여주지.'],
+   winning:['요즘 자네와 만날 때면 운이 좋더군.','한 번쯤 자네가 나를 꺾어 봐야 하지 않겠나?'],
+   away:['오랜만이군. 길에서 잃어버린 줄 알았어.','다시 만나다니, 이 또한 여행의 재미지.'],
+   claim:item=>'지난번 가져간 '+item+', 다시 걸면 어떻겠나?',
+   remembers:item=>'그때 잃은 '+item+', 아직도 아른거리는군.',
+   reward:item=>'그때 손에 넣은 '+item+', 여행길에 잘 간직하고 있지.',
+   takeback:item=>'좋아. '+item+', 되찾을 기회를 주는군.'
+  }
+ };
+ function name(c){return (c.kind==='dice'?R.TYPES[c.id]:R.TOKENS[c.id])?.name||'내 물건';}
+ function recoverable(w,id,player,offers){
+  const list=[];
+  if(offers.some(o=>o.mode==='dice')){
+   const c=W.claimFor(w,id,'dice',player.deck.filter(x=>x!=='bone'));if(c)list.push(c);
+  }
+  if(offers.some(o=>o.mode==='badge')){
+   const c=W.claimFor(w,id,'badge',[player.token]);if(c)list.push(c);
+  }
+  return list.sort((a,b)=>b.day-a.day)[0]||null;
+ }
+ function heldClaim(w,id,player){
+  const dice=W.claimFor(w,id,'dice',Object.keys(player.owned||{}).filter(x=>player.owned[x]>0));
+  const badge=W.claimFor(w,id,'badge',player.tokens||[]);
+  return [dice,badge].filter(Boolean).sort((a,b)=>b.day-a.day)[0]||null;
+ }
+ function rememberedReward(w,id,last){
+  if(last?.winner!=='ai')return null;
+  const a=w.accounts[id],die=last.dice.find(t=>a.owned[t]>0),badge=last.badges.find(t=>a.tokens.includes(t));
+  return die?{kind:'dice',id:die}:badge?{kind:'badge',id:badge}:null;
+ }
+ function greeting(w,id,player,offers){
+  const base=W.NPCS[id],m=W.memoryFor(w,id),lines=LINES[id];
+  if(!m.lastMeeting||!lines)return base.line;
+  const days=w.day-m.lastMeeting.day,last=m.lastMatch;
+  const pick=event=>lines[event][(m.meetings-1)%lines[event].length];
+  const claim=recoverable(w,id,player,offers);
+  if(claim)return lines.claim(name(claim));
+  // Mention held but currently ineligible items without offering an impossible wager.
+  const held=heldClaim(w,id,player);
+  if(held&&w.day-held.day<=5&&m.lastMeeting.outcome==='played')return lines.remembers(name(held));
+  if(days>=4)return pick('away');
+  if(m.lastMeeting.outcome==='declined')return pick('declined');
+  if(last&&w.day-last.day<=5){
+   const reward=rememberedReward(w,id,last);if(reward)return lines.reward(name(reward));
+   if(m.streak.count>=2)return pick(m.streak.winner==='player'?'losing':'winning');
+   return pick(last.winner==='player'?'lost':'won');
+  }
+  return pick('familiar');
+ }
+ function suggestedOffer(w,id,player,offers){
+  const claim=recoverable(w,id,player,offers);
+  if(claim)return {offer:offers.find(o=>o.mode===claim.kind),claim};
+  const last=W.memoryFor(w,id).lastMatch;
+  if(last&&w.day-last.day<=4){
+   const o=offers.find(o=>o.mode===last.mode&&(o.mode!=='cash'||o.stake===last.stake));
+   if(o)return {offer:o,claim:null};
+  }
+  return null;
+ }
+ function offerLine(w,id,player,offer,offers){
+  const suggestion=suggestedOffer(w,id,player,offers);
+  if(!suggestion||suggestion.offer.mode!==offer.mode||suggestion.offer.stake!==offer.stake)return null;
+  if(suggestion.claim)return offer.mode==='dice'?'그때의 주사위를 다시 걸지.':'지난번 징표를 다시 걸어보자.';
+  if(offer.mode==='cash')return offer.stake?'지난번처럼 '+offer.stake+'동전을 걸지.':'지난번처럼 가볍게 한 판 하지.';
+  return offer.mode==='dice'?'지난번처럼 주사위를 걸자.':'지난번처럼 징표를 걸자.';
+ }
+ function reply(w,id,player,offer,offers){
+  const c=recoverable(w,id,player,offers.filter(o=>o.mode===offer.mode));
+  // Both parties still have legal stakes; exact claim applies only to that mode.
+  return c?LINES[id].takeback(name(c)):null;
+ }
+ return Object.freeze({greeting,suggestedOffer,offerLine,reply,recoverable});
+});

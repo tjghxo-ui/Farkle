@@ -35,7 +35,7 @@
   return {coins:n.coins,owned,deck:[...Array(6-n.extra.length).fill('bone'),...n.extra],tokens:[...n.badges],token:n.badges[0]||null};
  }
  function fresh(){
-  return {region:'bramfield',day:1,slot:0,place:'village',encounter:null,met:{},matches:0,
+  return {region:'bramfield',day:1,slot:0,place:'village',encounter:null,met:{},matches:0,memories:{},
    accounts:Object.fromEntries(Object.entries(NPCS).map(([id,n])=>[id,account(n)])),
    stock:Object.fromEntries(Object.entries(SHOP).map(([id,x])=>[id,x.stock]))};
  }
@@ -51,10 +51,37 @@
   const id=entries[i][0];w.met[id]=1;w.slot++;
   w.encounter={npcId:id,day:w.day,slot,started:false,offer:null};w.place='tavern';return w.encounter;
  }
- function decline(w){if(!w.encounter||w.encounter.started)throw Error('진행 중인 대결은 건너뛸 수 없습니다.');w.encounter=null;}
+ // NPC memories are compact per-person state, not a visible match-history log.
+ function emptyMemory(){return {meetings:0,lastMeeting:null,matches:0,lastMatch:null,streak:{winner:null,count:0},claims:[]};}
+ function memoryFor(w,id){return w.memories?.[id]||emptyMemory();}
+ function recordMeeting(w,outcome){
+  const e=w.encounter;if(!e)return;
+  w.memories??={};const m=w.memories[e.npcId]??=emptyMemory();
+  m.meetings++;m.lastMeeting={day:e.day,region:w.region,outcome};return m;
+ }
+ function recordMatch(w,m,details){
+  if(!details||!['player','ai'].includes(details.winner))return;
+  const {winner,mode,stake=0,result,scores}=details;
+  const dice=[...(result?.dice||[])],badges=[...(result?.badges||[])],day=w.encounter.day;
+  m.matches++;m.streak={winner,count:m.streak.winner===winner?m.streak.count+1:1};
+  m.lastMatch={day,region:w.region,winner,mode,stake,coins:result?.coins||0,dice,badges,
+   scores:{player:scores?.player||0,ai:scores?.ai||0}};
+  // Ownership is by item type, so a claim is for that type, not a fictional
+  // unique physical copy. Clear one claim when an equivalent item is won back.
+  for(const [kind,ids] of [['dice',dice],['badge',badges]])for(const id of ids){
+   const existing=m.claims.find(c=>c.kind===kind&&c.id===id);
+   if(winner==='player'){
+    if(existing){existing.count++;existing.day=day;}else m.claims.push({kind,id,count:1,day});
+   }else if(existing){existing.count--;if(existing.count===0)m.claims=m.claims.filter(c=>c!==existing);}
+  }
+ }
+ function claimFor(w,id,kind,eligible){
+  return memoryFor(w,id).claims.filter(c=>c.kind===kind&&c.count>0&&eligible.includes(c.id)).sort((a,b)=>b.day-a.day)[0]||null;
+ }
+ function decline(w){if(!w.encounter||w.encounter.started)throw Error('진행 중인 대결은 건너뛸 수 없습니다.');recordMeeting(w,'declined');w.encounter=null;}
  function start(w){if(!w.encounter||w.encounter.started)throw Error('현재 만남에서는 더 이상 대결할 수 없습니다.');w.encounter.started=true;return w.encounter;}
- function finish(w){if(!w.encounter?.started)throw Error('진행 중인 대결이 없습니다.');w.matches++;w.encounter=null;w.place='tavern';}
- function rest(w){if(w.encounter?.started)throw Error('대결을 마친 후 휴식하세요.');w.day++;w.slot=0;w.met={};w.matches=0;w.encounter=null;w.place='village';}
+ function finish(w,details=null){if(!w.encounter?.started)throw Error('진행 중인 대결이 없습니다.');const m=recordMeeting(w,'played');recordMatch(w,m,details);w.matches++;w.encounter=null;w.place='tavern';}
+ function rest(w){if(w.encounter?.started)throw Error('대결을 마친 후 휴식하세요.');if(w.encounter)decline(w);w.day++;w.slot=0;w.met={};w.matches=0;w.encounter=null;w.place='village';}
  function work(w,player){if(!canSpend(w))throw Error('오늘의 남은 시간이 없습니다.');w.slot++;player.coins+=5;return 5;}
  function stakeOptions(npcId,player,rival){
   const n=NPCS[npcId];if(!n)return [];
@@ -67,5 +94,5 @@
   if(item.badge)player.tokens.push(id);else player.owned[id]=(player.owned[id]||0)+1;
   return item.price;
  }
- return Object.freeze({SLOTS,TIMES,NPCS,SHOP,sceneSlot,sceneFor,fresh,canSpend,meet,decline,start,finish,rest,work,stakeOptions,buy});
+ return Object.freeze({SLOTS,TIMES,NPCS,SHOP,sceneSlot,sceneFor,fresh,memoryFor,claimFor,canSpend,meet,decline,start,finish,rest,work,stakeOptions,buy});
 });
