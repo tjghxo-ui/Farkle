@@ -128,7 +128,7 @@ function offerTitle(offer){return offer.mode==='cash'?(offer.stake?offer.stake+'
 function offerLine(offer){
  if(offer.mode==='dice')return '특수 주사위를 걸고 해보자.';
  if(offer.mode==='badge')return '서로의 징표를 걸어보자.';
- return offer.stake?offer.stake+'동전을 걸고 한 판 하지.':'부담 없이 한 판 해보자.';
+ return offer.stake?offer.stake+'동전을 걸지.':'부담 없이 한 판 해보자.';
 }
 function replyFor(id,offer){
  const amount=offer.stake;
@@ -598,7 +598,12 @@ function renderEncounter(e){
  const selected=e.offer;
  setPortrait($('worldPortrait'),e.npcId);$('encounterName').textContent=n.name;$('encounterRole').textContent=n.role;
  $('encounterLine').textContent='“'+(selected?(Dialogue.reply(world,e.npcId,profile,selected,choices)||replyFor(e.npcId,selected)):Dialogue.greeting(world,e.npcId,profile,choices))+'”';
- $('encounterEquipment').textContent='특수 주사위: '+(Core.special(account.deck).map(t=>TYPES[t].name).join(' · ')||'없음')+' / 징표: '+(TOKENS[account.token]?.name||'없음');
+ const gear=[];
+ const specials=Core.special(account.deck).map(t=>TYPES[t].name);
+ if(specials.length)gear.push('특수 주사위: '+specials.join(' · '));
+ if(account.token&&TOKENS[account.token])gear.push('징표: '+TOKENS[account.token].name);
+ $('encounterEquipment').textContent=gear.join(' / ');
+ $('encounterEquipment').hidden=!gear.length;
  const list=$('encounterOffers');list.replaceChildren();list.hidden=!!selected;
  if(!selected){
   const suggestion=Dialogue.suggestedOffer(world,e.npcId,profile,choices)?.offer;

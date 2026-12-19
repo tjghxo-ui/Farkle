@@ -559,3 +559,23 @@ test('full-screen tavern uses each wide scene and keeps the shared footer action
  assert.equal(b.els.get('restBtn').hidden,false);assert.equal(b.els.get('meetBtn').hidden,true);
  b.els.get('restBtn').click();assert.equal(b.els.get('worldView').getAttribute('data-place'),'village');
 });
+test('clean tavern dialogue hides empty equipment slots, retains actual gear and keeps all wager terms',()=>{
+ const b=browser();meet(b,'oswin');
+ const equipment=b.els.get('encounterEquipment'),offers=b.els.get('encounterOffers');
+ assert.equal(equipment.hidden,true);assert.equal(equipment.textContent,'');
+ assert.equal(offers.children[0].children[0].textContent,'5동전을 걸지.');
+ assert.equal(offers.children[0].children[1].textContent,'2,000점');
+ offers.children[0].click();assert.equal(b.els.get('offerReview').hidden,false);
+ assert.equal(b.run('world.encounter.offer.stake'),5);assert.equal(b.els.get('offerTarget').textContent,'2,000점');
+ b.run('clearEncounterOffer();World.rest(world);goWorld("tavern");spendTime(()=>.50)');
+ assert.equal(b.run('world.encounter.npcId'),'edmund');
+ assert.equal(equipment.hidden,false);assert.ok(equipment.textContent.startsWith('특수 주사위: '));
+ assert.ok(!equipment.textContent.includes('징표:'));assert.ok(!equipment.textContent.includes('없음'));
+ b.run('World.rest(world);goWorld("tavern");spendTime(()=>.99)');
+ assert.equal(equipment.hidden,false);assert.ok(equipment.textContent.includes('특수 주사위: '));
+ assert.ok(equipment.textContent.includes('징표: '));
+ b.run('world.accounts.felix.deck=Array(6).fill("bone");renderWorld()');
+ assert.equal(equipment.hidden,false);assert.ok(equipment.textContent.startsWith('징표: '));
+ b.run('world.accounts.felix.token=null;renderWorld()');
+ assert.equal(equipment.hidden,true);assert.equal(equipment.textContent,'');
+});
