@@ -88,3 +88,100 @@ main{max-width:1500px;margin:0 auto;padding:30px clamp(16px,4vw,60px);display:gr
 .offer-assets{margin-top:9px;color:#cbb797;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 .offer-review .encounter-buttons{flex-wrap:wrap}
 .offer-review .encounter-buttons button{flex:1 1 120px;font-size:12px;padding-inline:10px;white-space:normal}
+
+/* v0.5 — a compact, uninterrupted table; reference information is optional. */
+.match-details{grid-column:1/-1;min-width:0}
+.match-details summary{color:#c9ae83;cursor:pointer;list-style-position:inside;font-size:12px;padding:6px 2px}
+.match-details[open] summary{margin-bottom:8px}
+.match-view{padding-block:12px;gap:7px}
+.match-view .arena-top{margin-bottom:5px;align-items:center}
+.match-view .arena-top h2{font-size:20px;letter-spacing:-.5px;margin:0}
+.match-view .table-settings{gap:13px}
+.match-view .table-settings>div{flex-direction:row;gap:6px;align-items:baseline}
+.match-view .table-settings strong{font-size:19px}
+.match-view .table-settings .match-time{font-size:14px}
+.match-view .wager-strip{padding:6px 10px;margin-bottom:7px;gap:7px}
+.match-view .wager-strip .wager-title{font-size:12px}
+.match-view .wager-strip .wager-label{font-size:10px}
+.match-view .wager-strip strong{font-size:12px;line-height:1.35}
+.match-view .scoreboard{align-self:stretch;min-height:0}
+.match-view .opponent-scene{height:clamp(166px,25vh,245px);min-height:0}
+.match-view .tray{height:clamp(245px,34vh,340px);min-height:0;padding:25px 20px 12px}
+.match-view .notice{top:79px;font-size:14px}
+.match-view .tray-engraving{top:9px}
+.match-view .dice-area{min-height:100px;padding-top:12px;gap:clamp(5px,2vw,25px)}
+.match-view .actions{margin-top:7px}
+.match-view .actions button{padding-block:9px;font-size:13px}
+.match-view .turn-hint{margin-top:4px;font-size:12px;min-height:18px}
+.match-view .wood-frame{padding:7px}
+.match-reaction{position:absolute;z-index:2;bottom:12px;left:14px;width:min(33%,252px);padding:10px 12px;border:1px solid #c1a06b99;border-radius:6px;background:#1e150fef;color:#ffe6be;font-size:13px;line-height:1.55;box-shadow:0 3px 12px #10090380;font-style:italic;animation:reaction-in .22s ease-out}
+.match-reaction[data-mood="concerned"]{border-color:#c59471}
+@keyframes reaction-in{from{opacity:0;translate:0 3px}to{opacity:1;translate:0 0}}
+.match-portrait[data-mood="concerned"]{animation:npc-lean .28s ease-out}
+@keyframes npc-lean{from{translate:0 3px}to{translate:0 0}}
+/* The settlement occupies the same table; the opponent and side scores stay in view. */
+.table-result{position:absolute;inset:10px;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:7px;background:radial-gradient(ellipse,#3e2918b0,transparent 76%);animation:reaction-in .32s ease-out;padding:8px}
+.result-heading{font:700 clamp(26px,4vw,42px)/1.15 Georgia,'Noto Serif KR',serif;color:#f7d38a;text-shadow:0 2px 7px #1a0d06}
+.table-result[data-win="false"] .result-heading{color:#e3c4aa}
+.result-scores{color:#ddc6a5;font-size:13px}
+.result-transfer{display:flex;justify-content:center;align-items:center;gap:10px;min-height:48px;animation:transfer-to-player .55s cubic-bezier(.2,.7,.3,1) both}
+.table-result[data-win="false"] .result-transfer{animation-name:transfer-to-opponent}
+@keyframes transfer-to-player{from{translate:0 -37px;opacity:.15}to{translate:0 0;opacity:1}}
+@keyframes transfer-to-opponent{from{translate:0 37px;opacity:.15}to{translate:0 0;opacity:1}}
+.result-transfer .dice-slot{--size:46px;height:65px}
+.result-coins{display:flex;align-items:center;justify-content:center;padding:8px}
+.result-coin{width:34px;height:34px;border-radius:50%;border:2px solid #e5be6c;background:radial-gradient(circle,#c29b4d,#8d5926);box-shadow:inset 0 0 0 3px #a97b3c,0 4px 0 #6c471d,0 6px 8px #170c06a0;color:#ffe8ab;display:grid;place-items:center;font-size:18px;transform:rotate(-15deg);margin-left:-8px}
+.result-reward{font-weight:700;color:#f4d49b;font-size:18px;overflow-wrap:anywhere}
+.table-result[data-win="false"] .result-reward{color:#e4bba4}
+.match-view[data-phase="done"] .tray>:not(.table-result){visibility:hidden}
+.match-view[data-phase="done"] .utility,.match-view[data-phase="done"] #bankBtn{display:none}
+.match-view[data-phase="done"] #rollBtn::after{display:none}
+.match-view[data-phase="done"] .turn-hint{min-height:0}
+.prize-line{font-size:15px;color:#e8c89a;font-style:italic;margin:0 0 14px;padding:10px 12px;border-left:2px solid #ad8450;background:#2b2118}
+@media(min-width:761px){
+ body:has(#matchView:not([hidden])) .header{min-height:59px;padding-block:7px}
+ body:has(#matchView:not([hidden])) .crest{height:40px;width:38px}
+ .match-view .arena{grid-template-columns:150px minmax(0,1fr);column-gap:12px}
+ .match-view .competitor{padding:8px 9px}
+ .match-view .score-data strong{font-size:32px}
+ .match-view .scoreboard .versus{padding:7px}
+ body:has(#matchView:not([hidden])) footer{display:none}
+}
+@media(min-width:761px) and (max-height:820px){
+ .match-view{padding-block:6px}
+ .match-view .opponent-scene{height:clamp(130px,24vh,185px)}
+ .match-view .tray{height:clamp(226px,33vh,270px);padding-block:19px 8px}
+ .match-view .tray-top .turn-total{font-size:27px}
+ .match-view .notice{top:63px;font-size:13px}
+ .match-view .dice-area{--die:clamp(42px,7.7vh,60px);min-height:97px;padding-top:12px}
+ .match-view .tray-engraving{font-size:9px}
+ .match-view .actions button{padding-block:7px}
+ .match-view .turn-hint{margin-top:3px}
+}
+@media(max-width:760px){
+ .match-view .arena{grid-template-columns:1fr;display:flex;flex-direction:column;gap:6px}
+ .match-view .arena>*{width:100%}
+ .match-view .scoreboard{flex-direction:row;align-items:center;gap:5px;padding:4px}
+ .match-view .scoreboard .competitor{flex:1;padding:5px 8px;min-width:0}
+ .match-view .competitor.rival{order:1}.match-view #playerScoreCard{order:-1}
+ .match-view .score-data strong{font-size:25px}
+ .match-view .scoreboard .versus{padding:5px}
+ .match-view .opponent-scene{height:155px}
+ .match-view .tray{height:265px;padding:19px 12px 8px}
+ .match-view .notice{top:67px;font-size:13px}
+ .match-view .dice-area{gap:1px;padding-top:10px}
+ .match-view .table-settings{gap:5px;flex-wrap:wrap}
+ .match-view .table-settings>div{gap:4px}
+ .match-view .arena-top h2{font-size:16px}
+ .match-view .match-time{font-size:12px}
+ .match-view .match-reaction{left:6px;bottom:6px;width:34%;padding:6px 7px;font-size:11px}
+ .match-view .actions{margin:0;gap:5px}
+ .match-view .actions button{padding:8px 6px;font-size:12px}
+ .match-view .sidebar{grid-template-columns:1fr}
+}
+@media(max-width:420px){
+ .match-view .match-portrait{left:62%}
+ .match-view .match-reaction{width:39%;font-size:11px}
+ .match-view .wager-strip strong{font-size:11px}
+ .match-view .table-settings{justify-content:space-between}
+}

@@ -12,6 +12,7 @@ const files = new Map([
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
   ['/assets/bramfield-atlas.webp', ['assets/bramfield-atlas.webp', 'image/webp']],
   ...['oswin','toby','edmund','marta','elsie','felix'].map(id=>['/assets/characters/'+id+'.webp', ['assets/characters/'+id+'.webp', 'image/webp']]),
+  ...['oswin','toby','edmund','marta','elsie','felix'].map(id=>['/assets/characters/reactions/'+id+'-concerned.webp', ['assets/characters/reactions/'+id+'-concerned.webp', 'image/webp']]),
   ['/assets/bramfield-tavern.webp', ['assets/bramfield-tavern.webp', 'image/webp']],
   ...['village','tavern','shop'].flatMap(place=>['dawn','day','dusk','night'].map(time=>['/assets/scenes/'+place+'-'+time+'.webp',['assets/scenes/'+place+'-'+time+'.webp','image/webp']])),
   ['/world.js', ['world.js', 'text/javascript; charset=utf-8']],

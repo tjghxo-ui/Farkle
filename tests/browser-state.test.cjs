@@ -244,7 +244,7 @@ test('time scenery stays at reserved hour during negotiations, travel between lo
  assert.equal(b.els.get('matchView').getAttribute('data-time'),'noon');assert.equal(b.run('state.sceneSlot'),2);
  b=browser(b.storage);assert.equal(b.els.get('matchView').getAttribute('data-time'),'noon');
  b.run('finishSettlement("player")');assert.equal(b.els.get('matchView').getAttribute('data-time'),'noon');
- b.run('closeModal()');
+ b.els.get('rollBtn').onclick();
  assert.equal(b.els.get('worldIllustration').getAttribute('data-time'),'afternoon');
  assert.equal(b.els.get('dayTime').textContent,'오후');
  b.run('goWorld("village");World.work(world,profile);World.work(world,profile);renderWorld()');
@@ -271,4 +271,68 @@ test('v0.3 active match restores its scene from the saved encounter without rese
  b=browser(b.storage);assert.equal(b.run('state.phase'),'ready');assert.equal(b.run('state.terms.stake'),10);
  assert.equal(b.run('state.sceneSlot'),0);assert.equal(b.run('state.sceneDay'),1);
  assert.equal(b.els.get('matchView').getAttribute('data-scene'),'assets/scenes/tavern-dawn.webp');
+});
+
+test('six NPCs have correctly named reaction art and unique dialogue, without affecting RNG or the match',()=>{
+ const {createHash}=require('node:crypto');
+ const hashes=new Set(),lines=new Set();
+ for(const id of Object.keys(rolls)){
+  const b=browser();encounter(b,id);
+  const path='assets/characters/reactions/'+id+'-concerned.webp';
+  const image=readFileSync(resolve(root,path));
+  assert.equal(image.subarray(8,12).toString(),'WEBP');
+  hashes.add(createHash('sha256').update(image).digest('hex'));
+  const before=b.run('JSON.stringify({scores:state.scores,turns:state.turns,phase:state.phase,slot:world.slot,coins:profile.coins})');
+  b.run('react("aiBust");renderUI()');
+  assert.equal(b.els.get('matchPortrait').getAttribute('src'),path);
+  assert.equal(b.els.get('matchReaction').hidden,false);
+  lines.add(b.els.get('reactionLine').textContent);
+  assert.equal(b.run('JSON.stringify({scores:state.scores,turns:state.turns,phase:state.phase,slot:world.slot,coins:profile.coins})'),before);
+  b.run('react("playerBust");renderUI()');
+  assert.equal(b.els.get('matchPortrait').getAttribute('src'),'assets/characters/'+id+'.webp');
+  b.run('beginSide("player")');
+  assert.equal(b.els.get('matchReaction').hidden,true);
+ }
+ assert.equal(hashes.size,6);assert.equal(lines.size,6);
+});
+test('a high-scoring roll, hot dice and actual farkle trigger matching reactions that survive refresh',()=>{
+ let b=browser();encounter(b,'felix');
+ b.run('state.phase="rolling";state.pendingDice=[1,1,1,2,3,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+ assert.equal(b.run('state.reaction.event'),'playerBig');
+ assert.equal(b.els.get('matchPortrait').getAttribute('data-mood'),'concerned');
+ b=browser(b.storage);
+ assert.equal(b.run('state.reaction.event'),'playerBig');
+ keyboardChoice(b,[1,1,1,5,5,5]);b.run('state.selection=new Set([0,1,2,3,4,5]);commitSelection();redraw()');
+ assert.equal(b.run('state.reaction.event'),'playerHot');
+ b.run('state.phase="rolling";state.side="ai";state.pendingDice=[2,3,4,6].map(value=>({type:"bone",value}));resolveRoll()');
+ assert.equal(b.run('state.reaction.event'),'aiBust');
+ assert.equal(b.run('state.phase'),'bust');
+});
+test('win/loss receipt stays at table and settles exactly once, returning via the action control',()=>{
+ for(const winner of ['player','ai']){
+  const b=browser();encounter(b,'oswin','cash',10);
+  b.run('state.scores={player:2500,ai:2000};finishSettlement("'+winner+'")');
+  assert.equal(b.run('state.phase'),'done');
+  assert.equal(b.run('modalType'),null);
+  assert.equal(b.els.get('matchView').hidden,false);
+  assert.equal(b.els.get('resultPanel').hidden,false);
+  assert.equal(b.els.get('resultPanel').getAttribute('data-win'),String(winner==='player'));
+  assert.equal(b.run('state.receipt.amount'),winner==='player'?10:-10);
+  assert.equal(b.run('profile.coins'),winner==='player'?60:40);
+  assert.equal(b.run('state.reaction.event'),winner+'Win');
+  b.run('finishSettlement("'+winner+'")');
+  assert.equal(b.run('profile.coins'),winner==='player'?60:40);
+  b.els.get('rollBtn').onclick();
+  assert.equal(b.run('state.phase'),'lobby');assert.equal(b.els.get('worldView').hidden,false);
+  assert.equal(b.run('world.slot'),1);
+ }
+});
+test('prize receipt closes selection and shows transferred item, not an invented coin reward',()=>{
+ const b=browser();gear(b);encounter(b,'felix','dice');
+ b.run('endMatch("player")');
+ assert.equal(b.run('modalType'),'prize');
+ b.run('finishSettlement("player","farmer")');
+ assert.equal(b.run('modalType'),null);assert.equal(b.els.get('modalOverlay').hidden,true);
+ assert.equal(b.run('state.receipt.amount'),0);assert.equal(b.run('state.receipt.reward'),'농부의 주사위 획득');
+ assert.equal(b.els.get('resultPanel').hidden,false);
 });
