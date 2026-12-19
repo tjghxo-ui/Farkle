@@ -64,14 +64,18 @@ test('five encounters are unique even with identical RNG values; declines count 
  }
 });
 
-test('four distinct high-resolution wide tavern images cover the six time slots without changing other places or battle assets',()=>{
+test('four distinct high-resolution wide tavern and shop images cover the six time slots, preserving original assets',()=>{
  const {readFileSync}=require('node:fs'),{resolve}=require('node:path'),{createHash}=require('node:crypto');
  const assets=new Map();
  for(let i=0;i<=W.SLOTS;i++){
   const wide=W.sceneFor('tavern',i,true),original=W.sceneFor('tavern',i);
   assert.equal(wide.time,original.time);assert.equal(wide.light,original.light);
   assert.equal(wide.image,original.image.replace('tavern-','tavern-wide-'));
-  assert.deepEqual(W.sceneFor('shop',i,true),W.sceneFor('shop',i));
+  const shop=W.sceneFor('shop',i,true);
+  assert.equal(shop.image,W.sceneFor('shop',i).image.replace('shop-','shop-wide-'));
+  const shopAsset=readFileSync(resolve(__dirname,'../dist',shop.image));
+  assert.equal(shopAsset.subarray(8,12).toString(),'WEBP');
+  assets.set(shop.image,createHash('sha256').update(shopAsset).digest('hex'));
   assert.deepEqual(W.sceneFor('village',i,true),W.sceneFor('village',i));
   const asset=readFileSync(resolve(__dirname,'../dist',wide.image));
   assert.equal(asset.subarray(0,4).toString(),'RIFF');assert.equal(asset.subarray(8,12).toString(),'WEBP');
@@ -81,5 +85,22 @@ test('four distinct high-resolution wide tavern images cover the six time slots 
   assert.ok(width>=1600&&height>=900&&width/height>1.76&&width/height<1.8);
   assets.set(wide.image,createHash('sha256').update(asset).digest('hex'));
  }
- assert.equal(assets.size,4);assert.equal(new Set(assets.values()).size,4);
+ assert.equal(assets.size,8);assert.equal(new Set(assets.values()).size,8);
+});
+
+test('merchant occupies exactly one location per slot and closed shop cannot sell inventory',()=>{
+ const w=W.fresh(),p={coins:50,owned:{},tokens:[]};
+ for(let i=0;i<4;i++){w.slot=i;assert.equal(W.merchantLocation(w),'shop');assert.ok(!W.tavernNpcs(w).includes('marta'))}
+ w.slot=4;assert.equal(W.merchantLocation(w),'tavern');assert.ok(W.tavernNpcs(w).includes('marta'));
+ assert.throws(()=>W.buy(w,p,'farmer'),/살 수 없다/);assert.equal(p.coins,50);
+ w.slot=5;assert.equal(W.merchantLocation(w),'home');assert.throws(()=>W.buy(w,p,'farmer'),/살 수 없다/);
+ W.rest(w,()=>.5);w.slot=4;assert.equal(W.merchantLocation(w),'shop');assert.ok(!W.tavernNpcs(w).includes('marta'));
+});
+test('shop and tavern challenges share one encounter budget and cannot be repeated the same day',()=>{
+ const w=W.fresh();w.place='shop';W.meetMerchant(w);
+ assert.equal(w.slot,1);assert.equal(w.met.marta,1);assert.equal(W.encounterPlace(w.encounter),'shop');
+ assert.throws(()=>W.meetMerchant(w));assert.throws(()=>W.meet(w));W.start(w);W.finish(w);
+ assert.equal(w.place,'shop');assert.equal(w.matches,1);assert.throws(()=>W.meetMerchant(w));
+ w.slot=4;assert.ok(!W.tavernNpcs(w).includes('marta'));
+ W.rest(w,()=>.5);w.place='shop';assert.equal(W.meetMerchant(w).npcId,'marta');
 });

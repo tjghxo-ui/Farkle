@@ -208,68 +208,68 @@ main{max-width:1500px;margin:0 auto;padding:30px clamp(16px,4vw,60px);display:gr
 .settings-actions .secondary{padding:9px 16px;border-radius:6px}
 
 /* v0.6.5 — an edge-to-edge visual novel scene inside the browser viewport.
-   Only the town/tavern view uses this mode; the battle and other places keep
+   The tavern and shop use this mode; the battle and village keep
    their own layouts. Background and tabletop are aligned at 86.5% of the
    new wide artwork, with the torso's edge concealed behind the dialogue. */
-body:has(#worldView[data-place="tavern"]:not([hidden])){min-height:100dvh;overflow:hidden}
-#app:has(#worldView[data-place="tavern"]:not([hidden])){
+body:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden])){min-height:100dvh;overflow:hidden}
+#app:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden])){
  height:100dvh;min-height:100dvh;display:flex;flex-direction:column;
 }
-#app:has(#worldView[data-place="tavern"]:not([hidden]))>.header{
+#app:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden]))>.header{
  flex:none;min-height:52px;padding-block:4px;
  background:linear-gradient(180deg,#211a15,#17130f);box-shadow:0 2px 9px #0004;
 }
-#app:has(#worldView[data-place="tavern"]:not([hidden]))>.header .crest{width:33px;height:35px;font-size:21px}
-#app:has(#worldView[data-place="tavern"]:not([hidden]))>.header .brand{gap:9px}
-#app:has(#worldView[data-place="tavern"]:not([hidden]))>.header .brand h1{font-size:18px;font-weight:600}
-#app:has(#worldView[data-place="tavern"]:not([hidden]))>.header .brand-sub{display:none}
-#app:has(#worldView[data-place="tavern"]:not([hidden]))>.header .nav{font-size:14px;font-weight:500;padding-inline:14px}
-#app:has(#worldView[data-place="tavern"]:not([hidden]))>.header .sound{min-width:32px;height:32px;font-size:18px}
-#app:has(#worldView[data-place="tavern"]:not([hidden]))>.header .wallet{padding:4px 10px;min-width:90px;gap:7px}
-#app:has(#worldView[data-place="tavern"]:not([hidden]))>.header .wallet strong{font-size:19px}
-#app:has(#worldView[data-place="tavern"]:not([hidden]))>footer{display:none}
-.world-view[data-place="tavern"]{
+#app:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden]))>.header .crest{width:33px;height:35px;font-size:21px}
+#app:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden]))>.header .brand{gap:9px}
+#app:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden]))>.header .brand h1{font-size:18px;font-weight:600}
+#app:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden]))>.header .brand-sub{display:none}
+#app:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden]))>.header .nav{font-size:14px;font-weight:500;padding-inline:14px}
+#app:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden]))>.header .sound{min-width:32px;height:32px;font-size:18px}
+#app:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden]))>.header .wallet{padding:4px 10px;min-width:90px;gap:7px}
+#app:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden]))>.header .wallet strong{font-size:19px}
+#app:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden]))>footer{display:none}
+.world-view:is([data-place="tavern"],[data-place="shop"]){
  position:relative;flex:1 1 0;width:100%;max-width:none;min-height:0;
  padding:0;margin:0;display:flex;flex-direction:column;overflow:hidden;
 }
-.world-view[data-place="tavern"] .world-top{
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-top{
  position:absolute;z-index:2;top:12px;left:clamp(14px,2.5vw,40px);right:clamp(14px,2.5vw,40px);
  margin:0;gap:10px;align-items:flex-start;pointer-events:none;
 }
-.world-view[data-place="tavern"] .world-top .overline{display:none}
-.world-view[data-place="tavern"] .world-top h2{
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-top .overline{display:none}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-top h2{
  font-size:clamp(19px,1.9vw,27px);margin:0;color:#f7e5c5;
  text-shadow:0 2px 4px #110b07,0 1px 18px #110b07;
 }
-.world-view[data-place="tavern"] .time-panel{
+.world-view:is([data-place="tavern"],[data-place="shop"]) .time-panel{
  width:225px;padding:6px 10px;border-color:#ac885b70;border-radius:6px;
  background:#16120eb5;box-shadow:0 3px 12px #0004;backdrop-filter:blur(4px);
 }
-.world-view[data-place="tavern"] .time-panel .hour-slots{margin:5px 0}
-.world-view[data-place="tavern"] .time-panel .hour-dot{height:8px}
-.world-view[data-place="tavern"] .world-layout{
+.world-view:is([data-place="tavern"],[data-place="shop"]) .time-panel .hour-slots{margin:5px 0}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .time-panel .hour-dot{height:8px}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-layout{
  flex:1 1 0;min-height:0;width:100%;position:relative;isolation:isolate;
  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
  padding:10px clamp(10px,2vw,32px) clamp(10px,2dvh,20px);
 }
-.world-view[data-place="tavern"] .world-illustration{
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-illustration{
  position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;box-shadow:none;
  isolation:isolate;pointer-events:none;
 }
-.world-view[data-place="tavern"] .world-art,
-.world-view[data-place="tavern"] .tavern-foreground{
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-art,
+.world-view:is([data-place="tavern"],[data-place="shop"]) .tavern-foreground{
  position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;
  background-size:cover;background-position:center 86.5%;
  filter:var(--scene-filter) brightness(.93) saturate(.88) blur(.65px);
 }
-.world-view[data-place="tavern"] .tavern-foreground{clip-path:inset(86.5% 0 0)}
-.world-view[data-place="tavern"] .world-portrait{
+.world-view:is([data-place="tavern"],[data-place="shop"]) .tavern-foreground{clip-path:inset(86.5% 0 0)}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-portrait{
  height:78%;max-height:830px;bottom:16%;width:auto;aspect-ratio:1;
  max-width:100%;object-fit:contain;object-position:center bottom;
 }
 /* Wide dialogue dock overlays the painting and sprite; it never reserves a
    separate strip below the scene. The painting is subtly visible through it. */
-.world-view[data-place="tavern"] .world-panel{
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-panel{
  position:relative;z-index:1;width:min(88%,1000px);margin:0;
  min-height:0;max-height:50%;overflow:auto;scrollbar-width:thin;
  padding:12px 21px 9px;
@@ -278,81 +278,81 @@ body:has(#worldView[data-place="tavern"]:not([hidden])){min-height:100dvh;overfl
  box-shadow:0 6px 27px #0006;backdrop-filter:blur(4px);
  display:flex;flex-direction:column;justify-content:space-between;
 }
-.world-view[data-place="tavern"] .world-panel>*{flex:0 0 auto}
-.world-view[data-place="tavern"] .world-panel:has(#encounterCard:not([hidden])){
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-panel>*{flex:0 0 auto}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-panel:has(#encounterCard:not([hidden])){
  min-height:22%;
 }
-.world-view[data-place="tavern"] .encounter-card{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
-.world-view[data-place="tavern"] .encounter-person{column-gap:9px;row-gap:3px}
-.world-view[data-place="tavern"] .encounter-person h3{color:#eac88f;font-size:15px;letter-spacing:.02em}
-.world-view[data-place="tavern"] .encounter-person .encounter-info{
+.world-view:is([data-place="tavern"],[data-place="shop"]) .encounter-card{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .encounter-person{column-gap:9px;row-gap:3px}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .encounter-person h3{color:#eac88f;font-size:15px;letter-spacing:.02em}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .encounter-person .encounter-info{
  margin:0 0 0 auto;color:#d0bda3;font-size:12px;max-width:100%;overflow-wrap:anywhere
 }
-.world-view[data-place="tavern"] .encounter-card blockquote{
+.world-view:is([data-place="tavern"],[data-place="shop"]) .encounter-card blockquote{
  margin:7px 0 9px;border:0;padding:0;background:none;
  color:#f9e9d3;font-size:clamp(16px,1.5vw,19px);line-height:1.5;font-style:normal;
 }
-.world-view[data-place="tavern"] .encounter-card .dialogue-choices{
+.world-view:is([data-place="tavern"],[data-place="shop"]) .encounter-card .dialogue-choices{
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 18px;margin-top:3px;
 }
-.world-view[data-place="tavern"] .dialogue-choice{
+.world-view:is([data-place="tavern"],[data-place="shop"]) .dialogue-choice{
  min-height:34px;padding:6px 8px;font-size:14px;
  border:1px solid transparent;border-bottom-color:#b3916426;background:transparent;border-radius:3px;
 }
-.world-view[data-place="tavern"] .dialogue-choice:not(:disabled):hover,
-.world-view[data-place="tavern"] .dialogue-choice:focus-visible{
+.world-view:is([data-place="tavern"],[data-place="shop"]) .dialogue-choice:not(:disabled):hover,
+.world-view:is([data-place="tavern"],[data-place="shop"]) .dialogue-choice:focus-visible{
  background:rgba(111,79,43,.38);border-color:#cda46b76;color:#fff3dd;
 }
-.world-view[data-place="tavern"] .dialogue-line{font-weight:400}
-.world-view[data-place="tavern"] .dialogue-meta{font-size:12px;color:#b8a38a;font-weight:400}
-.world-view[data-place="tavern"] .dialogue-decline{
+.world-view:is([data-place="tavern"],[data-place="shop"]) .dialogue-line{font-weight:400}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .dialogue-meta{font-size:12px;color:#b8a38a;font-weight:400}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .dialogue-decline{
  margin:0;width:auto;min-height:32px;border-color:transparent;background:transparent;
  color:#dbccb7;padding:5px 9px;flex:none;
 }
-.world-view[data-place="tavern"] .offer-review{
+.world-view:is([data-place="tavern"],[data-place="shop"]) .offer-review{
  margin-top:6px;padding:9px 12px;background:rgba(48,33,22,.6);border-color:#977449a6;
 }
-.world-view[data-place="tavern"] .offer-summary{font-size:15px}
-.world-view[data-place="tavern"] .offer-assets{font-size:13px;margin-top:5px}
-.world-view[data-place="tavern"] .encounter-buttons{margin-top:8px}
-.world-view[data-place="tavern"] #tavernIntro{font-size:17px}
-.world-view[data-place="tavern"] #meetBtn{align-self:flex-start;min-width:210px}
-.world-view[data-place="tavern"] .world-rest{
+.world-view:is([data-place="tavern"],[data-place="shop"]) .offer-summary{font-size:15px}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .offer-assets{font-size:13px;margin-top:5px}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .encounter-buttons{margin-top:8px}
+.world-view:is([data-place="tavern"],[data-place="shop"]) #tavernIntro{font-size:17px}
+.world-view:is([data-place="tavern"],[data-place="shop"]) #meetBtn{align-self:flex-start;min-width:210px}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-rest{
  display:flex;align-items:center;justify-content:flex-end;gap:10px;
  margin-top:8px;padding-top:7px;border-top:1px solid #97764a2b;
 }
-.world-view[data-place="tavern"] .world-rest:not(:has(#declineBtn:not([hidden]))){border-top:0}
-.world-view[data-place="tavern"] .world-rest>#declineBtn{margin-right:auto}
-.world-view[data-place="tavern"] .world-rest>#restBtn{width:auto;flex:none;padding:5px 10px;font-size:13px;background:transparent;border-color:#b3916440}
-.world-view[data-place="tavern"] .world-message{margin:0 auto 0 0;order:-1;min-height:0}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-rest:not(:has(#declineBtn:not([hidden]))){border-top:0}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-rest>#declineBtn{margin-right:auto}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-rest>#restBtn{width:auto;flex:none;padding:5px 10px;font-size:13px;background:transparent;border-color:#b3916440}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-message{margin:0 auto 0 0;order:-1;min-height:0}
 @media(max-height:650px) and (min-width:761px){
- .world-view[data-place="tavern"] .world-panel{padding:10px 15px 8px;max-height:55%}
- .world-view[data-place="tavern"] .world-portrait{height:75%;bottom:19%}
- .world-view[data-place="tavern"] .encounter-card blockquote{font-size:16px;margin:5px 0 7px}
- .world-view[data-place="tavern"] .dialogue-choice{font-size:13px;min-height:33px;padding:5px 9px}
- .world-view[data-place="tavern"] .world-rest{padding-top:4px;margin-top:4px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-panel{padding:10px 15px 8px;max-height:55%}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-portrait{height:75%;bottom:19%}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .encounter-card blockquote{font-size:16px;margin:5px 0 7px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .dialogue-choice{font-size:13px;min-height:33px;padding:5px 9px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-rest{padding-top:4px;margin-top:4px}
 }
 @media(max-width:760px){
- #app:has(#worldView[data-place="tavern"]:not([hidden]))>.header .nav{padding-inline:6px;font-size:12px}
- #app:has(#worldView[data-place="tavern"]:not([hidden]))>.header .brand h1{font-size:16px}
- .world-view[data-place="tavern"] .world-top{top:8px;left:9px;right:9px;flex-direction:row;flex-wrap:wrap;gap:5px}
- .world-view[data-place="tavern"] .world-top h2{font-size:18px}
- .world-view[data-place="tavern"] .time-panel{width:min(100%,175px)}
- .world-view[data-place="tavern"] .time-panel .time-row strong{font-size:14px}
- .world-view[data-place="tavern"] .time-panel .time-row{font-size:12px}
- .world-view[data-place="tavern"] .world-layout{padding:8px}
- .world-view[data-place="tavern"] .world-portrait{height:75%;bottom:18%;max-width:100%}
- .world-view[data-place="tavern"] .world-panel{width:100%;max-height:58%;padding:11px 12px 8px}
- .world-view[data-place="tavern"] .encounter-person .encounter-info{flex-basis:100%;margin:1px 0 0}
- .world-view[data-place="tavern"] .encounter-card .dialogue-choices{grid-template-columns:minmax(0,1fr)}
- .world-view[data-place="tavern"] .dialogue-choice{font-size:13px;min-height:37px}
- .world-view[data-place="tavern"] .world-rest{flex-wrap:wrap}
- .world-view[data-place="tavern"] .world-message{flex-basis:100%}
+ #app:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden]))>.header .nav{padding-inline:6px;font-size:12px}
+ #app:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden]))>.header .brand h1{font-size:16px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-top{top:8px;left:9px;right:9px;flex-direction:row;flex-wrap:wrap;gap:5px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-top h2{font-size:18px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .time-panel{width:min(100%,175px)}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .time-panel .time-row strong{font-size:14px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .time-panel .time-row{font-size:12px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-layout{padding:8px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-portrait{height:75%;bottom:18%;max-width:100%}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-panel{width:100%;max-height:58%;padding:11px 12px 8px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .encounter-person .encounter-info{flex-basis:100%;margin:1px 0 0}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .encounter-card .dialogue-choices{grid-template-columns:minmax(0,1fr)}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .dialogue-choice{font-size:13px;min-height:37px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-rest{flex-wrap:wrap}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-message{flex-basis:100%}
 }
 /* Tiny landscape windows keep all options reachable inside the dock. */
 @media(max-height:420px){
- .world-view[data-place="tavern"] .world-top .time-row.sub{display:none}
- .world-view[data-place="tavern"] .world-panel{max-height:72%;min-height:0}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-top .time-row.sub{display:none}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-panel{max-height:72%;min-height:0}
 }
 
 /* v0.7.1 — a clear wooden playing surface, with tangible equipment. */
@@ -499,4 +499,29 @@ html:has(#matchView:not([hidden])){scrollbar-gutter:stable}
  .match-view .actions .utility{width:100%;flex:1 0 100%}
  .match-view .actions .main-actions{flex:1 0 100%;width:100%}
  .match-view[data-phase="done"] .actions .main-actions{grid-template-columns:1fr}
+}
+
+/* v0.7.3 — the merchant stands behind her real shop counter. */
+.world-view[data-place="shop"] .world-art,
+.world-view[data-place="shop"] .tavern-foreground{background-position:center 67.5%}
+.world-view[data-place="shop"] .tavern-foreground{clip-path:inset(67.5% 0 0)}
+.world-view[data-place="shop"] .world-portrait{height:65%;bottom:29%;max-height:710px}
+.world-view[data-place="shop"] .world-panel{width:min(88%,1000px)}
+.world-view[data-place="shop"] .world-panel:has(#shopCatalog:not([hidden])){max-height:56%}
+.world-view[data-place="shop"] #shopItems{
+ grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:2px 0 7px;
+}
+.world-view[data-place="shop"] #shopItems .item-card{min-width:0;background:#2b2219e8;padding:10px}
+.world-view[data-place="shop"] #shopItems .item-name{font-size:14px;overflow-wrap:anywhere}
+.world-view[data-place="shop"] #shopItems .item-detail{line-height:1.4}
+.world-view[data-place="shop"] #shopBackBtn{width:100%}
+.world-view[data-place="shop"] #shopClosedLine{font-size:17px;margin:0 0 5px}
+.world-view[data-place="shop"] #shopReturnBtn{width:fit-content;min-width:140px}
+@media(max-width:1000px){
+ .world-view[data-place="shop"] #shopItems{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .world-view[data-place="shop"] .world-portrait{height:65%;bottom:29%;max-width:100%}
+ .world-view[data-place="shop"] .world-panel{width:100%;max-height:58%}
+ .world-view[data-place="shop"] .world-panel:has(#shopCatalog:not([hidden])){max-height:65%}
 }

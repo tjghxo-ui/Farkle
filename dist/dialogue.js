@@ -33,7 +33,7 @@
    takeback:item=>'좋아! 내 '+item+', 기다려!'
   },
   edmund:{
-   familiar:['왔군. 오늘도 한 수 겨뤄 보겠나?','앉게. 지난번처럼 동전을 걸지.'],
+   familiar:['왔군. 오늘도 한 수 겨뤄 보겠나?','앉게. 지난번처럼 크렌을 걸지.'],
    declined:['저번에는 시간이 없었나 보군.','오늘은 주사위를 굴릴 여유가 있겠지?'],
    lost:['지난 판의 판단을 다시 생각해 봤네.','자네가 더 노련했던 판이었지.'],
    won:['지난번 승부는 나쁘지 않았네.','이긴 판도 한 번이면 그뿐이야.'],
@@ -165,7 +165,7 @@
   const suggestion=suggestedOffer(w,id,player,offers);
   if(!suggestion||suggestion.offer.mode!==offer.mode||suggestion.offer.stake!==offer.stake)return null;
   if(suggestion.claim)return offer.mode==='dice'?'그때의 주사위를 다시 걸지.':'지난번 징표를 다시 걸어보자.';
-  if(offer.mode==='cash')return offer.stake?'지난번처럼 '+offer.stake+'동전을 걸지.':'지난번처럼 가볍게 한 판 하지.';
+  if(offer.mode==='cash')return offer.stake?'지난번처럼 '+offer.stake+'크렌을 걸지.':'지난번처럼 가볍게 한 판 하지.';
   return offer.mode==='dice'?'지난번처럼 주사위를 걸자.':'지난번처럼 징표를 걸자.';
  }
  function reply(w,id,player,offer,offers){
@@ -173,5 +173,17 @@
   // Both parties still have legal stakes; exact claim applies only to that mode.
   return c?LINES[id].takeback(name(c)):null;
  }
- return Object.freeze({greeting,suggestedOffer,offerLine,reply,recoverable});
+ function shopGreeting(w,player){
+  const memory=W.memoryFor(w,'marta'),last=memory.lastMatch;
+  if(w.economy?.lastDelivery?.day===w.day)return '오늘 새 물건이 들어왔어요. 천천히 구경하세요.';
+  if(last?.winner==='player'&&w.day-last.day<=5){
+   const id=last.dice.find(t=>player.owned?.[t]>0)||last.badges.find(t=>player.tokens?.includes(t));
+   if(id)return '지난번에 가져가신 '+(R.TYPES[id]||R.TOKENS[id]).name+', 잘 쓰고 계시죠?';
+   return '지난번엔 제가 손해를 봤죠. 오늘은 좋은 거래가 되면 좋겠어요.';
+  }
+  if(last?.winner==='ai'&&w.day-last.day<=5)return '지난번엔 즐거운 판이었어요. 오늘은 무엇이 필요하세요?';
+  if(!Object.values(w.stock).some(n=>n>0))return '미안해요. 오늘은 선반이 텅 비었네요.';
+  return ['어서 오세요. 주사위라도 새로 장만하시려고요?','어서 와요. 필요한 물건이 있으세요?','오셨네요. 좋은 물건이 몇 가지 있답니다.'][(w.day-1)%3];
+ }
+ return Object.freeze({greeting,suggestedOffer,offerLine,reply,recoverable,shopGreeting});
 });

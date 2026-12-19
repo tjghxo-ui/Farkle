@@ -15,7 +15,7 @@ const files = new Map([
   ...['oswin','toby','edmund','marta','elsie','felix'].map(id=>['/assets/characters/'+id+'.webp', ['assets/characters/'+id+'.webp', 'image/webp']]),
   ...['oswin','toby','edmund','marta','elsie','felix'].map(id=>['/assets/characters/reactions/'+id+'-concerned.webp', ['assets/characters/reactions/'+id+'-concerned.webp', 'image/webp']]),
   ['/assets/bramfield-tavern.webp', ['assets/bramfield-tavern.webp', 'image/webp']],
-  ...['village','tavern','shop','tavern-wide'].flatMap(place=>['dawn','day','dusk','night'].map(time=>['/assets/scenes/'+place+'-'+time+'.webp',['assets/scenes/'+place+'-'+time+'.webp','image/webp']])),
+  ...['village','tavern','shop','tavern-wide','shop-wide'].flatMap(place=>['dawn','day','dusk','night'].map(time=>['/assets/scenes/'+place+'-'+time+'.webp',['assets/scenes/'+place+'-'+time+'.webp','image/webp']])),
   ['/economy.js', ['economy.js', 'text/javascript; charset=utf-8']],
   ['/world.js', ['world.js', 'text/javascript; charset=utf-8']],
   ['/core.js', ['core.js', 'text/javascript; charset=utf-8']],

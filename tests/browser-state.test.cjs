@@ -29,9 +29,10 @@ function browser(storage=new Map()){
  const key=(key,opts={})=>{const event={key,target:{tagName:"BODY"},defaultPrevented:false,preventDefault(){this.defaultPrevented=true},...opts};for(const fn of listeners.get("keydown")||[])fn(event);return event.defaultPrevented};
  return {run,els,storage,timers,key,navigation};
 }
-const rolls={oswin:0,toby:.37,edmund:.50,marta:.56,elsie:.7,felix:.99};
+const rolls={oswin:0,toby:.37,edmund:.50,elsie:.7,felix:.99};
 function meet(b,which='felix'){
- b.run('goWorld("tavern");spendTime(()=>'+rolls[which]+')');
+ if(which==='marta'){b.run('goWorld("shop")');b.els.get('shopChallengeBtn').click();}
+ else b.run('goWorld("tavern");spendTime(()=>'+rolls[which]+')');
  assert.equal(b.run('world.encounter.npcId'),which);
 }
 function encounter(b,which='felix',mode='cash',stake=null){
@@ -277,7 +278,7 @@ test('v0.3 active match restores its scene from the saved encounter without rese
 test('six NPCs have correctly named reaction art and unique dialogue, without affecting RNG or the match',()=>{
  const {createHash}=require('node:crypto');
  const hashes=new Set(),lines=new Set();
- for(const id of Object.keys(rolls)){
+ for(const id of Object.keys(require("../dist/world.js").NPCS)){
   const b=browser();encounter(b,id);
   const path='assets/characters/reactions/'+id+'-concerned.webp';
   const image=readFileSync(resolve(root,path));
@@ -403,7 +404,7 @@ test('NPC remembers a completed match across rest and reload, and suggests a leg
  b.els.get('rollBtn').onclick();b.els.get('restBtn').onclick();b=browser(b.storage);
  meet(b,'oswin');
  assert.ok(b.els.get('encounterLine').textContent.includes('지난번'));
- assert.equal(b.els.get('encounterOffers').children[0].children[0].textContent,'지난번처럼 10동전을 걸지.');
+ assert.equal(b.els.get('encounterOffers').children[0].children[0].textContent,'지난번처럼 10크렌을 걸지.');
  assert.equal(b.run('world.encounter.offer'),null);
  assert.equal(b.run('World.memoryFor(world,"oswin").meetings'),1);
  assert.equal(b.run('selectEncounterOffer("cash",5)'),true);
@@ -524,7 +525,7 @@ test('settings never deletes an active match and the reset function is guarded',
  assert.equal(b.els.get('modalBody').children[1].children[1].disabled,true);
  assert.equal(b.run('state.phase'),'ready');assert.ok(b.storage.has('ember-farkle-v3'));
 });
-test('visual-novel layout is scoped to the tavern and restores correctly on reload and navigation',()=>{
+test('visual-novel layout shows the right person at the shop and tavern across navigation and reload',()=>{
  const b=browser(),view=b.els.get('worldView');
  assert.equal(view.getAttribute('data-place'),'village');
  gear(b);meet(b,'felix');
@@ -537,7 +538,7 @@ test('visual-novel layout is scoped to the tavern and restores correctly on relo
  b.els.get('changeOfferBtn').click();
  assert.equal(offers.hidden,false);assert.equal(b.els.get('offerReview').hidden,true);
  b.run('goWorld("shop")');assert.equal(view.getAttribute('data-place'),'shop');
- assert.equal(b.els.get('worldPortrait').hidden,true);
+ assert.equal(b.els.get('worldPortrait').hidden,false);assert.equal(b.els.get('worldPortrait').getAttribute('src'),'assets/characters/marta.webp');
  b.run('goWorld("tavern")');assert.equal(view.getAttribute('data-place'),'tavern');
  assert.equal(b.els.get('worldPortrait').hidden,false);
  const resumed=browser(b.storage);assert.equal(resumed.els.get('worldView').getAttribute('data-place'),'tavern');
@@ -566,7 +567,7 @@ test('clean tavern dialogue hides empty equipment slots, retains actual gear and
  const b=browser();meet(b,'oswin');
  const equipment=b.els.get('encounterEquipment'),offers=b.els.get('encounterOffers');
  assert.equal(equipment.hidden,true);assert.equal(equipment.textContent,'');
- assert.equal(offers.children[0].children[0].textContent,'5동전을 걸지.');
+ assert.equal(offers.children[0].children[0].textContent,'5크렌을 걸지.');
  assert.equal(offers.children[0].children[1].textContent,'2,000점');
  offers.children[0].click();assert.equal(b.els.get('offerReview').hidden,false);
  assert.equal(b.run('world.encounter.offer.stake'),5);assert.equal(b.els.get('offerTarget').textContent,'2,000점');
@@ -589,7 +590,7 @@ test('legacy save migration starts economy on the present day; reload never repe
  assert.equal(b.run('world.economy.updatedDay'),19);assert.equal(b.run('world.accounts.oswin.coins'),3);
  assert.equal(b.run('world.stock.farmer'),0);assert.equal(b.run('World.activityFor(world,"oswin").lastWork'),null);
  b.run('World.rest(world,()=>.5);goWorld("shop")');
- assert.equal(b.run('world.day'),20);assert.match(b.els.get('worldSub').textContent,/새로 들여온/);
+ assert.equal(b.run('world.day'),20);assert.match(b.els.get('shopLine').textContent,/새 물건이 들어왔/);
  assert.equal(b.run('World.isPresent(world,"felix")'),false);assert.equal(b.run('profile.coins'),37);
  const before=b.run('JSON.stringify(world)');b=browser(b.storage);
  assert.equal(b.run('JSON.stringify(world)'),before);assert.equal(b.run('profile.coins'),37);
@@ -683,4 +684,64 @@ test('unboxed number labels reflect current dice positions only during player se
  b.key('a');assert.deepEqual(labels(),['1','2','3','4','5','6']);
  keyboardChoice(b,[1,5,3]);assert.deepEqual(labels(),['1','2','3']);
  b.run('state.phase="ai-choice";state.side="ai";redraw()');assert.deepEqual(labels(),[undefined,undefined,undefined]);
+});
+
+test('Krendel and Kren are displayed while existing wallets and numeric stakes remain intact',()=>{
+ const b=browser();assert.equal(b.run('World.KINGDOM.name'),'크렌델 왕국');assert.equal(b.run('World.KINGDOM.currency'),'크렌');
+ assert.match(html,/크렌델 왕국/);assert.match(html,/소지금 · 크렌/);
+ b.run('profile.coins=73;save()');const r=browser(b.storage);assert.equal(r.run('profile.coins'),73);
+ encounter(r,'oswin','cash',10);
+ assert.equal(r.els.get('wagerMode').textContent,'크렌 내기');assert.equal(r.els.get('wagerPlayer').textContent,'10 크렌');
+ r.run('finishSettlement("player")');assert.equal(r.run('profile.coins'),83);assert.equal(r.run('state.receipt.reward'),'+10 크렌');
+});
+test('open shop displays Marta, browses four real items and buys at unchanged cost without consuming time',()=>{
+ let b=browser();b.els.get('shopNav').click();
+ assert.equal(b.els.get('shopMerchant').hidden,false);assert.equal(b.els.get('shopCatalog').hidden,true);
+ assert.equal(b.els.get('worldPortrait').getAttribute('src'),'assets/characters/marta.webp');
+ assert.equal(b.els.get('worldIllustration').getAttribute('data-scene'),'assets/scenes/shop-wide-dawn.webp');
+ assert.match(b.els.get('shopLine').textContent,/어서 오세요/);
+ b.els.get('shopBrowseBtn').click();assert.equal(b.els.get('shopCatalog').hidden,false);assert.equal(b.els.get('shopItems').children.length,4);
+ b.run('purchase("farmer")');assert.equal(b.run('profile.coins'),26);assert.equal(b.run('world.stock.farmer'),1);
+ assert.equal(b.run('world.slot'),0);assert.equal(b.run('world.met.marta'),undefined);assert.match(b.els.get('shopLine').textContent,/좋은 거래/);
+ b.els.get('shopBackBtn').click();assert.equal(b.els.get('shopChoices').hidden,false);assert.equal(b.els.get('shopCatalog').hidden,true);
+ b=browser(b.storage);assert.equal(b.run('profile.coins'),26);assert.equal(b.els.get('shopMerchant').hidden,false);
+});
+test('shop closes when Marta goes to the tavern and at night, and opens on the next day',()=>{
+ const b=browser();b.run('world.slot=4;goWorld("shop")');
+ assert.equal(b.els.get('worldPortrait').hidden,true);assert.equal(b.els.get('shopClosed').hidden,false);assert.match(b.els.get('shopClosedLine').textContent,/선술집/);
+ b.run('purchase("farmer")');assert.equal(b.run('profile.coins'),50);
+ b.run('goWorld("tavern");spendTime(()=>.65)');assert.equal(b.run('world.encounter.npcId'),'marta');
+ assert.equal(b.els.get('encounterCard').hidden,false);
+ b.run('goWorld("shop")');assert.equal(b.els.get('worldPortrait').hidden,true);
+ b.run('goWorld("tavern")');b.els.get('declineBtn').click();b.run('goWorld("shop")');
+ assert.equal(b.els.get('worldIllustration').getAttribute('data-scene'),'assets/scenes/shop-wide-night.webp');
+ assert.match(b.els.get('shopClosedLine').textContent,/닫혀/);
+ b.els.get('restBtn').click();b.els.get('shopNav').click();assert.equal(b.els.get('worldPortrait').hidden,false);
+ b.run('world.slot=4;renderWorld()');assert.equal(b.run('World.shopOpen(world)'),true);assert.equal(b.els.get('shopMerchant').hidden,false);
+});
+test('a shop challenge consumes one encounter, survives reload, uses shop backdrop and returns to shop after settlement',()=>{
+ let b=browser();b.run('goWorld("shop")');b.els.get('shopChallengeBtn').click();
+ assert.equal(b.run('world.encounter.place'),'shop');assert.equal(b.run('world.slot'),1);assert.equal(b.run('world.met.marta'),1);
+ assert.equal(b.els.get('shopPanel').hidden,true);assert.equal(b.els.get('encounterCard').hidden,false);
+ b=browser(b.storage);assert.equal(b.els.get('encounterCard').hidden,false);
+ assert.equal(b.run('selectEncounterOffer("cash",10);openEncounter()'),true);
+ assert.equal(b.run('state.scenePlace'),'shop');assert.match(b.els.get('matchLocation').textContent,/잡화점/);
+ assert.match(b.els.get('matchView').getAttribute('data-scene'),/shop-wide-dawn/);
+ b=browser(b.storage);assert.equal(b.run('state.scenePlace'),'shop');assert.equal(b.run('state.opponentId'),'marta');
+ b.run('finishSettlement("player")');assert.equal(b.run('profile.coins'),60);assert.equal(b.run('world.place'),'shop');assert.equal(b.els.get('rollBtn').textContent,'잡화점으로 돌아가기');
+ b.els.get('rollBtn').click();assert.equal(b.els.get('shopMerchant').hidden,false);assert.equal(b.els.get('shopChallengeBtn').hidden,true);
+ b.run('world.slot=4;goWorld("tavern")');assert.equal(b.run('World.tavernNpcs(world).includes("marta")'),false);
+});
+test('declining a shop challenge still counts for the day, but shopping is allowed afterward',()=>{
+ const b=browser();b.run('goWorld("shop")');b.els.get('shopChallengeBtn').click();b.els.get('declineBtn').click();
+ assert.equal(b.run('world.slot'),1);assert.equal(b.run('world.encounter'),null);assert.equal(b.els.get('shopChallengeBtn').hidden,true);
+ b.els.get('shopBrowseBtn').click();b.run('purchase("farmer")');assert.equal(b.run('profile.coins'),26);assert.equal(b.run('world.slot'),1);
+});
+test('a legacy pre-schedule Marta tavern encounter remains at the tavern on reload',()=>{
+ const b=browser();const raw=JSON.parse(b.storage.get('ember-farkle-v3'));
+ raw.world.place='tavern';raw.world.slot=1;raw.world.met={marta:1};
+ raw.world.encounter={npcId:'marta',day:1,slot:0,started:false,offer:{mode:'cash',stake:10}};
+ b.storage.set('ember-farkle-v3',JSON.stringify(raw));const r=browser(b.storage);
+ assert.equal(r.els.get('encounterCard').hidden,false);r.run('goWorld("shop")');assert.equal(r.els.get('shopClosed').hidden,false);
+ r.run('goWorld("tavern")');assert.equal(r.run('openEncounter()'),true);assert.equal(r.run('state.scenePlace'),'tavern');
 });
