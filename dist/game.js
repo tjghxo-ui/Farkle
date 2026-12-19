@@ -30,6 +30,7 @@ function loadGame(){
   const world=raw?.world?.region==='bramfield'?raw.world:World.fresh();
   const defaults=World.fresh();
   world.memories??={};world.met??={};if(world.encounter?.npcId)world.met[world.encounter.npcId]=Math.max(1,world.met[world.encounter.npcId]||0);
+  world.workCount=World.workCount(world);
   for(const id of Object.keys(World.NPCS))world.accounts[id]=normalizeAccount(world.accounts[id],defaults.accounts[id]);
   World.ensureEconomy(world);
   return {profile,world,match:raw?.match||null};
@@ -736,7 +737,8 @@ function renderWorld(animateArrival=false){
  $('worldPortrait').hidden=$('worldForeground').hidden=!(meeting||merchant);
  $('villageActions').hidden=place!=='village';$('tavernActions').hidden=place!=='tavern'||meeting;
  const night=!encounter&&world.slot>=World.SLOTS;
- $('workBtn').disabled=!World.canSpend(world);$('workBtn').hidden=night;
+ $('workBtn').disabled=!World.canWork(world);$('workBtn').hidden=night;
+ $('workStatus').textContent=World.workCount(world)>=World.WORK_LIMIT?'오늘의 일거리는 모두 끝났다.':'시간 1칸 · +5크렌';
  const waiting=World.tavernNpcs(world).length>0;
  $('meetBtn').disabled=!World.canSpend(world)||!waiting;$('meetBtn').hidden=meeting||night||!waiting;
  $('tavernIntro').textContent=!night&&!waiting&&!encounter?'새로운 손님은 보이지 않는다.':(!night&&scene.slot===0&&!World.isPresent(world,'felix')&&World.memoryFor(world,'felix').meetings)?'펠릭스의 자리가 비어 있다.':TAVERN_ATMOSPHERE[scene.slot];

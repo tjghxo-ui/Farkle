@@ -6,7 +6,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(E){
  'use strict';
  const KINGDOM=Object.freeze({id:'krendel',name:'크렌델 왕국',currency:'크렌',currencyCode:'Kren'});
- const SLOTS=5, TIMES=['아침','늦은 아침','정오','오후','저녁'];
+ const SLOTS=5, WORK_LIMIT=2, TIMES=['아침','늦은 아침','정오','오후','저녁'];
  const SCENES=['dawn','day','day','dusk','dusk','night'];
  const LIGHTS=['dawn','late-morning','noon','afternoon','evening','night'];
  // The reservation spends one time slot immediately; the scene remains at the
@@ -37,11 +37,18 @@
   return {coins:n.coins,owned,deck:[...Array(6-n.extra.length).fill('bone'),...n.extra],tokens:[...n.badges],token:n.badges[0]||null};
  }
  function fresh(){
-  return {region:'bramfield',day:1,slot:0,place:'village',encounter:null,met:{},matches:0,memories:{},economy:E.fresh(1),
+  return {region:'bramfield',day:1,slot:0,place:'village',encounter:null,met:{},matches:0,workCount:0,memories:{},economy:E.fresh(1),
    accounts:Object.fromEntries(Object.entries(NPCS).map(([id,n])=>[id,account(n)])),
    stock:Object.fromEntries(Object.entries(SHOP).map(([id,x])=>[id,x.stock]))};
  }
  function canSpend(w){return w.slot<SLOTS&&!w.encounter;}
+ // Older saves lack a work counter. Each spent slot was either a work shift
+ // or a unique reserved NPC encounter (including declined encounters).
+ function workCount(w){
+  const count=Number.isInteger(w.workCount)?w.workCount:(w.slot||0)-Object.values(w.met||{}).filter(n=>n>0).length;
+  return Math.max(0,Math.min(WORK_LIMIT,count));
+ }
+ function canWork(w){return canSpend(w)&&workCount(w)<WORK_LIMIT;}
  // The same merchant can never be in the shop and tavern simultaneously.
  // Preserve an already-reserved encounter, including pre-schedule saves.
  function encounterPlace(e){return e?.place==='shop'?'shop':'tavern';}
@@ -106,8 +113,13 @@
  function decline(w){if(!w.encounter||w.encounter.started)throw Error('진행 중인 대결은 건너뛸 수 없습니다.');recordMeeting(w,'declined');w.encounter=null;}
  function start(w){if(!w.encounter||w.encounter.started)throw Error('현재 만남에서는 더 이상 대결할 수 없습니다.');w.encounter.started=true;return w.encounter;}
  function finish(w,details=null){if(!w.encounter?.started)throw Error('진행 중인 대결이 없습니다.');const m=recordMeeting(w,'played');recordMatch(w,m,details);w.matches++;w.place=encounterPlace(w.encounter);w.encounter=null;}
- function rest(w,rng=Math.random){if(w.encounter?.started)throw Error('대결을 마친 후 휴식하세요.');if(w.encounter)decline(w);const next=w.day+1;E.advance(w,next,SHOP,rng);w.day=next;w.slot=0;w.met={};w.matches=0;w.encounter=null;w.place='village';}
- function work(w,player){if(!canSpend(w))throw Error('오늘의 남은 시간이 없습니다.');w.slot++;player.coins+=5;return 5;}
+ function rest(w,rng=Math.random){if(w.encounter?.started)throw Error('대결을 마친 후 휴식하세요.');if(w.encounter)decline(w);const next=w.day+1;E.advance(w,next,SHOP,rng);w.day=next;w.slot=0;w.met={};w.matches=0;w.workCount=0;w.encounter=null;w.place='village';}
+ function work(w,player){
+  if(!canSpend(w))throw Error('오늘의 남은 시간이 없습니다.');
+  const count=workCount(w);
+  if(count>=WORK_LIMIT)throw Error('오늘은 더 이상 일거리가 없다.');
+  w.slot++;w.workCount=count+1;player.coins+=5;return 5;
+ }
  function stakeOptions(npcId,player,rival){
   const n=NPCS[npcId];if(!n)return [];
   return [0,5,10,15,20,25,30].filter(x=>x>=n.min&&x<=n.max&&x<=player.coins&&x<=rival.coins);
@@ -120,5 +132,5 @@
   if(item.badge)player.tokens.push(id);else player.owned[id]=(player.owned[id]||0)+1;
   return item.price;
  }
- return Object.freeze({KINGDOM,SLOTS,TIMES,NPCS,SHOP,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,canSpend,meet,decline,start,finish,rest,work,stakeOptions,buy});
+ return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,SHOP,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,canSpend,workCount,canWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
 });

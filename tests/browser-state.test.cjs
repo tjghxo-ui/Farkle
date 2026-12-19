@@ -249,7 +249,7 @@ test('time scenery stays at reserved hour during negotiations, travel between lo
  b.els.get('rollBtn').onclick();
  assert.equal(b.els.get('worldIllustration').getAttribute('data-time'),'afternoon');
  assert.equal(b.els.get('dayTime').textContent,'오후');
- b.run('goWorld("village");World.work(world,profile);World.work(world,profile);renderWorld()');
+ b.run('goWorld("tavern");for(let i=0;i<2;i++){World.meet(world,()=>.99);World.decline(world)}goWorld("village")');
  assert.equal(b.els.get('worldIllustration').getAttribute('data-time'),'night');
  assert.equal(b.els.get('dayTime').textContent,'밤');
  b.els.get('restBtn').onclick();assert.equal(b.els.get('worldIllustration').getAttribute('data-time'),'dawn');
@@ -355,7 +355,7 @@ test('live browser invokes the shared NPC strategy and visibly selects its legal
 });
 
 test('night tavern uses scene narration alone after the final encounter is declined, including refresh and next morning',()=>{
- let b=browser();b.run('goWorld("village");for(let i=0;i<4;i++)World.work(world,profile);goWorld("tavern");spendTime(()=>0)');
+ let b=browser();b.run('goWorld("village");for(let i=0;i<2;i++)World.work(world,profile);goWorld("tavern");for(let i=0;i<2;i++){World.meet(world,()=>.99);World.decline(world)}spendTime(()=>0)');
  assert.equal(b.run('world.slot'),5);
  assert.equal(b.els.get('dayTime').textContent,'저녁');
  assert.equal(b.els.get('encounterCard').hidden,false);
@@ -376,7 +376,7 @@ test('night tavern uses scene narration alone after the final encounter is decli
  assert.equal(b.els.get('meetBtn').hidden,false);
 });
 test('evening final match keeps its backdrop; returning at night shows the quiet tavern and settled assets',()=>{
- const b=browser();b.run('goWorld("village");for(let i=0;i<4;i++)World.work(world,profile);goWorld("tavern");spendTime(()=>0);selectEncounterOffer("cash",5);openEncounter()');
+ const b=browser();b.run('goWorld("village");for(let i=0;i<2;i++)World.work(world,profile);goWorld("tavern");for(let i=0;i<2;i++){World.meet(world,()=>.99);World.decline(world)}spendTime(()=>0);selectEncounterOffer("cash",5);openEncounter()');
  assert.equal(b.els.get('matchView').getAttribute('data-time'),'evening');
  const before=b.run('profile.coins');
  b.run('finishSettlement("player")');b.els.get('rollBtn').onclick();
@@ -768,4 +768,25 @@ test('table metrics retain complete score and remaining dice values without nume
  const css=readFileSync(resolve(root,'style.css'),'utf8');
  assert.match(css,/grid-template-columns:170px 156px 144px minmax\(0,1fr\)/);
  assert.match(css,/\.match-view \.table-metric strong\{[^}]*flex-shrink:0[^}]*overflow:visible[^}]*text-overflow:clip/);
+});
+
+test('work button stops after two paid shifts, survives reload and resets next day',()=>{
+ let b=browser();const coins=b.run('profile.coins');
+ assert.equal(b.els.get('workBtn').disabled,false);
+ b.els.get('workBtn').click();assert.equal(b.run('world.workCount'),1);
+ b.els.get('workBtn').click();assert.equal(b.run('world.workCount'),2);
+ assert.equal(b.run('world.slot'),2);assert.equal(b.run('profile.coins'),coins+10);
+ assert.equal(b.els.get('workBtn').disabled,true);
+ assert.equal(b.els.get('workStatus').textContent,'오늘의 일거리는 모두 끝났다.');
+ b.els.get('workBtn').click();assert.equal(b.run('profile.coins'),coins+10);
+ b=browser(b.storage);assert.equal(b.els.get('workBtn').disabled,true);assert.equal(b.run('world.workCount'),2);
+ b.run('goWorld("tavern")');assert.equal(b.els.get('meetBtn').disabled,false);b.run('goWorld("village")');
+ b.els.get('restBtn').click();assert.equal(b.run('world.workCount'),0);assert.equal(b.els.get('workBtn').disabled,false);
+ b.els.get('workBtn').click();assert.equal(b.run('profile.coins'),coins+15);
+});
+test('legacy save infers completed shifts independently of NPC encounters',()=>{
+ let b=browser();b.run('World.work(world,profile);World.work(world,profile);goWorld("tavern");spendTime(()=>0);World.decline(world);goWorld("village")');
+ const saved=JSON.parse(b.storage.get('ember-farkle-v3'));delete saved.world.workCount;b.storage.set('ember-farkle-v3',JSON.stringify(saved));
+ b=browser(b.storage);assert.equal(b.run('world.workCount'),2);assert.equal(b.run('world.slot'),3);assert.equal(b.els.get('workBtn').disabled,true);
+ assert.equal(b.run('profile.coins'),60);
 });

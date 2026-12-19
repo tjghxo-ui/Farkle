@@ -104,3 +104,13 @@ test('shop and tavern challenges share one encounter budget and cannot be repeat
  w.slot=4;assert.ok(!W.tavernNpcs(w).includes('marta'));
  W.rest(w,()=>.5);w.place='shop';assert.equal(W.meetMerchant(w).npcId,'marta');
 });
+
+test('two work shifts are allowed per day and the limit does not consume more time or money',()=>{
+ const w=W.fresh(),p={coins:0};
+ assert.equal(W.canWork(w),true);W.work(w,p);W.meet(w,()=>0);W.decline(w);W.work(w,p);
+ assert.equal(w.workCount,2);assert.equal(w.slot,3);assert.equal(p.coins,10);
+ assert.equal(W.canWork(w),false);assert.equal(W.canSpend(w),true);
+ assert.throws(()=>W.work(w,p),/일거리/);assert.equal(w.slot,3);assert.equal(p.coins,10);
+ W.rest(w,()=>.5);assert.equal(w.workCount,0);assert.equal(W.canWork(w),true);W.work(w,p);
+ assert.equal(w.slot,1);assert.equal(p.coins,15);
+});
