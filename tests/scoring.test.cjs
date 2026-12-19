@@ -1,17 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const { resolve } = require('node:path');
-const vm = require('node:vm');
-
-// v0.1 keeps its original browser script unchanged. Load the pure rule
-// definitions only, stopping before interactive browser state is created.
-const src = readFileSync(resolve(__dirname, '../dist/game.js'), 'utf8');
-const boundary = src.indexOf('let state=');
-assert.ok(boundary > 0, 'v0.1 rule definitions not found');
-const ctx = vm.createContext({ FarkleCore: require('../dist/core.js'), BramfieldWorld: require('../dist/world.js'), localStorage: { getItem: () => null } });
-vm.runInContext(src.slice(0, boundary) + ';globalThis.rules={scoring,legalChoices,rollValue,TYPES};', ctx);
-const { scoring, legalChoices, rollValue, TYPES } = ctx.rules;
+const {scoring,legalChoices,rollValue,TYPES}=require('../dist/rules.js');
 const cases = [
   [[],0],[[1],100],[[5],50],[[2],-1],[[1,2],-1],
   [[1,1,1],1000],[[2,2,2],200],[[6,6,6,6],1200],

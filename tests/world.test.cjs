@@ -23,13 +23,13 @@ test('rest resets the day and schedule but not NPC and shop assets',()=>{
 test('work consumes a time slot and rewards five in-game coins',()=>{
  const w=W.fresh(),p={coins:0};W.work(w,p);assert.equal(p.coins,5);assert.equal(w.slot,1);
 });
-test('encounter schedule changes over the day and repeated encounter weight decreases',()=>{
+test('encounter schedule changes over the day and previously met NPCs are excluded',()=>{
  const morning=W.fresh(),evening=W.fresh();
  evening.slot=4;
  assert.equal(W.meet(morning,()=>.28).npcId,'oswin');
  assert.equal(W.meet(evening,()=>.28).npcId,'toby');
  const less=W.fresh();less.met.oswin=3;
- assert.equal(W.meet(less,()=>.20).npcId,'toby');
+ assert.equal(W.meet(less,()=>0).npcId,'toby');
 });
 test('small local stock and funds constrain purchases, including sold-out items',()=>{
  const w=W.fresh(),p={coins:24,owned:{},tokens:[]};W.buy(w,p,'farmer');assert.equal(p.coins,0);
@@ -53,4 +53,13 @@ test('all twelve independent day-night backgrounds exist and all six time slots 
   assets.set(scene.image,createHash('sha256').update(asset).digest('hex'));
  }
  assert.equal(assets.size,12);assert.equal(new Set(assets.values()).size,12);
+});
+test('five encounters are unique even with identical RNG values; declines count and rest resets eligibility',()=>{
+ for(const r of [0,.5,.999999]){
+  const w=W.fresh();let ids=[];
+  for(let i=0;i<5;i++){ids.push(W.meet(w,()=>r).npcId);if(i%2)W.decline(w);else{W.start(w);W.finish(w)}}
+  assert.equal(new Set(ids).size,5);assert.equal(w.slot,5);
+  assert.deepEqual(Object.values(w.met),[1,1,1,1,1]);
+  W.rest(w);assert.equal(W.meet(w,()=>r).npcId,ids[0]);
+ }
 });

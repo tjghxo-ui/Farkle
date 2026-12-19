@@ -1,22 +1,6 @@
 'use strict';
-const TYPES={
- bone:{name:'뼈 주사위',desc:'기본 주사위 · 모든 눈의 확률이 동일',weights:[1,1,1,1,1,1],price:6,material:'표백된 뼈'},
- ember:{name:'불씨 주사위',desc:'1이 조금 더 자주 나온다.',weights:[2.3,1,1,1,1,1],price:65,material:'붉은 점토'},
- jade:{name:'이끼 주사위',desc:'5가 조금 더 자주 나온다.',weights:[1,1,1,1,2.3,1],price:65,material:'녹색 도자기'},
- brass:{name:'황동 주사위',desc:'1과 5에 고르게 치우친다.',weights:[1.65,1,1,1,1.65,1],price:95,material:'두드린 황동'},
- onyx:{name:'흑요석 주사위',desc:'6이 자주 나와 큰 조합을 노리기 좋다.',weights:[1,1,1,1,1,2.8],price:80,material:'광택 낸 흑요석'},
- ivory:{name:'순례자의 주사위',desc:'2와 3이 더 자주 나온다. 조합형 주사위.',weights:[1,2,2,1,1,1],price:55,material:'상아색 목재'},
- farmer:{name:'농부의 주사위',desc:'1과 5가 조금 더 자주 나온다.',weights:[3,2,2,2,3,2],price:24,material:'거친 나무'},
- wood:{name:'소박한 목제 주사위',desc:'2·3·4가 조금 더 자주 나온다.',weights:[2,3,3,3,2,2],price:36,material:'잘 다듬은 나무'},
- oldwood:{name:'오래된 목제 주사위',desc:'6에 약간 편향된 낡은 주사위.',weights:[2,2,2,2,2,4],price:40,material:'오래된 짙은 목재'},
- shepherd:{name:'양치기의 주사위',desc:'3과 5에 조금 더 편향된 주사위.',weights:[2,2,3,2,3,2],price:32,material:'뿔과 뼈'}
-};
-const TOKENS={
- retry:{name:'재기의 인장',desc:'활성화 후 다음 파클 1회를 무효화하고 같은 주사위를 다시 던진다.',price:30,kind:'general',icon:'✦'},
- dawn:{name:'여명의 인장',desc:'활성화 후 다음 점수 확정에 250점을 더한다. 파클이 발생하면 효과가 사라진다.',price:110,kind:'general',icon:'✺'},
- smith:{name:'장인의 인장',desc:'굴린 주사위 중 선택한 1개를 즉시 다시 굴린다.',price:90,kind:'general',icon:'⚒'},
- luck:{name:'소박한 행운의 징표',desc:'한 판에 한 번, 선택한 주사위 1개를 다시 굴린다.',price:48,kind:'general',icon:'✧'}
-};
+const {TYPES,TOKENS,scoring,legalChoices,rollValue}=FarkleRules;
+const AI=FarkleAI;
 const Core=FarkleCore,World=BramfieldWorld;
 const $=id=>document.getElementById(id);
 const MODE_LABELS={cash:'동전 내기',dice:'특수 주사위 내기',badge:'징표 내기','dice-all':'전부 걸기'};
@@ -45,6 +29,7 @@ function loadGame(){
   const profile=normalizeAccount(saved,fallback);delete profile.rival;
   const world=raw?.world?.region==='bramfield'?raw.world:World.fresh();
   const defaults=World.fresh();
+  world.met??={};if(world.encounter?.npcId)world.met[world.encounter.npcId]=Math.max(1,world.met[world.encounter.npcId]||0);
   for(const id of Object.keys(World.NPCS))world.accounts[id]=normalizeAccount(world.accounts[id],defaults.accounts[id]);
   return {profile,world,match:raw?.match||null};
  }catch{return empty();}
@@ -53,30 +38,6 @@ const loaded=loadGame();
 let profile=loaded.profile,world=loaded.world;
 function save(){try{const match=state.phase==='lobby'||state.phase==='done'?null:{...state,selection:[...state.selection]};localStorage.setItem(STORAGE,JSON.stringify({profile,world,match}));}catch{}}
 
-function scoring(vals){
- if(!vals.length)return 0;
- const c=Array(7).fill(0);for(const v of vals)c[v]++;
- const counts=c.slice(1);
- if(vals.length===6){
-   if(counts.every(n=>n===1))return 1500;
-   if(counts.filter(n=>n===2).length===3)return 1500;
-   if(counts.filter(n=>n===3).length===2)return 2500;
- }
- let score=0;
- for(let n=1;n<=6;n++){
-   let k=c[n];if(k>=3){score+=(n===1?1000:n*100)*2**(k-3);k=0;}
-   if(k){if(n===1)score+=k*100;else if(n===5)score+=k*50;else return -1;}
- }
- return score;
-}
-function legalChoices(dice){
- let choices=[];for(let mask=1;mask<(1<<dice.length);mask++){
-   let indexes=[];for(let i=0;i<dice.length;i++)if(mask&(1<<i))indexes.push(i);
-   const score=scoring(indexes.map(i=>dice[i].value));
-   if(score>0)choices.push({indexes,score});
- }return choices.sort((a,b)=>b.score-a.score||a.indexes.length-b.indexes.length);
-}
-function rollValue(type,rng=Math.random){let w=TYPES[type].weights,d=rng()*w.reduce((a,b)=>a+b,0);for(let i=0;i<6;i++){d-=w[i];if(d<0)return i+1;}return 6;}
 function newState(match=0){
  return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,logs:[],message:'대결을 시작하면 주사위를 던집니다.',messageKind:'',pendingDice:null,reaction:null,receipt:null};
 }
@@ -297,7 +258,7 @@ function renderUI(){
  $('tokenBtn').textContent=!token?'징표 없음':state.armed.player?'✦ 활성화됨':state.tokenUsed.player?'✦ 사용 완료':'✦ 징표 사용';$('tokenBtn').title=token?.desc||'장착된 징표가 없습니다.';
  $('leaveMatch').hidden=true;
  $('resultPanel').hidden=state.phase!=='done';
- let hint=lobby?'대결 조건을 대화에서 선택하세요.':state.phase==='prize'?'획득할 특수 주사위를 선택하세요.':state.phase==='done'?'':state.side==='ai'?(state.scores.player>=state.terms.target?'동일 턴을 위한 '+rivalName()+'의 응수 차례입니다.':rivalName()+'(이)가 차례를 진행하고 있습니다.'):state.phase==='banked'?'점수를 확정했습니다.':ready?'Space로 주사위를 던져 차례를 시작하세요.':choosing?(selected?(valid?'선택한 주사위를 확정하거나 보관하고 남은 주사위를 다시 던지세요.':'선택한 주사위 전부가 점수 조합을 이루어야 합니다.'):'점수가 되는 주사위를 클릭하거나 숫자 1~6으로 선택하세요.'):'주사위가 멈출 때까지 기다려 주세요.';
+ let hint=state.phase==='done'?'':lobby?'대결 조건을 대화에서 선택하세요.':state.phase==='prize'?'획득할 특수 주사위를 선택하세요.':state.side==='ai'?(state.scores.player>=state.terms.target?'동일 턴을 위한 '+rivalName()+'의 응수 차례입니다.':rivalName()+'(이)가 차례를 진행하고 있습니다.'):state.phase==='banked'?'점수를 확정했습니다.':ready?'Space로 주사위를 던져 차례를 시작하세요.':choosing?(selected?(valid?'선택한 주사위를 확정하거나 보관하고 남은 주사위를 다시 던지세요.':'선택한 주사위 전부가 점수 조합을 이루어야 합니다.'):'점수가 되는 주사위를 클릭하거나 숫자 1~6으로 선택하세요.'):'주사위가 멈출 때까지 기다려 주세요.';
  if(choosing)hint+=' · Space 다시 던지기 / Enter 점수 확정';
  if(state.armed.player)hint+=' · '+TOKENS[state.armed.player].name+' 활성화 중';
  $('hint').textContent=hint;
@@ -326,7 +287,7 @@ function beginSide(side){
  if(side==='player'){state.round++;notice(state.overtime?'연장 '+state.overtime+'라운드 · 당신의 차례입니다.':'당신의 차례입니다.');}
  else{
   notice(state.scores.player>=state.terms.target?rivalName()+'의 응수 차례입니다.':rivalName()+'의 차례입니다.');
-  if(equippedBadge('ai')==='retry'&&!state.tokenUsed.ai){state.tokenUsed.ai=true;state.armed.ai='retry';log(rivalName()+' · 재기의 인장 활성화');}
+  if(AI.beforeTurn(npc(),aiContext()))armAiBadge('retry');
  }
  redraw();
 }
@@ -380,7 +341,6 @@ function bank(){
  const side=state.side;
  let score=state.points;
  if(!score)return;
- if(side==='ai'&&equippedBadge('ai')==='dawn'&&!state.tokenUsed.ai){state.tokenUsed.ai=true;state.armed.ai='dawn';}
  if(state.armed[side]==='dawn'){score+=250;state.armed[side]=null;log((side==='player'?'나':rivalName())+' · 여명의 인장 +250점','good')}
  const opponent=Core.other(side),before=state.scores[side]-state.scores[opponent];
  state.scores[side]+=score;
@@ -400,30 +360,29 @@ function switchTurn(){
  if(state.side==='player'){beginSide('ai');later(()=>{if(state.phase==='ai-ready')roll([...getDeck('ai')])},800);}
  else beginSide('player');
 }
-function aiChoose(choices){
+function aiContext(){
+ return {dice:state.dice,deck:getDeck('ai'),points:state.points,mine:state.scores.ai,theirs:state.scores.player,
+  target:state.terms.target,reply:state.turns.ai<state.turns.player,
+  badge:equippedBadge('ai'),used:state.tokenUsed.ai,armed:state.armed.ai};
+}
+function armAiBadge(id){
+ if(state.tokenUsed.ai||equippedBadge('ai')!==id)return;
+ state.tokenUsed.ai=true;state.armed.ai=id;
+ log(rivalName()+' · '+TOKENS[id].name+' 활성화','good');
+}
+function aiChoose(){
  if(state.phase!=='ai-choice')return;
- let best=choices.reduce((a,b)=>{
-  const utility=x=>x.score+((x.indexes.length===state.dice.length?6:state.dice.length-x.indexes.length)*27);
-  return utility(b)>utility(a)?b:a;
- });
- // Smith uses its one reroll on an unclaimed die, not on an existing scoring combination.
- if(rerollBadge(equippedBadge('ai'))&&!state.tokenUsed.ai&&best.score<=150&&state.dice.length>=3){
-  const i=state.dice.findIndex((_,j)=>!best.indexes.includes(j));
-  if(i>=0){state.tokenUsed.ai=true;log(rivalName()+' · '+TOKENS[equippedBadge('ai')].name+' 사용','good');return roll(null,i);}
+ const decision=AI.decide(npc(),aiContext());if(!decision)return;
+ if(decision.action==='reroll'){
+  state.tokenUsed.ai=true;log(rivalName()+' · '+TOKENS[equippedBadge('ai')].name+' 사용','good');return roll(null,decision.index);
  }
- state.selection=new Set(best.indexes);redraw();sound('select');
- let current=state.points+best.score,remaining=state.dice.length-best.indexes.length;
- const target=state.terms.target, gap=state.scores.player-state.scores.ai;
- let threshold=[Infinity,200,350,500,650,800,1000][remaining||6];
- if(npc().style==='bold')threshold+=150;if(npc().style==='cautious')threshold=Math.max(100,threshold-150);if(gap>800)threshold+=100;
- if(state.scores.player>=target*.8)threshold+=100;
- const extra=equippedBadge('ai')==='dawn'&&!state.tokenUsed.ai?250:0,possible=current+extra;
- // On the equal-turn reply or overtime, banking below the leader loses now.
- let shouldBank;
- if(state.scores.player>=target){
-  shouldBank=possible>gap||(possible===gap&&(remaining===1||remaining===2||current>=threshold));
- }else shouldBank=possible>=target-state.scores.ai||current>=threshold||(remaining===1&&current>=150);
- later(()=>{if(state.phase!=='ai-choice')return;const d=commitSelection();if(!d)return;if(shouldBank)bank();else roll(d.remains)},720);
+ state.selection=new Set(decision.indexes);redraw();sound('select');
+ later(()=>{
+  if(state.phase!=='ai-choice')return;
+  const d=commitSelection();if(!d)return;
+  if(decision.action==='bank'){if(decision.armDawn)armAiBadge('dawn');bank();}
+  else{if(decision.armRetry)armAiBadge('retry');roll(d.remains);}
+ },720);
 }
 function endMatch(side){
  if(state.phase==='done'||state.phase==='prize')return;

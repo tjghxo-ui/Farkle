@@ -1,0 +1,180 @@
+/* Deterministic decision engine. No random draws, DOM, wallet, or hidden rolls.
+   The same policy is used by live NPCs and the headless lab. */
+(function(root,factory){
+ const api=factory(typeof module==='object'&&module.exports?require('./rules.js'):root.FarkleRules);
+ if(typeof module==='object'&&module.exports)module.exports=api;else root.FarkleAI=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(R){
+ 'use strict';
+ const STYLES=Object.freeze({
+  cautious:{threshold:-150,risk:.28},prudent:{threshold:-75,risk:.13},
+  steady:{threshold:0,risk:0},calculated:{threshold:0,risk:0.02},bold:{threshold:150,risk:-.16}
+ });
+ const LEVELS=Object.freeze({1:'초보자',2:'애호가',3:'숙련자',4:'실력자',5:'달인'});
+ const fair=[1,1,1,1,1,1], powers=[1,7,49,343,2401,16807];
+ const cache=new Map(),scoreCache=new Map();
+ function skill(n){return Math.max(1,Math.min(5,n.skill||1));}
+ function probabilities(type,weighted=true){
+  const w=weighted?R.TYPES[type].weights:fair,sum=w.reduce((a,b)=>a+b,0);
+  return w.map(v=>v/sum);
+ }
+ // Exact convolution of face count probabilities. At most C(11,5)=462
+ // distinct count states for six dice, even when all six weights differ.
+ function distribution(types,weighted=true){
+  const key=(weighted?types.slice().sort().join(','):'fair:'+types.length);
+  if(cache.has(key))return cache.get(key);
+  let states=new Map([[0,1]]);
+  for(const type of types){
+   const next=new Map(),p=probabilities(type,weighted);
+   for(const [code,prob] of states)for(let i=0;i<6;i++){
+    if(!p[i])continue;const k=code+powers[i];next.set(k,(next.get(k)||0)+prob*p[i]);
+   }
+   states=next;
+  }
+  const events=new Map();let bust=0,mean=0;
+  for(const [code,p] of states){
+   let best=scoreCache.get(code);
+   if(!best){
+    const dice=[];let n=code;
+    for(let i=1;i<=6;i++){const c=n%7;n=Math.floor(n/7);for(let j=0;j<c;j++)dice.push({value:i});}
+    const choices=R.legalChoices(dice);
+    best=choices[0]?{score:choices[0].score,left:types.length-choices[0].indexes.length||6}:{score:0,left:0};
+    scoreCache.set(code,best);
+   }
+   if(!best.score)bust+=p;
+   else{const k=best.score+':'+best.left,v=events.get(k);if(v)v.p+=p;else events.set(k,{...best,p});}
+   mean+=best.score*p;
+  }
+  const result={bust,mean,events:[...events.values()]};cache.set(key,result);return result;
+ }
+ function remaining(dice,choice,deck){
+  const picked=new Set(choice.indexes),rest=dice.filter((_,i)=>!picked.has(i)).map(d=>d.type);
+  return rest.length?rest:[...deck];
+ }
+ function scoreAfter(c,points,extra=0){return c.mine+points+extra;}
+ function terminal(c,total){return c.reply&&Math.max(total,c.theirs)>=c.target;}
+ function won(c,total){return terminal(c,total)&&total>c.theirs;}
+ function threshold(n,c,left){
+  let t=[0,200,350,500,650,800,1000][left]+(STYLES[n.style]||STYLES.steady).threshold;
+  if(c.theirs-c.mine>800)t+=100;if(c.theirs>=c.target*.8)t+=100;
+  return Math.max(100,t);
+ }
+ function badgeExtra(c,level,points){
+  if(c.armed==='dawn')return 250;
+  if(c.badge!=='dawn'||c.used)return 0;
+  const total=c.mine+points;
+  // Beginners spend on the first bank. Stronger players protect the token
+  // until it closes a meaningful gap or boosts a substantial bank.
+  if(level<=2||points>=500||total+250>=c.target||c.reply&&total+250>=c.theirs)return 250;
+  return 0;
+ }
+ function beforeTurn(n,c){
+  return skill(n)<=2&&c.badge==='retry'&&!c.used;
+ }
+ function contextValue(c,level,points,extra=0){
+  const total=scoreAfter(c,points,extra);
+  // Only reply turns have final, known outcomes; no premature win on first turn.
+  if(terminal(c,total)){
+   if(total>c.theirs)return 3*c.target;
+   if(total===c.theirs)return 1.4*c.target;
+   return level>=4?.04*total:.015*total;
+  }
+  if(level<4)return points+extra;
+  // General turn utility: progression + a modest reward for crossing the target
+  // and improving the lead. This is a heuristic, not a solved win probability.
+  const delta=total-c.theirs,previous=c.mine-c.theirs;
+  const closeness=Math.max(0,Math.min(1,Math.max(c.mine,c.theirs)/c.target));
+  return points+extra+(total>=c.target?c.target*.16:0)
+   +closeness*110*(Math.tanh(delta/650)-Math.tanh(previous/650));
+ }
+ function mustContinue(c,total){return terminal(c,total)&&total<c.theirs;}
+ function buildBank(c,level,choice){
+  const points=c.points+choice.score,extra=badgeExtra(c,level,points);
+  return {action:'bank',indexes:choice.indexes,score:choice.score,armDawn:extra>0&&c.armed!=='dawn',points,total:scoreAfter(c,points,extra),extra};
+ }
+ function estimate(n,c,level,types,points,protect=false){
+  const d=distribution(types,level>=3),risk=(STYLES[n.style]||STYLES.steady).risk;
+  const extra=p=>badgeExtra(c,level,p);
+  const failed=contextValue(c,level,0,0);
+  let success=0;
+  for(const e of d.events){
+   const next=points+e.score;
+   let value=contextValue(c,level,next,extra(next));
+   // Lv5 only: a bounded second chance estimate using the next remaining count.
+   // Hot dice reuse the known deck. Other second-step dice use a fair approximation;
+   // no search of unseen outcomes or arbitrary runtime RNG is involved.
+   if(level>=5&&!won(c,scoreAfter(c,next,extra(next)))){
+    const nextTypes=e.left===6?c.deck:Array(e.left).fill('bone'),dd=distribution(nextTypes,e.left===6);
+    let v=dd.bust*failed;
+    for(const x of dd.events){const more=next+x.score;v+=x.p*contextValue(c,level,more,extra(more));}
+    value+=.30*Math.max(0,v-risk*dd.bust*next-value);
+   }
+   success+=e.p*value;
+  }
+  const pBust=protect?d.bust*d.bust:d.bust;
+  const expected=protect?success*(1+d.bust)+pBust*failed:success+pBust*failed;
+  // Personality only changes the utility of risk, not the actual odds.
+  const urgency=c.reply&&c.theirs>=c.target?0:Math.max(.25,1-Math.max(0,c.theirs-c.mine)/c.target);
+  return expected-risk*urgency*pBust*points;
+ }
+ function chooseReroll(n,c,level,choices){
+  if(c.used||!['smith','luck'].includes(c.badge))return null;
+  const best=choices[0],force=c.reply&&c.theirs>=c.target;
+  if(won(c,scoreAfter(c,c.points+best.score,badgeExtra(c,level,c.points+best.score))))return null;
+  if(level<=2){
+   const i=c.dice.findIndex((_,j)=>!best.indexes.includes(j));
+   return best.score<=150&&c.dice.length>=3&&i>=0?i:null;
+  }
+  if(best.score>300&&!force)return null;
+  let chosen=null,improvement=force?20:70;
+  for(let i=0;i<c.dice.length;i++){
+   // Keep guaranteed scoring dice unless resolving a forced reply demands it.
+   if(best.indexes.includes(i)&&!force)continue;
+   let ev=0;
+   for(const [v,p] of probabilities(c.dice[i].type,true).entries()){
+    const dice=c.dice.map((d,j)=>j===i?{...d,value:v+1}:d);
+    const score=R.legalChoices(dice)[0]?.score||0;
+    ev+=p*(score||-c.points);
+   }
+   if(ev-best.score>improvement){improvement=ev-best.score;chosen=i;}
+  }
+  return chosen;
+ }
+ function decide(n,c){
+  const level=skill(n),choices=R.legalChoices(c.dice);
+  if(!choices.length)return null;
+  const best=choices[0],bestBank=buildBank(c,level,best);
+  // Avoid deliberately banking a loss or rolling away a completed winning reply.
+  if(won(c,bestBank.total))return bestBank;
+  const rerollIndex=chooseReroll(n,c,level,choices);
+  if(rerollIndex!==null)return {action:'reroll',index:rerollIndex};
+  if(level===1){
+   const left=remaining(c.dice,best,c.deck).length,p=bestBank.points;
+   if(!mustContinue(c,bestBank.total)&&(bestBank.total>=c.target||p>=threshold(n,c,left)||left===1&&p>=150))
+    return bestBank;
+   return {action:'roll',indexes:best.indexes,score:best.score};
+  }
+  let chosen=null,bestValue=-Infinity;
+  const consider=(action,value)=>{if(value>bestValue+1e-7){chosen=action;bestValue=value;}};
+  // Lv2 sees only highest immediate combination plus single scoring dice.
+  // Lv3+ compares every legal subset including those keeping more dice alive.
+  const candidates=level===2?choices.filter((x,i)=>i===0||x.indexes.length===1):choices;
+  for(const choice of candidates){
+   const bank=buildBank(c,level,choice),types=remaining(c.dice,choice,c.deck);
+   if(!mustContinue(c,bank.total))consider(bank,contextValue(c,level,bank.points,bank.extra));
+   const action={action:'roll',indexes:choice.indexes,score:choice.score};
+   const protectedAlready=c.armed==='retry';
+   let utility=estimate(n,c,level,types,bank.points,protectedAlready);
+   // Modest bias toward banking when the on-table target is already reached.
+   if(level<4&&bank.total>=c.target&&!mustContinue(c,bank.total))utility-=150;
+   consider(action,utility);
+   if(!protectedAlready&&c.badge==='retry'&&!c.used&&level>=3){
+    const protectedValue=estimate(n,c,level,types,bank.points,true);
+    // Preserve an unused one-shot badge unless it creates useful value.
+    const cost=c.reply&&c.theirs>=c.target?25:110;
+    consider({...action,armRetry:true},protectedValue-cost);
+   }
+  }
+  return chosen||{action:'roll',indexes:best.indexes,score:best.score};
+ }
+ return Object.freeze({LEVELS,STYLES,distribution,remaining,decide,beforeTurn});
+});

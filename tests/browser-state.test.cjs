@@ -23,7 +23,7 @@ function browser(storage=new Map()){
   querySelectorAll:()=>['tableNav','collectionNav','shopNav','rulesNav'].map(id=>els.get(id)),
   addEventListener(name,fn){const callbacks=listeners.get(name)||[];callbacks.push(fn);listeners.set(name,callbacks)},documentElement:new Element()
  };
- const ctx=vm.createContext({document,window:{},FarkleCore:require('../dist/core.js'),BramfieldWorld:require('../dist/world.js'),localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setTimeout:fn=>{timers.push(fn);return timers.length;}});
+ const ctx=vm.createContext({document,window:{},FarkleCore:require('../dist/core.js'),FarkleRules:require('../dist/rules.js'),FarkleAI:require('../dist/ai.js'),BramfieldWorld:require('../dist/world.js'),localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setTimeout:fn=>{timers.push(fn);return timers.length;}});
  vm.runInContext(source,ctx);
  const run=code=>vm.runInContext(code,ctx);
  const key=(key,opts={})=>{const event={key,target:{tagName:"BODY"},defaultPrevented:false,preventDefault(){this.defaultPrevented=true},...opts};for(const fn of listeners.get("keydown")||[])fn(event);return event.defaultPrevented};
@@ -335,4 +335,19 @@ test('prize receipt closes selection and shows transferred item, not an invented
  assert.equal(b.run('modalType'),null);assert.equal(b.els.get('modalOverlay').hidden,true);
  assert.equal(b.run('state.receipt.amount'),0);assert.equal(b.run('state.receipt.reward'),'농부의 주사위 획득');
  assert.equal(b.els.get('resultPanel').hidden,false);
+});
+test('same NPC cannot be encountered again after declining, including a reload; day reset allows return',()=>{
+ let b=browser();meet(b,'oswin');
+ b.els.get('declineBtn').onclick();
+ b=browser(b.storage);b.run('goWorld("tavern");spendTime(()=>0)');
+ assert.notEqual(b.run('world.encounter.npcId'),'oswin');
+ b.els.get('declineBtn').onclick();
+ b.els.get('restBtn').onclick();
+ meet(b,'oswin');
+});
+test('live browser invokes the shared NPC strategy and visibly selects its legal subset',()=>{
+ const b=browser();encounter(b,'edmund','cash',5);
+ b.run('state.phase="ai-choice";state.side="ai";state.dice=[1,1,5,2,3,4].map(value=>({type:"bone",value,rot:0}));state.points=0;aiChoose()');
+ assert.equal(b.run('JSON.stringify([...state.selection])'),'[0]');
+ assert.equal(b.run('state.phase'),'ai-choice');
 });

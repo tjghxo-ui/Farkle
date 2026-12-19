@@ -1,0 +1,83 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');
+const R=require('../dist/rules.js'),AI=require('../dist/ai.js'),W=require('../dist/world.js');
+const Lab=require('../scripts/ai-lab.cjs');
+const deck=Array(6).fill('bone'),npc=(skill,style='steady')=>({skill,style});
+const context=(values,opts={})=>({dice:values.map(value=>({type:'bone',value})),deck,points:0,mine:0,theirs:0,target:2500,reply:false,badge:null,used:false,armed:null,...opts});
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-10,`${a} != ${b}`);
+test('exact probabilities: one or two fair dice, weighted die, and no missing probability mass',()=>{
+ near(AI.distribution(['bone']).bust,2/3);
+ near(AI.distribution(['bone','bone']).bust,4/9);
+ near(AI.distribution(['ember']).bust,4/7.3);
+ near(AI.distribution(['ember'],false).bust,2/3);
+ for(const d of [deck,['farmer','wood','bone','jade','onyx','shepherd']]){
+  const x=AI.distribution(d);near(x.bust+x.events.reduce((n,e)=>n+e.p,0),1);
+ }
+});
+test('weighted distribution equals independent brute force on mixed dice for score and bust',()=>{
+ const types=['ember','wood','shepherd'];let bust=0,mean=0;
+ function visit(i,values,p){
+  if(i===types.length){const x=R.legalChoices(values.map(value=>({value})))[0]?.score||0;bust+=x?0:p;mean+=p*x;return;}
+  const w=R.TYPES[types[i]].weights,total=w.reduce((a,b)=>a+b,0);
+  for(let v=1;v<=6;v++)visit(i+1,[...values,v],p*w[v-1]/total);
+ }
+ visit(0,[],1);const d=AI.distribution(types);near(d.bust,bust);near(d.mean,mean);
+});
+test('skills choose distinct legal subsets, leaving more scoring opportunities for the same roll',()=>{
+ const c=context([1,1,5,2,3,4]);
+ const novice=AI.decide(npc(1),c),skilled=AI.decide(npc(3),c);
+ assert.deepEqual(novice.indexes,[0,1,2]);assert.deepEqual(skilled.indexes,[0]);
+ assert.equal(novice.action,'roll');assert.equal(skilled.action,'roll');
+ assert.equal(AI.remaining(c.dice,skilled,deck).length,5);
+ assert.equal(AI.remaining(c.dice,novice,deck).length,3);
+});
+test('personality can produce distinct actions at the same skill with identical dice and points',()=>{
+ let changed=false;
+ for(let points=0;points<=800;points+=50){
+  const c=context([1,5,2,3,4],{points});
+  const cautious=AI.decide(npc(3,'cautious'),c),bold=AI.decide(npc(3,'bold'),c);
+  if(cautious.action==='bank'&&bold.action==='roll')changed=true;
+ }
+ assert.ok(changed);
+});
+test('higher levels account for true weights while lower level uses fair probability estimates',()=>{
+ const c=context([1,5,2],{points:50,dice:[{type:'bone',value:1},{type:'brass',value:5},{type:'jade',value:2}]});
+ assert.ok(AI.distribution(['brass','jade']).bust<AI.distribution(['brass','jade'],false).bust);
+ const a=AI.decide(npc(3),c);assert.ok(R.scoring(a.indexes.map(i=>c.dice[i].value))>0);
+});
+test('all levels finish a won reply, never knowingly bank a lost reply, and do not treat first turn as final',()=>{
+ for(let level=1;level<=5;level++){
+  const p=npc(level);
+  assert.equal(AI.decide(p,context([1],{mine:2450,theirs:2500,reply:true})).action,'bank');
+  assert.equal(AI.decide(p,context([1,5,2],{mine:1000,theirs:2600,reply:true})).action,'roll');
+  const a=AI.decide(p,context([1],{mine:2400,theirs:2600,reply:false}));
+  assert.ok(['bank','roll'].includes(a.action));
+ }
+});
+test('hot dice use full original deck and badge use is limited and decision-only',()=>{
+ const c=context([1,5],{deck:['bone','wood','farmer','bone','jade','ember'],badge:'retry',points:250});
+ const a={indexes:[0,1]};assert.deepEqual(AI.remaining(c.dice,a,c.deck),c.deck);
+ assert.equal(AI.beforeTurn(npc(1),c),true);assert.equal(AI.beforeTurn(npc(4),c),false);
+ assert.equal(AI.beforeTurn(npc(1),{...c,used:true}),false);
+ const won=context([1],{mine:2400,theirs:2600,reply:true,badge:'dawn'});
+ const action=AI.decide(npc(4),won);assert.equal(action.action,'bank');assert.equal(action.armDawn,true);
+ const used=AI.decide(npc(4),{...won,used:true});assert.equal(used.action,'roll');
+});
+test('decision engine is deterministic, nonmutating, independent of RNG; every selected subset scores',()=>{
+ const c=context([1,1,5,3,3,3],{points:150,badge:'luck'});
+ const before=JSON.stringify(c),random=Math.random;
+ try{Math.random=()=>{throw Error('Decision policy must not sample RNG');};
+  for(let level=1;level<=5;level++){const a=AI.decide(npc(level),c);assert.deepEqual(a,AI.decide(npc(level),c));if(a.action!=='reroll')assert.ok(R.scoring(a.indexes.map(i=>c.dice[i].value))>0);}
+ }finally{Math.random=random;}
+ assert.equal(JSON.stringify(c),before);
+});
+test('the six NPC profiles distinguish skill from style and preserve same actual dice weights',()=>{
+ assert.deepEqual(Object.values(W.NPCS).map(n=>n.skill),[3,1,4,3,2,4]);
+ assert.equal(W.NPCS.edmund.skill,W.NPCS.felix.skill);assert.notEqual(W.NPCS.edmund.style,W.NPCS.felix.style);
+ assert.equal(W.NPCS.oswin.skill,W.NPCS.marta.skill);assert.notEqual(W.NPCS.oswin.style,W.NPCS.marta.style);
+});
+test('headless lab is deterministic and respects same turn count, token limits and real scoring',()=>{
+ const opts={seed:2345,target:2500,decks:[['bone','bone','bone','bone','farmer','jade'],deck],badges:['luck','retry']};
+ const a=Lab.battle(npc(3),npc(4),opts);assert.deepEqual(a,Lab.battle(npc(3),npc(4),opts));
+ assert.equal(a.timeout,false);assert.equal(a.turns.player,a.turns.ai);assert.ok(Math.max(a.scores.player,a.scores.ai)>=2500);
+ assert.ok(a.metrics.every(m=>m.badgeUses<=1));
+});
