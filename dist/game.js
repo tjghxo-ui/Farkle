@@ -105,8 +105,8 @@ function renderReaction(){
  $('matchReaction').setAttribute('data-mood',mood);
  if($('reactionLine').textContent!==(reaction?'“'+reaction.line+'”':''))$('reactionLine').textContent=reaction?'“'+reaction.line+'”':'';
 }
-function paintScene(element,place,slot){
- const scene=World.sceneFor(place,slot);
+function paintScene(element,place,slot,wide=false){
+ const scene=World.sceneFor(place,slot,wide);
  element.style.setProperty('--scene-bg','url("'+scene.image+'")');
  element.setAttribute('data-time',scene.light);
  element.setAttribute('data-scene',scene.image);
@@ -637,7 +637,7 @@ const VILLAGE_ATMOSPHERE=[
 function renderWorld(animateArrival=false){
  const place=world.place,encounter=world.encounter,slot=World.sceneSlot(world);
  $('worldView').setAttribute('data-place',place);
- const scene=paintScene($('worldIllustration'),place,slot);
+ const scene=paintScene($('worldIllustration'),place,slot,true);
  $('dayLabel').textContent=world.day+'일차';$('dayTime').textContent=scene.time;
  $('remainingSlots').textContent=(World.SLOTS-world.slot)+' / '+World.SLOTS;
  $('hourSlots').replaceChildren();
@@ -652,7 +652,7 @@ function renderWorld(animateArrival=false){
  const meeting=!!encounter&&place==='tavern';
  $('meetBtn').disabled=!World.canSpend(world);$('meetBtn').hidden=meeting||night;
  $('tavernIntro').textContent=TAVERN_ATMOSPHERE[scene.slot];$('tavernIntro').hidden=meeting;
- $('encounterCard').hidden=!meeting;
+ $('encounterCard').hidden=$('declineBtn').hidden=!meeting;
  // At the end of the day, leave the quiet scene and the rest action alone.
  if(place==='tavern'&&night)worldMessage('');
 

@@ -38,11 +38,10 @@
             <div id="offerAssets" class="offer-assets"></div>
             <div class="encounter-buttons"><button id="challengeBtn" class="primary world-button">좋아, 시작하지.</button><button id="changeOfferBtn" class="secondary world-button">다른 내기는 어때?</button></div>
           </div>
-          <button id="declineBtn" class="dialogue-choice dialogue-decline"><span>다음에 하지.</span></button>
         </div>
       </div>
       <div id="shopPanel" hidden><h3>판매 물품</h3><div id="shopItems" class="inventory-grid"></div></div>
-      <div class="world-rest"><button id="restBtn" class="secondary world-button" title="다음 날로 넘어가기" aria-label="하룻밤 묵기 · 다음 날">하룻밤 묵기</button><p id="worldMessage" hidden class="world-message" role="status" aria-live="polite"></p></div>
+      <div class="world-rest"><button id="declineBtn" class="dialogue-choice dialogue-decline" hidden><span>다음에 하지.</span></button><button id="restBtn" class="secondary world-button" title="다음 날로 넘어가기" aria-label="하룻밤 묵기 · 다음 날">하룻밤 묵기</button><p id="worldMessage" hidden class="world-message" role="status" aria-live="polite"></p></div>
     </section>
   </div>
 </main>
@@ -88,7 +87,7 @@
     <section class="side-card"><div class="sec-head"><h3>점수표</h3><button class="text-button" id="rulesBtn">전체 규칙</button></div><div class="score-list"><div><span><i class="mini-face one">⚀</i> 1</span><strong>100</strong></div><div><span><i class="mini-face">⚄</i> 5</span><strong>50</strong></div><div><span>1 × 3</span><strong>1,000</strong></div><div><span>같은 눈 × 3</span><strong>눈 × 100</strong></div><div><span>같은 눈 × 4 / 5 / 6</span><strong>2 / 4 / 8배</strong></div><div><span>1–6 / 3쌍</span><strong>1,500</strong></div><div><span>트리플 2개</span><strong>2,500</strong></div></div></section>
   </aside></details>
 </main>
-<footer><span>잿불의 주사위</span><span>가상 동전 · 로컬 저장 · v0.6.4</span></footer>
+<footer><span>잿불의 주사위</span><span>가상 동전 · 로컬 저장 · v0.6.5</span></footer>
 </div>
 <div id="modalOverlay" class="overlay" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-header"><div><div class="overline" id="modalSub"></div><h2 id="modalTitle"></h2></div><button id="closeModal" class="close" aria-label="닫기">×</button></div><div id="modalBody"></div></section></div>
 <script src="core.js"></script>

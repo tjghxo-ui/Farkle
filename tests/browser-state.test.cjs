@@ -238,7 +238,7 @@ test('time scenery stays at reserved hour during negotiations, travel between lo
  assert.equal(b.els.get('worldIllustration').getAttribute('data-time'),'noon');
  b.run('goWorld("tavern");spendTime(()=>0)');
  assert.equal(b.els.get('dayTime').textContent,'정오');assert.equal(b.run('world.slot'),3);
- assert.equal(b.els.get('worldIllustration').getAttribute('data-scene'),'assets/scenes/tavern-day.webp');
+ assert.equal(b.els.get('worldIllustration').getAttribute('data-scene'),'assets/scenes/tavern-wide-day.webp');
  b.run('goWorld("shop")');assert.equal(b.els.get('worldIllustration').getAttribute('data-time'),'noon');
  b.run('goWorld("tavern");selectEncounterOffer("cash",5);openEncounter()');
  assert.equal(b.els.get('matchView').getAttribute('data-time'),'noon');assert.equal(b.run('state.sceneSlot'),2);
@@ -540,4 +540,22 @@ test('visual-novel layout is scoped to the tavern and restores correctly on relo
  const resumed=browser(b.storage);assert.equal(resumed.els.get('worldView').getAttribute('data-place'),'tavern');
  resumed.run('selectEncounterOffer("dice",0);openEncounter()');
  assert.equal(resumed.els.get('worldView').hidden,true);assert.equal(resumed.els.get('matchView').hidden,false);
+});
+
+test('full-screen tavern uses each wide scene and keeps the shared footer actions appropriate to the encounter',()=>{
+ let b=browser();b.run('goWorld("tavern")');
+ assert.equal(b.els.get('worldIllustration').getAttribute('data-scene'),'assets/scenes/tavern-wide-dawn.webp');
+ assert.equal(b.els.get('declineBtn').hidden,true);
+ b.run('spendTime(()=>0)');assert.equal(b.els.get('declineBtn').hidden,false);
+ b.els.get('declineBtn').click();assert.equal(b.els.get('declineBtn').hidden,true);
+ assert.equal(b.els.get('worldIllustration').getAttribute('data-scene'),'assets/scenes/tavern-wide-day.webp');
+ b.run('spendTime(()=>.99);goWorld("shop")');assert.equal(b.els.get('declineBtn').hidden,true);
+ b=browser(b.storage);assert.equal(b.els.get('declineBtn').hidden,true);
+ b.run('goWorld("tavern")');assert.equal(b.els.get('declineBtn').hidden,false);
+ b.els.get('declineBtn').click();b.run('spendTime(()=>0)');b.els.get('declineBtn').click();
+ assert.equal(b.els.get('worldIllustration').getAttribute('data-scene'),'assets/scenes/tavern-wide-dusk.webp');
+ for(let i=0;i<2;i++){b.run('spendTime(()=>0)');b.els.get('declineBtn').click()}
+ assert.equal(b.els.get('worldIllustration').getAttribute('data-scene'),'assets/scenes/tavern-wide-night.webp');
+ assert.equal(b.els.get('restBtn').hidden,false);assert.equal(b.els.get('meetBtn').hidden,true);
+ b.els.get('restBtn').click();assert.equal(b.els.get('worldView').getAttribute('data-place'),'village');
 });

@@ -208,76 +208,139 @@ main{max-width:1500px;margin:0 auto;padding:30px clamp(16px,4vw,60px);display:gr
 .settings-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
 .settings-actions .secondary{padding:9px 16px;border-radius:6px}
 
-/* v0.6.4 — the tavern becomes one illustrated visual-novel scene.
-   Both background layers use the same 75% vertical anchor: the painted
-   tabletop (at 75% of the source art) stays aligned with its foreground mask
-   when the 4:3 image is cropped into a wider, shallow frame. */
-.world-view[data-place="tavern"]{max-width:1460px;padding-top:15px}
-.world-view[data-place="tavern"] .world-top{gap:12px;margin-bottom:12px}
+/* v0.6.5 — an edge-to-edge visual novel scene inside the browser viewport.
+   Only the town/tavern view uses this mode; the battle and other places keep
+   their own layouts. Background and tabletop are aligned at 86.5% of the
+   new wide artwork, with the torso's edge concealed behind the dialogue. */
+body:has(#worldView[data-place="tavern"]:not([hidden])){min-height:100dvh;overflow:hidden}
+#app:has(#worldView[data-place="tavern"]:not([hidden])){
+ height:100dvh;min-height:100dvh;display:flex;flex-direction:column;
+}
+#app:has(#worldView[data-place="tavern"]:not([hidden]))>.header{
+ flex:none;min-height:62px;padding-block:7px;
+}
+#app:has(#worldView[data-place="tavern"]:not([hidden]))>footer{display:none}
+.world-view[data-place="tavern"]{
+ position:relative;flex:1 1 0;width:100%;max-width:none;min-height:0;
+ padding:0;margin:0;display:flex;flex-direction:column;overflow:hidden;
+}
+.world-view[data-place="tavern"] .world-top{
+ position:absolute;z-index:2;top:12px;left:clamp(14px,2.5vw,40px);right:clamp(14px,2.5vw,40px);
+ margin:0;gap:10px;align-items:flex-start;pointer-events:none;
+}
 .world-view[data-place="tavern"] .world-top .overline{display:none}
-.world-view[data-place="tavern"] .world-top h2{font-size:clamp(23px,3vw,34px);margin:0}
-.world-view[data-place="tavern"] .time-panel{width:250px;padding:7px 12px;box-shadow:none}
+.world-view[data-place="tavern"] .world-top h2{
+ font-size:clamp(20px,2.3vw,31px);margin:0;color:#f7e5c5;
+ text-shadow:0 2px 4px #110b07,0 1px 18px #110b07;
+}
+.world-view[data-place="tavern"] .time-panel{
+ width:225px;padding:6px 10px;border-color:#ac885b70;border-radius:6px;
+ background:#16120eb5;box-shadow:0 3px 12px #0004;backdrop-filter:blur(4px);
+}
 .world-view[data-place="tavern"] .time-panel .hour-slots{margin:5px 0}
-.world-view[data-place="tavern"] .time-panel .hour-dot{height:9px}
-.world-view[data-place="tavern"] .world-layout{display:block;position:relative;padding-bottom:5px}
-.world-view[data-place="tavern"] .world-illustration{width:100%;border-radius:10px;isolation:isolate}
-.world-view[data-place="tavern"] .world-art{
- aspect-ratio:auto;height:clamp(390px,58dvh,650px);
- background-size:cover;background-position:center 75%;
+.world-view[data-place="tavern"] .time-panel .hour-dot{height:8px}
+.world-view[data-place="tavern"] .world-layout{
+ flex:1 1 0;min-height:0;width:100%;position:relative;isolation:isolate;
+ display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+ padding:10px clamp(10px,2vw,32px) clamp(10px,2dvh,20px);
 }
-.world-view[data-place="tavern"] .tavern-foreground{background-size:cover;background-position:center 75%}
-.world-view[data-place="tavern"] .world-portrait{height:92%;bottom:5%}
-/* Keep the portrait's face free: only the lower tabletop is overlapped. */
+.world-view[data-place="tavern"] .world-illustration{
+ position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;box-shadow:none;
+ isolation:isolate;pointer-events:none;
+}
+.world-view[data-place="tavern"] .world-art,
+.world-view[data-place="tavern"] .tavern-foreground{
+ position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;
+ background-size:cover;background-position:center 86.5%;
+}
+.world-view[data-place="tavern"] .tavern-foreground{clip-path:inset(86.5% 0 0)}
+.world-view[data-place="tavern"] .world-portrait{
+ height:92%;max-height:960px;bottom:-3%;width:auto;aspect-ratio:1;
+ max-width:100%;object-fit:contain;object-position:center bottom;
+}
+/* Wide dialogue dock overlays the painting and sprite; it never reserves a
+   separate strip below the scene. The painting is subtly visible through it. */
 .world-view[data-place="tavern"] .world-panel{
- position:relative;z-index:1;width:min(94%,1080px);margin:-46px auto 0;
- padding:15px 20px 12px;
- border:1px solid #a18056;border-radius:8px;
- background:linear-gradient(135deg,#2d241cec,#1e1814f7);
- box-shadow:0 8px 30px #0008;backdrop-filter:blur(8px);
+ position:relative;z-index:1;width:min(94%,1200px);margin:0;
+ min-height:0;max-height:calc(100% - 90px);overflow:auto;scrollbar-width:thin;
+ padding:14px 20px 10px;
+ border:1px solid #b3916475;border-radius:8px;
+ background:linear-gradient(180deg,rgba(20,15,12,.79),rgba(13,10,9,.9));
+ box-shadow:0 6px 32px #0008;backdrop-filter:blur(5px);
+ display:flex;flex-direction:column;justify-content:space-between;
 }
-.world-view[data-place="tavern"] .encounter-card{
- padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible;
+.world-view[data-place="tavern"] .world-panel>*{flex:0 0 auto}
+.world-view[data-place="tavern"] .world-panel:has(#encounterCard:not([hidden])){
+ min-height:min(22%,240px);
 }
+.world-view[data-place="tavern"] .encounter-card{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
 .world-view[data-place="tavern"] .encounter-person{column-gap:9px;row-gap:3px}
 .world-view[data-place="tavern"] .encounter-person h3{color:#f0cf98;font-size:16px;letter-spacing:.02em}
 .world-view[data-place="tavern"] .encounter-person .encounter-info{
- margin:0 0 0 auto;color:#baa78e;font-size:12px;max-width:100%;overflow-wrap:anywhere
+ margin:0 0 0 auto;color:#d0bda3;font-size:12px;max-width:100%;overflow-wrap:anywhere
 }
 .world-view[data-place="tavern"] .encounter-card blockquote{
- margin:8px 0 12px;border:0;padding:0;background:none;
- color:#f5e4c7;font-size:clamp(16px,1.5vw,19px);line-height:1.55;font-style:normal;
+ margin:7px 0 11px;border:0;padding:0;background:none;
+ color:#f9e9d3;font-size:clamp(16px,1.5vw,20px);line-height:1.5;font-style:normal;
 }
 .world-view[data-place="tavern"] .encounter-card .dialogue-choices{
- display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:6px
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:4px;
 }
-.world-view[data-place="tavern"] .dialogue-choice{min-height:41px;padding:9px 12px;font-size:14px}
+.world-view[data-place="tavern"] .dialogue-choice{
+ min-height:37px;padding:7px 11px;font-size:14px;
+ border-color:#a781547d;background:rgba(68,47,30,.43);
+}
+.world-view[data-place="tavern"] .dialogue-choice:not(:disabled):hover,
+.world-view[data-place="tavern"] .dialogue-choice:focus-visible{
+ background:rgba(111,79,43,.83);border-color:#e0be85;
+}
 .world-view[data-place="tavern"] .dialogue-decline{
- margin-top:8px;width:auto;min-height:35px;border-color:transparent;background:transparent;
- color:#c4b295;padding:6px 9px
+ margin:0;width:auto;min-height:32px;border-color:transparent;background:transparent;
+ color:#dbccb7;padding:5px 9px;flex:none;
 }
-.world-view[data-place="tavern"] .dialogue-decline:hover{background:#4a3725;border-color:#806142}
-.world-view[data-place="tavern"] .offer-review{margin-top:8px;padding:10px 13px}
+.world-view[data-place="tavern"] .offer-review{
+ margin-top:6px;padding:9px 12px;background:rgba(48,33,22,.6);border-color:#977449a6;
+}
 .world-view[data-place="tavern"] .offer-summary{font-size:15px}
-.world-view[data-place="tavern"] .offer-assets{font-size:13px}
+.world-view[data-place="tavern"] .offer-assets{font-size:13px;margin-top:5px}
+.world-view[data-place="tavern"] .encounter-buttons{margin-top:8px}
 .world-view[data-place="tavern"] #tavernIntro{font-size:17px}
 .world-view[data-place="tavern"] #meetBtn{align-self:flex-start;min-width:210px}
 .world-view[data-place="tavern"] .world-rest{
- display:flex;align-items:center;justify-content:flex-end;gap:12px;
- margin-top:8px;padding-top:8px;border-top:1px solid #66503480
+ display:flex;align-items:center;justify-content:flex-end;gap:10px;
+ margin-top:8px;padding-top:7px;border-top:1px solid #97764a45;
 }
-.world-view[data-place="tavern"] .world-rest>button{width:auto;flex:none;padding:7px 17px;font-size:13px}
+.world-view[data-place="tavern"] .world-rest:not(:has(#declineBtn:not([hidden]))){border-top:0}
+.world-view[data-place="tavern"] .world-rest>#declineBtn{margin-right:auto}
+.world-view[data-place="tavern"] .world-rest>#restBtn{width:auto;flex:none;padding:6px 15px;font-size:13px}
 .world-view[data-place="tavern"] .world-message{margin:0 auto 0 0;order:-1;min-height:0}
+@media(min-width:1050px){
+ .world-view[data-place="tavern"] .encounter-card .dialogue-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-height:650px) and (min-width:761px){
+ .world-view[data-place="tavern"] .world-panel{padding:10px 15px 8px;max-height:55%}
+ .world-view[data-place="tavern"] .world-portrait{height:79%;bottom:15%}
+ .world-view[data-place="tavern"] .encounter-card blockquote{font-size:16px;margin:5px 0 7px}
+ .world-view[data-place="tavern"] .dialogue-choice{font-size:13px;min-height:33px;padding:5px 9px}
+ .world-view[data-place="tavern"] .world-rest{padding-top:4px;margin-top:4px}
+}
 @media(max-width:760px){
- .world-view[data-place="tavern"]{padding:12px 10px}
- .world-view[data-place="tavern"] .world-top{align-items:flex-start;flex-direction:row;flex-wrap:wrap;gap:8px}
- .world-view[data-place="tavern"] .time-panel{width:min(100%,250px)}
- .world-view[data-place="tavern"] .world-art{height:auto;aspect-ratio:4/3;background-size:100% 100%;background-position:center}
- .world-view[data-place="tavern"] .tavern-foreground{background-size:100% 100%;background-position:center}
- .world-view[data-place="tavern"] .world-portrait{height:83%;bottom:13%}
- .world-view[data-place="tavern"] .world-panel{width:calc(100% - 12px);margin-top:-22px;padding:13px}
+ .world-view[data-place="tavern"] .world-top{top:8px;left:9px;right:9px;flex-direction:row;flex-wrap:wrap;gap:5px}
+ .world-view[data-place="tavern"] .world-top h2{font-size:18px}
+ .world-view[data-place="tavern"] .time-panel{width:min(100%,175px)}
+ .world-view[data-place="tavern"] .time-panel .time-row strong{font-size:14px}
+ .world-view[data-place="tavern"] .time-panel .time-row{font-size:12px}
+ .world-view[data-place="tavern"] .world-layout{padding:8px}
+ .world-view[data-place="tavern"] .world-portrait{height:78%;bottom:18%;max-width:100%}
+ .world-view[data-place="tavern"] .world-panel{width:100%;max-height:58%;padding:11px 12px 8px}
  .world-view[data-place="tavern"] .encounter-person .encounter-info{flex-basis:100%;margin:1px 0 0}
  .world-view[data-place="tavern"] .encounter-card .dialogue-choices{grid-template-columns:minmax(0,1fr)}
- .world-view[data-place="tavern"] .dialogue-choice{font-size:13px;min-height:42px}
+ .world-view[data-place="tavern"] .dialogue-choice{font-size:13px;min-height:37px}
  .world-view[data-place="tavern"] .world-rest{flex-wrap:wrap}
  .world-view[data-place="tavern"] .world-message{flex-basis:100%}
+}
+/* Tiny landscape windows keep all options reachable inside the dock. */
+@media(max-height:420px){
+ .world-view[data-place="tavern"] .world-top .time-row.sub{display:none}
+ .world-view[data-place="tavern"] .world-panel{max-height:72%;min-height:0}
 }

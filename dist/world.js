@@ -10,10 +10,10 @@
  // The reservation spends one time slot immediately; the scene remains at the
  // hour of that encounter until it is completed or declined.
  function sceneSlot(w){return Number.isInteger(w.encounter?.slot)?w.encounter.slot:w.slot;}
- function sceneFor(place,slot){
+ function sceneFor(place,slot,wide=false){
   const i=Math.max(0,Math.min(SLOTS,Number.isInteger(slot)?slot:0));
   const location=['village','tavern','shop'].includes(place)?place:'village';
-  return {slot:i,time:TIMES[i]||'밤',light:LIGHTS[i],image:'assets/scenes/'+location+'-'+SCENES[i]+'.webp'};
+  return {slot:i,time:TIMES[i]||'밤',light:LIGHTS[i],image:'assets/scenes/'+location+(wide&&location==='tavern'?'-wide':'')+'-'+SCENES[i]+'.webp'};
  }
 
  const NPCS={

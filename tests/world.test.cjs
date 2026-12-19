@@ -63,3 +63,23 @@ test('five encounters are unique even with identical RNG values; declines count 
   W.rest(w);assert.equal(W.meet(w,()=>r).npcId,ids[0]);
  }
 });
+
+test('four distinct high-resolution wide tavern images cover the six time slots without changing other places or battle assets',()=>{
+ const {readFileSync}=require('node:fs'),{resolve}=require('node:path'),{createHash}=require('node:crypto');
+ const assets=new Map();
+ for(let i=0;i<=W.SLOTS;i++){
+  const wide=W.sceneFor('tavern',i,true),original=W.sceneFor('tavern',i);
+  assert.equal(wide.time,original.time);assert.equal(wide.light,original.light);
+  assert.equal(wide.image,original.image.replace('tavern-','tavern-wide-'));
+  assert.deepEqual(W.sceneFor('shop',i,true),W.sceneFor('shop',i));
+  assert.deepEqual(W.sceneFor('village',i,true),W.sceneFor('village',i));
+  const asset=readFileSync(resolve(__dirname,'../dist',wide.image));
+  assert.equal(asset.subarray(0,4).toString(),'RIFF');assert.equal(asset.subarray(8,12).toString(),'WEBP');
+  assert.equal(asset.subarray(12,16).toString(),'VP8 ');
+  assert.deepEqual([...asset.subarray(23,26)],[0x9d,0x01,0x2a]);
+  const width=asset.readUInt16LE(26)&0x3fff,height=asset.readUInt16LE(28)&0x3fff;
+  assert.ok(width>=1600&&height>=900&&width/height>1.76&&width/height<1.8);
+  assets.set(wide.image,createHash('sha256').update(asset).digest('hex'));
+ }
+ assert.equal(assets.size,4);assert.equal(new Set(assets.values()).size,4);
+});
