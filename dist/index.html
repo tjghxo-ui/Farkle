@@ -68,8 +68,8 @@
       </section>
     </div>
     <div class="actions">
-      <div class="utility"><button id="autoBtn" class="secondary" disabled>점수 자동 선택</button><button id="tokenBtn" class="secondary token-btn" disabled>✦ 징표 사용</button></div>
-      <div class="main-actions"><button id="rollBtn" class="primary">대결 시작</button><button id="bankBtn" class="bank" disabled>점수 확정</button></div>
+      <div class="utility"><button id="autoBtn" data-shortcut="A" aria-keyshortcuts="A" class="secondary" disabled>점수 자동 선택</button><button id="tokenBtn" data-shortcut="Q" aria-keyshortcuts="Q" class="secondary token-btn" disabled>✦ 징표 사용</button></div>
+      <div class="main-actions"><button id="rollBtn" data-shortcut="Space" aria-keyshortcuts="Space" class="primary">대결 시작</button><button id="bankBtn" data-shortcut="Enter" aria-keyshortcuts="Enter" class="bank" disabled>점수 확정</button></div>
     </div>
     <div class="turn-hint" id="hint" aria-live="polite">판돈을 선택한 뒤 대결을 시작하세요. 실제 결제나 현금 거래는 없습니다.</div>
   </section>
@@ -82,7 +82,7 @@
     <section class="side-card ledger"><div class="sec-head"><h3>대결 기록</h3><span class="side-sub" id="record">0승 0패</span></div><div id="history" class="history"></div></section>
   </aside>
 </main>
-<footer><span>잿불의 주사위</span><span>가상 동전 · 로컬 저장 · v0.3.2</span></footer>
+<footer><span>잿불의 주사위</span><span>가상 동전 · 로컬 저장 · v0.3.3</span></footer>
 </div>
 <div id="modalOverlay" class="overlay" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-header"><div><div class="overline" id="modalSub"></div><h2 id="modalTitle"></h2></div><button id="closeModal" class="close" aria-label="닫기">×</button></div><div id="modalBody"></div></section></div>
 <script src="core.js"></script>

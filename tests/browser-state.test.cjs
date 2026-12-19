@@ -17,17 +17,18 @@ class Element {
 function browser(storage=new Map()){
  const els=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],new Element()]));
  els.get('mode').value='cash';els.get('stake').value='25';
- const timers=[];
+ const timers=[],listeners=new Map();
  const document={
   getElementById:id=>{assert.ok(els.has(id),'Missing HTML id '+id);return els.get(id)},
   createElement:()=>new Element(),
   querySelectorAll:()=>['tableNav','collectionNav','shopNav','rulesNav'].map(id=>els.get(id)),
-  addEventListener(){},documentElement:new Element()
+  addEventListener(name,fn){const callbacks=listeners.get(name)||[];callbacks.push(fn);listeners.set(name,callbacks)},documentElement:new Element()
  };
  const ctx=vm.createContext({document,window:{},FarkleCore:require('../dist/core.js'),BramfieldWorld:require('../dist/world.js'),localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setTimeout:fn=>{timers.push(fn);return timers.length;}});
  vm.runInContext(source,ctx);
  const run=code=>vm.runInContext(code,ctx);
- return {run,els,storage,timers};
+ const key=(key,opts={})=>{const event={key,target:{tagName:"BODY"},defaultPrevented:false,preventDefault(){this.defaultPrevented=true},...opts};for(const fn of listeners.get("keydown")||[])fn(event);return event.defaultPrevented};
+ return {run,els,storage,timers,key};
 }
 function encounter(b,which='felix'){
  const roll={oswin:0,toby:.37,edmund:.50,marta:.56,elsie:.7,felix:.99}[which];
@@ -139,4 +140,55 @@ test('each NPC has its own named WebP asset and matching illustration throughout
   assert.equal(after.els.get('matchPortrait').getAttribute('src'),path);
  }
  assert.equal(hashes.size,6);
+});
+
+
+function keyboardChoice(b,values=[1,5,2,3]){
+ b.run('state.phase="choosing";state.side="player";state.dice='+JSON.stringify(values.map((value,i)=>({type:'bone',value,rot:0,key:i})))+';state.selection.clear();redraw()');
+}
+test('number keys select and deselect current positions; auto select and Enter bank one valid combination',()=>{
+ const b=browser();encounter(b,'oswin');assert.equal(b.key(' '),true);assert.equal(b.run('state.phase'),'ready');
+ keyboardChoice(b);
+ assert.equal(b.els.get('diceArea').children[0].getAttribute('aria-keyshortcuts'),'1');
+ b.key('1');assert.equal(b.run('JSON.stringify([...state.selection])'),'[0]');
+ b.key('1',{repeat:true});assert.equal(b.run('state.selection.size'),1);
+ b.key('1');assert.equal(b.run('state.selection.size'),0);
+ b.key('6');assert.equal(b.run('state.selection.size'),0);
+ b.key('3');assert.equal(b.els.get('bankBtn').disabled,true);
+ b.key('Enter');assert.equal(b.run('state.phase'),'choosing');assert.equal(b.run('state.scores.player'),0);
+ b.key('ㅁ',{code:'KeyA'});assert.equal(b.run('selectScore()'),150);
+ b.key('Enter');assert.equal(b.run('state.phase'),'banked');assert.equal(b.run('state.scores.player'),150);
+ b.key('Enter');assert.equal(b.run('state.scores.player'),150);
+});
+test('Space keeps selected dice and rolls only remaining ones; keyboard input is blocked while rolling',()=>{
+ const b=browser();encounter(b,'oswin');b.key(' ');keyboardChoice(b);
+ b.key('1');b.key(' ');assert.equal(b.run('state.phase'),'rolling');
+ assert.equal(b.run('state.points'),100);assert.equal(b.run('state.held.length'),1);assert.equal(b.run('state.pendingDice.length'),3);
+ const outcome=b.run('JSON.stringify(state.pendingDice)');b.key(' ');b.key('a');b.key('1');
+ assert.equal(b.run('JSON.stringify(state.pendingDice)'),outcome);assert.equal(b.run('state.points'),100);
+});
+test('Q uses an eligible badge only once; game keys do not act on modal, form, outside match, AI or modifier inputs',()=>{
+ const b=browser();
+ assert.equal(b.key(' '),false);assert.equal(b.run('world.slot'),0);
+ encounter(b,'felix');gear(b);
+ assert.equal(b.key(' ',{target:{tagName:'SELECT'}}),false);assert.equal(b.run('state.phase'),'lobby');
+ b.key(' ');assert.equal(b.run('state.phase'),'ready');
+ b.key('q',{ctrlKey:true});assert.equal(b.run('state.tokenUsed.player'),false);
+ b.run('openModal("rules")');assert.equal(b.key('q'),false);assert.equal(b.run('state.tokenUsed.player'),false);
+ b.key('Escape');assert.equal(b.run('modalType'),null);
+ b.key('ㅂ',{code:'KeyQ'});assert.equal(b.run('state.tokenUsed.player'),true);assert.equal(b.run('state.armed.player'),'retry');
+ b.key('q');assert.equal(b.run('state.armed.player'),'retry');
+ keyboardChoice(b);b.key('1',{target:{tagName:'INPUT'}});assert.equal(b.run('state.selection.size'),0);
+ b.run('state.side="ai";state.phase="ai-choice";redraw()');b.key('1');b.key('a');b.key('Enter');b.key(' ');
+ assert.equal(b.run('state.phase'),'ai-choice');assert.equal(b.run('state.selection.size'),0);assert.equal(b.run('state.scores.ai'),0);
+});
+test('contact sounds are brief, non-clipping, decay quickly and differ between pickup and release',()=>{
+ const b=browser();
+ const select=b.run('Array.from(contactSamples(44100,"select",()=>.77))');
+ const release=b.run('Array.from(contactSamples(44100,"release",()=>.77))');
+ const peak=x=>Math.max(...x.map(Math.abs));
+ assert.ok(select.length/44100<.08);assert.ok(release.length/44100<.09);
+ assert.ok(peak(select)>.05&&peak(select)<1);assert.ok(peak(release)>.05&&peak(release)<1);
+ assert.ok(peak(select.slice(-400))<.02);assert.ok(peak(release.slice(-400))<.02);
+ assert.notEqual(select[100],release[100]);
 });

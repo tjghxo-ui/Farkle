@@ -120,14 +120,38 @@ function target(){return state.terms&&state.phase!=='lobby'&&state.phase!=='done
 function equippedBadge(side){return state.terms&&state.phase!=='lobby'&&state.phase!=='done'?state.terms.badges[side]:(side==='player'?profile.token:profile.rival.token);}
 
 let audio;
+// A short dry contact transient: filtered noise plus rapidly damped, inharmonic
+// resonances. No sustained pitch or frequency sweep like the old UI beep.
+function contactSamples(rate,type,rng=Math.random){
+ const releasing=type==='release',seconds=releasing?.074:.058;
+ const samples=new Float32Array(Math.max(1,Math.round(rate*seconds)));
+ const base=(releasing?470:720)*(.92+rng()*.16);
+ const smoothing=1-Math.exp(-2*Math.PI*(releasing?2200:3400)/rate);
+ let noise=0;
+ for(let i=0;i<samples.length;i++){
+  const t=i/rate,attack=Math.min(1,t/.0007);
+  noise+=smoothing*((rng()*2-1)-noise);
+  const strike=.55*noise*Math.exp(-t/.0048);
+  const body=.34*Math.sin(2*Math.PI*base*t)*Math.exp(-t/.009);
+  const edge=.18*Math.sin(2*Math.PI*base*2.17*t)*Math.exp(-t/.0035);
+  const surface=(releasing?.08:.025)*noise*Math.exp(-t/.018);
+  samples[i]=attack*(strike+body+edge+surface);
+ }
+ return samples;
+}
 function sound(type='clack'){
  if(!profile.sound)return;
  try{
   audio??=new (window.AudioContext||window.webkitAudioContext)();
   if(audio.state==='suspended')audio.resume().catch(()=>{});
   const n=audio.currentTime;
-  if(type==='select'){
-   let osc=audio.createOscillator(),g=audio.createGain();osc.type='triangle';osc.frequency.setValueAtTime(460,n);osc.frequency.exponentialRampToValueAtTime(185,n+.055);g.gain.setValueAtTime(.065,n);g.gain.exponentialRampToValueAtTime(.001,n+.08);osc.connect(g).connect(audio.destination);osc.start(n);osc.stop(n+.09);return;
+  if(type==='select'||type==='release'||type==='ui'){
+   const samples=contactSamples(audio.sampleRate,type);
+   const buf=audio.createBuffer(1,samples.length,audio.sampleRate);
+   buf.getChannelData(0).set(samples);
+   const src=audio.createBufferSource(),gain=audio.createGain();
+   src.buffer=buf;gain.gain.value=type==='release'?.16:type==='ui'?.11:.22;
+   src.connect(gain).connect(audio.destination);src.start(n);return;
   }
   let hit=type==='shake'?7:5;
   for(let i=0;i<hit;i++){const t=n+i*(type==='shake'?.073:.066)+Math.random()*.025,d=.035+Math.random()*.035;let buf=audio.createBuffer(1,Math.round(audio.sampleRate*d),audio.sampleRate);let a=buf.getChannelData(0);for(let k=0;k<a.length;k++)a[k]=(Math.random()*2-1)*Math.exp(-6*k/a.length);let src=audio.createBufferSource();src.buffer=buf;let filter=audio.createBiquadFilter();filter.type='bandpass';filter.frequency.value=type==='shake'?1000+Math.random()*1500:500+Math.random()*1300;filter.Q.value=.8;let gain=audio.createGain();gain.gain.value=type==='shake'?.11:.18;src.connect(filter).connect(gain).connect(audio.destination);src.start(t);}
@@ -142,12 +166,14 @@ function cubeNode(type,value,opts={}){
  let el=document.createElement(opts.click?'button':'div');if(opts.click){el.type='button';el.classList.add('clickable')}
  el.classList.add('dice-slot','die-'+type);
  el.style.setProperty('--orientation',orientation[value]);el.style.setProperty('--rot',(opts.rot??0)+'deg');
- el.setAttribute('aria-label',TYPES[type].name+' '+value+(opts.selected?' 선택됨':''));
+ el.setAttribute('aria-label',(opts.keyIndex!=null?opts.keyIndex+'번 ':'')+TYPES[type].name+' '+value+(opts.selected?' 선택됨':''));
  el.title=TYPES[type].name+' · '+value;
  if(opts.click){el.setAttribute('aria-pressed',!!opts.selected);el.addEventListener('click',opts.click)}
  if(opts.selected)el.classList.add('selected');
  if(opts.rolling){el.classList.add('rolling');el.style.setProperty('--delay',(opts.delay||0)+'ms');el.style.setProperty('--startx',(opts.startx||0)+'px')}
- let cube=document.createElement('div');cube.className='cube';for(let i=1;i<=6;i++){let face=document.createElement('div');face.className='face face'+i;for(let p=0;p<9;p++){let pip=document.createElement('div');pip.className='pip'+(pipPos[i].includes(p)?' on':'');face.append(pip)}cube.append(face)}el.append(cube);return el;
+ let cube=document.createElement('div');cube.className='cube';for(let i=1;i<=6;i++){let face=document.createElement('div');face.className='face face'+i;for(let p=0;p<9;p++){let pip=document.createElement('div');pip.className='pip'+(pipPos[i].includes(p)?' on':'');face.append(pip)}cube.append(face)}el.append(cube);
+ if(opts.keyIndex!=null){const key=document.createElement('kbd');key.className='dice-hotkey';key.textContent=String(opts.keyIndex);key.setAttribute('aria-hidden','true');el.setAttribute('aria-keyshortcuts',String(opts.keyIndex));el.append(key)}
+ return el;
 }
 function getDeck(side=state.side){return state.terms&&state.phase!=='lobby'&&state.phase!=='done'?state.terms.decks[side]:(side==='player'?profile.deck:profile.rival.deck);}
 function diceFor(types){return types.map((type,i)=>({type,value:rollValue(type),rot:Math.round((Math.random()-.5)*24),key:i}))}
@@ -156,10 +182,16 @@ function log(msg,kind=''){state.logs.unshift({msg,kind});state.logs=state.logs.s
 function notice(msg,kind=''){state.message=msg;state.messageKind=kind;let e=$('notice');e.textContent=msg;e.className='notice '+kind}
 function selectScore(){return scoring([...state.selection].map(i=>state.dice[i].value))}
 function canSelect(){return state.phase==='choosing'&&state.side==='player'}
+function toggleDie(index){
+ if(!inMatchView||modalType||!canSelect()||!Number.isInteger(index)||index<0||index>=state.dice.length)return false;
+ const removing=state.selection.has(index);
+ if(removing)state.selection.delete(index);else state.selection.add(index);
+ sound(removing?'release':'select');redraw();return true;
+}
 function renderDice(rolling=false,only=null){
  let area=$('diceArea');area.innerHTML='';
  let ds=state.dice.length?state.dice:(state.phase==='lobby'?profile.deck.map((type,i)=>({type,value:[1,2,3,4,5,6][i],rot:[-9,6,-5,10,-10,4][i]})):[]);
- ds.forEach((d,i)=>{let clickable=canSelect();let node=cubeNode(d.type,d.value,{rot:d.rot,selected:state.selection.has(i),click:clickable?()=>{if(!canSelect())return;if(state.selection.has(i))state.selection.delete(i);else state.selection.add(i);sound('select');redraw()}:null,rolling:rolling&&(only===null||only===i),delay:only===null?i*55:0,startx:(ds.length/2-i)*38});area.append(node)});
+ ds.forEach((d,i)=>{let clickable=canSelect();let node=cubeNode(d.type,d.value,{rot:d.rot,selected:state.selection.has(i),click:clickable?()=>toggleDie(i):null,keyIndex:clickable?i+1:null,rolling:rolling&&(only===null||only===i),delay:only===null?i*55:0,startx:(ds.length/2-i)*38});area.append(node)});
  let h=$('heldArea');h.innerHTML='';for(const d of state.held)h.append(cubeNode(d.type,d.value));for(let i=state.held.length;i<6;i++){let e=document.createElement('div');e.className='held-placeholder';h.append(e)}
 }
 function renderHistory(){const h=$('history');h.replaceChildren();if(!state.logs.length){const d=document.createElement('div');d.textContent='아직 대결 기록이 없습니다.';h.append(d);return;}for(let x of state.logs){let e=document.createElement('div');e.textContent=x.msg;e.className=x.kind;h.append(e)}}
@@ -214,7 +246,8 @@ function renderUI(){
  $('tokenBtn').disabled=!token||state.tokenUsed.player||state.side!=='player'||(rerollBadge(tokenId)?!(choosing&&selected===1):!(ready||choosing));
  $('tokenBtn').textContent=!token?'징표 없음':state.armed.player?'✦ 활성화됨':state.tokenUsed.player?'✦ 사용 완료':'✦ 징표 사용';$('tokenBtn').title=token?.desc||'장착된 징표가 없습니다.';
  $('record').textContent=profile.wins+'승 '+profile.losses+'패';$('leaveMatch').disabled=!lobby;
- let hint=lobby?(currentModes().length?'대결 유형과 판돈을 선택하세요.':'가능한 내기가 없습니다. 소지품 또는 판돈을 확인하세요.'):state.phase==='prize'?'획득할 특수 주사위를 선택하세요.':state.side==='ai'?(state.scores.player>=state.terms.target?'동일 턴을 위한 '+rivalName()+'의 응수 차례입니다.':rivalName()+'(이)가 차례를 진행하고 있습니다.'):state.phase==='banked'?'점수를 확정했습니다.':ready?'주사위 6개를 던져 차례를 시작하세요.':choosing?(selected?(valid?'선택한 주사위를 확정하거나 보관하고 남은 주사위를 다시 던지세요.':'선택한 주사위 전부가 점수 조합을 이루어야 합니다.'):'점수가 되는 주사위를 클릭해 선택하세요.'):'주사위가 멈출 때까지 기다려 주세요.';
+ let hint=lobby?(currentModes().length?'대결 유형과 판돈을 선택하세요.':'가능한 내기가 없습니다. 소지품 또는 판돈을 확인하세요.'):state.phase==='prize'?'획득할 특수 주사위를 선택하세요.':state.side==='ai'?(state.scores.player>=state.terms.target?'동일 턴을 위한 '+rivalName()+'의 응수 차례입니다.':rivalName()+'(이)가 차례를 진행하고 있습니다.'):state.phase==='banked'?'점수를 확정했습니다.':ready?'Space로 주사위를 던져 차례를 시작하세요.':choosing?(selected?(valid?'선택한 주사위를 확정하거나 보관하고 남은 주사위를 다시 던지세요.':'선택한 주사위 전부가 점수 조합을 이루어야 합니다.'):'점수가 되는 주사위를 클릭하거나 숫자 1~6으로 선택하세요.'):'주사위가 멈출 때까지 기다려 주세요.';
+ if(choosing)hint+=' · Space 다시 던지기 / Enter 점수 확정';
  if(state.armed.player)hint+=' · '+TOKENS[state.armed.player].name+' 활성화 중';
  $('hint').textContent=hint;
 }
@@ -358,20 +391,44 @@ $('rollBtn').onclick=()=>{
  if(state.phase==='ready'&&state.side==='player')return roll([...getDeck('player')]);
  if(canSelect()){let x=commitSelection();if(x)roll(x.remains)}
 };
-$('autoBtn').onclick=()=>{if(!canSelect())return;let best=legalChoices(state.dice)[0];if(best){state.selection=new Set(best.indexes);sound('select');redraw()}};
+$('autoBtn').onclick=()=>{
+ if(!canSelect())return;const best=legalChoices(state.dice)[0];
+ if(best&&(best.indexes.length!==state.selection.size||best.indexes.some(i=>!state.selection.has(i)))){
+  state.selection=new Set(best.indexes);sound('select');redraw()
+ }
+};
 $('bankBtn').onclick=()=>{if(!canSelect())return;let x=commitSelection();if(x)bank()};
 $('tokenBtn').onclick=()=>{
  if($('tokenBtn').disabled)return;
  let token=equippedBadge('player');state.tokenUsed.player=true;
  if(rerollBadge(token)){let idx=[...state.selection][0];log(TOKENS[token].name+' 사용','good');roll(null,idx)}
  else{state.armed.player=token;notice(TOKENS[token].name+' 활성화','good');log(TOKENS[token].name+' 활성화','good');redraw()}
- sound('select')
+ sound('ui')
 };
 $('mode').onchange=()=>{renderUI();notice('대결 조건을 선택하세요.');};
 $('stake').onchange=()=>{renderUI();notice('대결 조건을 선택하세요.');};
 
-$('soundBtn').onclick=()=>{profile.sound=!profile.sound;save();renderUI();sound('select')};
+$('soundBtn').onclick=()=>{profile.sound=!profile.sound;save();renderUI();sound('ui')};
 let modalType=null;
+// Same handlers as mouse controls; never bypass state/score/badge validation.
+function handleMatchKey(e){
+ if(!inMatchView||modalType||e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
+ const target=e.target,tag=target?.tagName?.toUpperCase();
+ if(['INPUT','SELECT','TEXTAREA','OPTION'].includes(tag)||target?.isContentEditable||target?.closest?.('[contenteditable="true"]'))return;
+ // Keep native keyboard navigation on links and buttons outside gameplay.
+ if((tag==='BUTTON'||tag==='A')&&!target.closest?.('#diceArea, .actions'))return;
+ // Physical A/Q positions also work with the Korean keyboard layout.
+ const key=e.code==='KeyA'?'a':e.code==='KeyQ'?'q':e.key?.toLowerCase();
+ const digit=/^[1-6]$/.test(key);
+ const id=({' ':'rollBtn',enter:'bankBtn',a:'autoBtn',q:'tokenBtn'})[key];
+ if(!digit&&!id)return;
+ // Consume recognized in-match keys even if disabled; no held-key repeat or
+ // default button activation can accidentally trigger an action.
+ e.preventDefault();
+ if(e.repeat)return;
+ if(digit){if(canSelect())toggleDie(Number(key)-1);return}
+ const control=$(id);if(!control.disabled)control.onclick();
+}
 function equipCounts(){const counts={};for(let t of profile.deck)counts[t]=(counts[t]||0)+1;return counts}
 function unlocked(){return state.phase==='lobby'||state.phase==='done'}
 function modalHeader(title,sub){$('modalTitle').textContent=title;$('modalSub').textContent=sub}
@@ -412,7 +469,7 @@ function openModal(type,data={}){
   let heading=document.createElement('h3');heading.textContent='징표 · 한 판에 한 번';body.append(heading);let tokens=div('inventory-grid');for(let id of new Set(profile.tokens))tokens.append(tokenCard(id,false));if(!profile.tokens.length)tokens.append(div('item-detail','보유 징표 없음 · 상인에게서 구매할 수 있습니다.'));body.append(tokens);
  }else if(type==='shop'){closeModal();goWorld('shop');return;
  }else if(type==='rules'){
-  modalHeader('파클 규칙','HOW TO PLAY');body.innerHTML='<p>주사위 6개로 시작합니다. 점수가 되는 눈을 하나 이상 골라 보관하고, 남은 주사위를 다시 던지거나 현재 차례의 점수를 확정할 수 있습니다.</p><p><strong>파클:</strong> 새로 던진 주사위에서 점수가 되는 눈이 하나도 없으면 이번 차례의 모든 점수를 잃고 차례가 넘어갑니다. 이미 확정한 점수는 잃지 않습니다.</p><p><strong>뜨거운 주사위:</strong> 6개를 모두 점수 조합에 사용하면 6개를 다시 굴릴 수 있습니다. 점수 확정을 선택하는 것도 가능합니다.</p><p><strong>승리:</strong> 목표 점수는 내기 조건에 따라 달라집니다. 양측이 같은 횟수의 차례를 마쳤을 때만 판정하며, 목표 점수에 도달한 라운드 종료 시 더 높은 점수가 승리합니다. 동점이면 연장전을 반복합니다.</p><p><strong>내기:</strong> 동전 내기는 판돈을, 특수 주사위 내기는 패자의 장착 특수 주사위 중 1개를, 징표 내기는 패자가 장착한 일반 징표를 승자가 획득합니다. 연습 승리 시 5동전을 받습니다.</p><h3>점수 조합</h3><div class="rule-list"><div><span>1 하나</span><strong>100점</strong></div><div><span>5 하나</span><strong>50점</strong></div><div><span>1 세 개</span><strong>1,000점</strong></div><div><span>같은 눈 세 개</span><strong>눈 × 100점</strong></div><div><span>같은 눈 4개</span><strong>트리플 × 2</strong></div><div><span>같은 눈 5개</span><strong>트리플 × 4</strong></div><div><span>같은 눈 6개</span><strong>트리플 × 8</strong></div><div><span>1–6 스트레이트</span><strong>1,500점</strong></div><div><span>세 쌍 (서로 다른 눈)</span><strong>1,500점</strong></div><div><span>트리플 2개</span><strong>2,500점</strong></div></div><p>선택한 주사위는 모두 조합을 구성해야 합니다. 예를 들어 1, 5, 2를 한꺼번에 선택할 수 없지만 1과 5만 선택하면 150점입니다. 특수 주사위의 확률은 주사위함에서 확인할 수 있고, 장착한 징표는 한 판에 한 번 쓸 수 있습니다.</p>';
+  modalHeader('파클 규칙','HOW TO PLAY');body.innerHTML='<p>주사위 6개로 시작합니다. 점수가 되는 눈을 하나 이상 골라 보관하고, 남은 주사위를 다시 던지거나 현재 차례의 점수를 확정할 수 있습니다.</p><p><strong>파클:</strong> 새로 던진 주사위에서 점수가 되는 눈이 하나도 없으면 이번 차례의 모든 점수를 잃고 차례가 넘어갑니다. 이미 확정한 점수는 잃지 않습니다.</p><p><strong>뜨거운 주사위:</strong> 6개를 모두 점수 조합에 사용하면 6개를 다시 굴릴 수 있습니다. 점수 확정을 선택하는 것도 가능합니다.</p><p><strong>승리:</strong> 목표 점수는 내기 조건에 따라 달라집니다. 양측이 같은 횟수의 차례를 마쳤을 때만 판정하며, 목표 점수에 도달한 라운드 종료 시 더 높은 점수가 승리합니다. 동점이면 연장전을 반복합니다.</p><p><strong>내기:</strong> 동전 내기는 판돈을, 특수 주사위 내기는 패자의 장착 특수 주사위 중 1개를, 징표 내기는 패자가 장착한 일반 징표를 승자가 획득합니다. 연습 승리 시 5동전을 받습니다.</p><h3>점수 조합</h3><div class="rule-list"><div><span>1 하나</span><strong>100점</strong></div><div><span>5 하나</span><strong>50점</strong></div><div><span>1 세 개</span><strong>1,000점</strong></div><div><span>같은 눈 세 개</span><strong>눈 × 100점</strong></div><div><span>같은 눈 4개</span><strong>트리플 × 2</strong></div><div><span>같은 눈 5개</span><strong>트리플 × 4</strong></div><div><span>같은 눈 6개</span><strong>트리플 × 8</strong></div><div><span>1–6 스트레이트</span><strong>1,500점</strong></div><div><span>세 쌍 (서로 다른 눈)</span><strong>1,500점</strong></div><div><span>트리플 2개</span><strong>2,500점</strong></div></div><p>선택한 주사위는 모두 조합을 구성해야 합니다. 예를 들어 1, 5, 2를 한꺼번에 선택할 수 없지만 1과 5만 선택하면 150점입니다. 특수 주사위의 확률은 주사위함에서 확인할 수 있고, 장착한 징표는 한 판에 한 번 쓸 수 있습니다.</p><h3>단축키</h3><div class="rule-list"><div><span>왼쪽부터 주사위 선택</span><strong>1–6</strong></div><div><span>던지기 / 보관 후 다시 던지기</span><strong>Space</strong></div><div><span>점수 확정</span><strong>Enter</strong></div><div><span>점수 자동 선택</span><strong>A</strong></div><div><span>징표 사용</span><strong>Q</strong></div></div>';
  }else if(type==='prize'){
   modalHeader('승리 · 주사위 선택','PRIZE');body.append(div('item-detail',rivalName()+'(이)가 이번 대결에 장착한 특수 주사위 중 하나를 선택하세요.'));
   const grid=div('inventory-grid');
@@ -484,7 +541,7 @@ function purchase(id){
  if(!unlocked()||world.place!=='shop')return;
  try{World.buy(world,profile,id);worldMessage((TYPES[id]||TOKENS[id]).name+' 구매 완료.','good');renderWorld();renderLoadout()}catch(e){worldMessage(e.message,'bad')}
 }
-$('tableNav').onclick=()=>goWorld('tavern');$('worldNav').onclick=()=>goWorld('village');$('collectionNav').onclick=()=>openModal('collection');$('deckBtn').onclick=()=>openModal('collection');$('shopNav').onclick=()=>goWorld('shop');$('rulesNav').onclick=()=>openModal('rules');$('rulesBtn').onclick=()=>openModal('rules');$('closeModal').onclick=closeModal;$('modalOverlay').onclick=e=>{if(e.target===$('modalOverlay'))closeModal()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modalType)closeModal()});
+$('tableNav').onclick=()=>goWorld('tavern');$('worldNav').onclick=()=>goWorld('village');$('collectionNav').onclick=()=>openModal('collection');$('deckBtn').onclick=()=>openModal('collection');$('shopNav').onclick=()=>goWorld('shop');$('rulesNav').onclick=()=>openModal('rules');$('rulesBtn').onclick=()=>openModal('rules');$('closeModal').onclick=closeModal;$('modalOverlay').onclick=e=>{if(e.target===$('modalOverlay'))closeModal()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modalType){e.preventDefault();closeModal();return}handleMatchKey(e)});
 $('visitTavern').onclick=()=>goWorld('tavern');$('visitShop').onclick=()=>goWorld('shop');
 $('meetBtn').onclick=()=>spendTime();$('challengeBtn').onclick=openEncounter;
 $('declineBtn').onclick=()=>{try{World.decline(world);worldMessage('다음 손님을 기다릴 수 있습니다.');renderWorld()}catch(e){worldMessage(e.message,'bad')}};
