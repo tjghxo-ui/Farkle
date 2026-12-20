@@ -16,10 +16,11 @@
     }
     if (mode === 'dice') return 4000;
     if (mode === 'badge') return 5000;
+    if (mode === 'special-badge') return 10000;
     if (mode === 'dice-all') return 6000;
     throw new Error('지원하지 않는 대결 유형입니다.');
   }
-  function makeTerms(player, rival, mode, stake, tokenCatalog, allowAll=false) {
+  function makeTerms(player, rival, mode, stake, tokenCatalog, allowAll=false, specialOffer=null) {
     if (mode === 'dice-all' && !allowAll) throw new Error('전체 주사위 내기는 특별 이벤트 전용입니다.');
     const decks = {player:[...player.deck], ai:[...rival.deck]};
     const badges = {player:player.token || null, ai:rival.token || null};
@@ -35,6 +36,15 @@
         if (!id || !account.tokens.includes(id) || !tokenCatalog[id] || tokenCatalog[id].kind==='unique')
           throw new Error('양측 모두 일반 징표를 장착해야 합니다.');
       }
+    }
+    if (mode==='special-badge') {
+      const id=specialOffer?.badge;
+      if (!id || tokenCatalog[id]?.kind!=='unique'||!rival.tokens.includes(id)||player.tokens.includes(id))
+        throw new Error('걸 수 있는 특수 징표가 없습니다.');
+      if (!Number.isInteger(stake)||stake<=0||stake!==specialOffer.stake||player.coins<stake)
+        throw new Error('이번 지역의 최대 판돈이 필요합니다.');
+      badges.ai=id;
+      return {mode,stake,target,decks,badges,eligible,specialBadge:id};
     }
     return {mode,stake:mode==='cash'?stake:0,target,decks,badges,eligible};
   }
@@ -89,6 +99,16 @@
       transferDice(winner,loser,[choice]); result.dice=[choice];
     } else if (terms.mode==='dice-all') {
       const dice=[...terms.eligible[loserSide]];transferDice(winner,loser,dice);result.dice=dice;
+    } else if (terms.mode==='special-badge') {
+      const id=terms.specialBadge;
+      if (!id||id!==terms.badges.ai||!rival.tokens.includes(id)||player.tokens.includes(id))
+        throw new Error('내기에 걸린 특수 징표가 존재하지 않습니다.');
+      if (winnerSide==='player') {
+        transferBadge(player,rival,id);result.badges=[id];
+      } else {
+        if (player.coins<terms.stake) throw new Error('판돈이 부족합니다.');
+        player.coins-=terms.stake;rival.coins+=terms.stake;result.coins=terms.stake;
+      }
     } else if (terms.mode==='badge') {
       const id=terms.badges[loserSide];transferBadge(winner,loser,id);result.badges=[id];
     } else throw new Error('지원하지 않는 대결 유형입니다.');

@@ -19,8 +19,9 @@ const TYPES={
 const TOKENS={
  retry:{name:'재기의 인장',desc:'활성화 후 다음 파클 1회를 무효화하고 같은 주사위를 다시 던진다.',price:30,kind:'general',icon:'✦'},
  dawn:{name:'여명의 인장',desc:'활성화 후 다음 점수 확정에 250점을 더한다. 파클이 발생하면 효과가 사라진다.',price:110,kind:'general',icon:'✺'},
- smith:{name:'장인의 인장',desc:'굴린 주사위 중 선택한 1개를 즉시 다시 굴린다.',price:90,kind:'general',icon:'⚒'},
- luck:{name:'소박한 행운의 징표',desc:'한 판에 한 번, 선택한 주사위 1개를 다시 굴린다.',price:48,kind:'general',icon:'✧'}
+ smith:{name:'장인의 인장',desc:'굴린 주사위 중 선택한 1개를 즉시 다시 굴린다.',price:90,kind:'general',reroll:1,icon:'⚒'},
+ luck:{name:'소박한 행운의 징표',desc:'한 판에 한 번, 선택한 주사위 1개를 다시 굴린다.',price:48,kind:'general',reroll:1,icon:'✧'},
+ oak:{name:'참나무 징표',desc:'한 판에 한 번, 선택한 주사위 2개를 다시 굴린다. 에드먼드가 직접 깎았다.',kind:'unique',reroll:2,icon:'◆'}
 };
 function scoring(vals){
  if(!vals.length)return 0;

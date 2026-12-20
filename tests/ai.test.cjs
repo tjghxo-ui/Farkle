@@ -81,3 +81,11 @@ test('headless lab is deterministic and respects same turn count, token limits a
  assert.equal(a.timeout,false);assert.equal(a.turns.player,a.turns.ai);assert.ok(Math.max(a.scores.player,a.scores.ai)>=2500);
  assert.ok(a.metrics.every(m=>m.badgeUses<=1));
 });
+test('oak badge AI evaluates two distinct reroll indexes and cannot use it twice',()=>{
+ const c=context([1,1,5,2,3,4],{badge:'oak',target:10000});
+ const a=AI.decide(npc(4),c);
+ assert.equal(a.action,'reroll');assert.equal(a.indexes.length,2);assert.equal(new Set(a.indexes).size,2);
+ assert.ok(a.indexes.every(i=>i>=3&&i<6));
+ assert.notEqual(AI.decide(npc(4),{...c,used:true}).action,'reroll');
+ assert.notEqual(AI.decide(npc(4),context([1],{badge:'oak'})).action,'reroll');
+});

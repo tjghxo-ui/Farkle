@@ -162,6 +162,7 @@
   return null;
  }
  function offerLine(w,id,player,offer,offers){
+  if(offer.mode==='special-badge')return '크게 한 판 해보자고.';
   const suggestion=suggestedOffer(w,id,player,offers);
   if(!suggestion||suggestion.offer.mode!==offer.mode||suggestion.offer.stake!==offer.stake)return null;
   if(suggestion.claim)return offer.mode==='dice'?'그때의 주사위를 다시 걸지.':'지난번 징표를 다시 걸어보자.';

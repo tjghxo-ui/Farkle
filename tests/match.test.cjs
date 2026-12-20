@@ -81,3 +81,21 @@ test('if the loser owns duplicate copies, only the staked badge is lost',()=>{
  let [p,r]=accounts(),terms=C.makeTerms(p,r,'badge',0,badges);
  C.settle(p,r,terms,'ai');assert.deepEqual(p.tokens,['retry']);assert.equal(p.token,'retry');assert.ok(r.tokens.includes('retry'));
 });
+test('special badge challenge requires unique NPC prize and authorized maximum; money and prize are asymmetric',()=>{
+ const offer={badge:'unique',stake:30};
+ for(const winner of ['player','ai']){
+  const [p,r]=accounts();r.tokens.push('unique');r.token='unique';r.coins=0;
+  const terms=C.makeTerms(p,r,'special-badge',30,badges,false,offer);
+  assert.equal(terms.target,10000);assert.equal(terms.specialBadge,'unique');assert.equal(terms.badges.ai,'unique');
+  const result=C.settle(p,r,terms,winner);
+  assert.equal(p.coins,winner==='player'?100:70);assert.equal(r.coins,winner==='player'?0:30);
+  assert.equal(p.tokens.includes('unique'),winner==='player');assert.equal(r.tokens.includes('unique'),winner==='ai');
+  assert.deepEqual(result.badges,winner==='player'?['unique']:[]);
+  if(winner==='player')assert.throws(()=>C.settle(p,r,terms,winner),/특수 징표/);
+ }
+ const [p,r]=accounts();r.tokens.push('unique');
+ assert.throws(()=>C.makeTerms(p,r,'special-badge',30,badges),/특수 징표/);
+ assert.throws(()=>C.makeTerms(p,r,'special-badge',10,badges,false,offer),/판돈/);
+ p.coins=29;assert.throws(()=>C.makeTerms(p,r,'special-badge',30,badges,false,offer),/판돈/);
+ p.coins=100;p.tokens.push('unique');assert.throws(()=>C.makeTerms(p,r,'special-badge',30,badges,false,offer),/특수 징표/);
+});

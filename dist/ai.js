@@ -117,25 +117,37 @@
   return expected-risk*urgency*pBust*points;
  }
  function chooseReroll(n,c,level,choices){
-  if(c.used||!['smith','luck'].includes(c.badge))return null;
+  const count=R.TOKENS[c.badge]?.reroll||0;
+  if(c.used||!count||c.dice.length<count)return null;
   const best=choices[0],force=c.reply&&c.theirs>=c.target;
   if(won(c,scoreAfter(c,c.points+best.score,badgeExtra(c,level,c.points+best.score))))return null;
   if(level<=2){
-   const i=c.dice.findIndex((_,j)=>!best.indexes.includes(j));
-   return best.score<=150&&c.dice.length>=3&&i>=0?i:null;
+   const indexes=c.dice.map((_,j)=>j).filter(j=>!best.indexes.includes(j)).slice(0,count);
+   return best.score<=150&&c.dice.length>=3&&indexes.length===count?indexes:null;
   }
   if(best.score>300&&!force)return null;
   let chosen=null,improvement=force?20:70;
-  for(let i=0;i<c.dice.length;i++){
-   // Keep guaranteed scoring dice unless resolving a forced reply demands it.
-   if(best.indexes.includes(i)&&!force)continue;
-   let ev=0;
-   for(const [v,p] of probabilities(c.dice[i].type,true).entries()){
-    const dice=c.dice.map((d,j)=>j===i?{...d,value:v+1}:d);
-    const score=R.legalChoices(dice)[0]?.score||0;
-    ev+=p*(score||-c.points);
+  const eligible=c.dice.map((_,i)=>i).filter(i=>force||!best.indexes.includes(i));
+  // Evaluate all pairs for the oak charm using the real weighted face odds.
+  // Existing one-die charms use the identical expectation, with one index.
+  const evaluate=indexes=>{
+   const dice=c.dice.map(d=>({...d}));let ev=0;
+   function visit(depth,weight){
+    if(depth===indexes.length){
+     const score=R.legalChoices(dice)[0]?.score||0;
+     ev+=weight*(score||-c.points);return;
+    }
+    const i=indexes[depth];
+    for(const [v,p] of probabilities(dice[i].type,true).entries()){
+     if(p){dice[i].value=v+1;visit(depth+1,weight*p);}
+    }
    }
-   if(ev-best.score>improvement){improvement=ev-best.score;chosen=i;}
+   visit(0,1);
+   if(ev-best.score>improvement){improvement=ev-best.score;chosen=indexes;}
+  };
+  for(let i=0;i<eligible.length;i++){
+   if(count===1)evaluate([eligible[i]]);
+   else for(let j=i+1;j<eligible.length;j++)evaluate([eligible[i],eligible[j]]);
   }
   return chosen;
  }
@@ -145,8 +157,8 @@
   const best=choices[0],bestBank=buildBank(c,level,best);
   // Avoid deliberately banking a loss or rolling away a completed winning reply.
   if(won(c,bestBank.total))return bestBank;
-  const rerollIndex=chooseReroll(n,c,level,choices);
-  if(rerollIndex!==null)return {action:'reroll',index:rerollIndex};
+  const reroll=chooseReroll(n,c,level,choices);
+  if(reroll!==null)return reroll.length===1?{action:'reroll',index:reroll[0]}:{action:'reroll',indexes:reroll};
   if(level===1){
    const left=remaining(c.dice,best,c.deck).length,p=bestBank.points;
    if(!mustContinue(c,bestBank.total)&&(bestBank.total>=c.target||p>=threshold(n,c,left)||left===1&&p>=150))

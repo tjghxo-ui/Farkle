@@ -3,7 +3,7 @@ const {TYPES,TOKENS,scoring,legalChoices,rollValue}=FarkleRules;
 const AI=FarkleAI,Dialogue=FarkleDialogue;
 const Core=FarkleCore,World=BramfieldWorld;
 const $=id=>document.getElementById(id);
-const MODE_LABELS={cash:'크렌 내기',dice:'특수 주사위 내기',badge:'징표 내기','dice-all':'전부 걸기'};
+const MODE_LABELS={cash:'크렌 내기',dice:'특수 주사위 내기',badge:'징표 내기','special-badge':'특수 징표 내기','dice-all':'전부 걸기'};
 const STORAGE='ember-farkle-v3';
 function getDefault(){return {coins:50,owned:{bone:6},deck:Array(6).fill('bone'),tokens:[],token:null,wins:0,losses:0,sound:true};}
 
@@ -32,7 +32,7 @@ function loadGame(){
   world.memories??={};world.met??={};if(world.encounter?.npcId)world.met[world.encounter.npcId]=Math.max(1,world.met[world.encounter.npcId]||0);
   world.workCount=World.workCount(world);
   for(const id of Object.keys(World.NPCS))world.accounts[id]=normalizeAccount(world.accounts[id],defaults.accounts[id]);
-  World.ensureEconomy(world);
+  World.ensureEconomy(world);World.ensureSpecialBadges(world,profile);
   return {profile,world,match:raw?.match||null};
  }catch{return empty();}
 }
@@ -60,7 +60,7 @@ function npcId(){return state.opponentId||world.encounter?.npcId||'oswin'}
 function npc(){return World.NPCS[npcId()]}
 function rivalName(){return npc().name}
 Object.defineProperty(profile,'rival',{enumerable:false,get:()=>world.accounts[npcId()]});
-function rerollBadge(id){return id==='smith'||id==='luck'}
+function rerollBadge(id){return TOKENS[id]?.reroll||0}
 function setPortrait(element,id){const n=World.NPCS[id];if(element.getAttribute('src')!==n.portrait)element.setAttribute('src',n.portrait);element.setAttribute('alt',n.name+' 일러스트')}
 // Presentation only: wait for the new image, then play once per new encounter.
 let arrivalTicket=0;
@@ -126,6 +126,7 @@ function availableOffers(id){
  const offers=World.stakeOptions(id,profile,r).map(stake=>({mode:'cash',stake}));
  if(!n.cashOnly&&Core.special(profile.deck).length&&Core.special(r.deck).length)offers.push({mode:'dice',stake:0});
  if(!n.cashOnly&&profile.token&&r.token&&TOKENS[profile.token]?.kind==='general'&&TOKENS[r.token]?.kind==='general')offers.push({mode:'badge',stake:0});
+ const special=World.specialOffer(world,id,profile);if(special)offers.push(special);
  return offers;
 }
 function validOffer(id,offer){return !!offer&&availableOffers(id).some(o=>o.mode===offer.mode&&o.stake===offer.stake);}
@@ -133,6 +134,7 @@ function offerTitle(offer){return offer.mode==='cash'?(offer.stake?offer.stake+'
 function offerLine(offer){
  if(offer.mode==='dice')return '특수 주사위를 걸고 해보자.';
  if(offer.mode==='badge')return '서로의 징표를 걸어보자.';
+ if(offer.mode==='special-badge')return '크게 한 판 해보자고.';
  return offer.stake?offer.stake+'크렌을 걸지.':'부담 없이 한 판 해보자.';
 }
 function replyFor(id,offer){
@@ -141,7 +143,7 @@ function replyFor(id,offer){
  const replies={
   oswin:{cash:'좋지. 장작불이 꺼지기 전에 한 판 끝내 보세.'},
   toby:{cash:amount>=15?'오, 제법 큰 판이네! 이번에는 내가 이길 거야.':'좋아! 오늘은 내 운이 좋을 것 같거든.'},
-  edmund:{cash:'그 정도면 적당하군. 자, 실력을 보여주게.'},
+  edmund:{cash:'그 정도면 적당하군. 자, 실력을 보여주게.','special-badge':'좋네. 내가 직접 깎은 이 징표를 걸지. 자네는 '+amount+'크렌, 만 점까지 가 보세.'},
   marta:{cash:'좋아요. 손해 볼 생각은 없으니까 각오해요.',dice:'좋아요. 이기는 사람이 상대의 주사위를 하나 고르는 거죠?',badge:'좋아요. 징표까지 거는 판이라니 제법 흥미롭겠네요.'},
   elsie:{cash:'그 정도라면 괜찮아요. 즐겁게 한 판 해봐요.',dice:'그 주사위라면 걸어볼 만하겠네요. 조심해서 굴려야겠어요.'},
   felix:{cash:'흥미롭군. 여행길에 크렌이 더 필요한 참이었어.',dice:'흔치 않은 주사위들이지. 좋아, 손에 넣어 보게.',badge:'징표 내기라니, 오랜만에 제대로 된 승부가 되겠는걸.'}
@@ -152,6 +154,7 @@ function offerAssets(id,offer){
  const rival=world.accounts[id];
  if(offer.mode==='dice')return '나: '+Core.special(profile.deck).map(t=>TYPES[t].name).join(' · ')+' / '+World.NPCS[id].name+': '+Core.special(rival.deck).map(t=>TYPES[t].name).join(' · ')+' (승자가 상대 주사위 1개를 선택)';
  if(offer.mode==='badge')return '나: '+TOKENS[profile.token].name+' / '+World.NPCS[id].name+': '+TOKENS[rival.token].name;
+ if(offer.mode==='special-badge')return '나: '+offer.stake+'크렌 / '+World.NPCS[id].name+': '+TOKENS[World.NPCS[id].specialBadge].name;
  return offer.stake?'각자 '+offer.stake+'크렌':'판돈 없음 · 승리하면 5크렌';
 }
 function target(){return state.terms?.target||Core.targetFor('cash',0);}
@@ -239,13 +242,14 @@ function toggleDie(index){
 // Presentation-only phases; the persisted pendingDice is always the authority.
 let rollVisual=null;
 function renderDice(rolling=false,only=null){
+ const picked=i=>only===null||(Array.isArray(only)?only.includes(i):only===i);
  const area=$('diceArea'),keys=$('diceKeys');area.innerHTML='';keys.replaceChildren();
  const visual=state.phase==='rolling'?rollVisual:null;
  const ds=visual?.stage==='collect'?visual.dice:state.dice.length?state.dice:(state.phase==='lobby'?profile.deck.map((type,i)=>({type,value:[1,2,3,4,5,6][i],rot:[-9,6,-5,10,-10,4][i]})):[]);
  ds.forEach((d,i)=>{
-  const clickable=canSelect(),node=cubeNode(d.type,d.value,{rot:d.rot,selected:state.selection.has(i),click:clickable?()=>toggleDie(i):null,keyIndex:clickable?i+1:null,rolling:rolling&&(only===null||only===i),delay:only===null?i*55:0,startx:(ds.length/2-i)*38});
-  // Keep the other dice in place during a single-die badge reroll.
-  if(state.phase==='rolling'&&(!visual||visual.stage==='shake')&&(!visual||visual.only===null||visual.only===i))node.classList.add('in-cup');
+  const clickable=canSelect(),node=cubeNode(d.type,d.value,{rot:d.rot,selected:state.selection.has(i),click:clickable?()=>toggleDie(i):null,keyIndex:clickable?i+1:null,rolling:rolling&&picked(i),delay:only===null?i*55:0,startx:(ds.length/2-i)*38});
+  // Keep all non-rerolled dice in place during a badge reroll.
+  if(state.phase==='rolling'&&(!visual||visual.stage==='shake')&&(!visual||visual.only===null||visual.only.includes(i)))node.classList.add('in-cup');
   area.append(node);
   if(clickable){
    const key=document.createElement('kbd');key.className='dice-hotkey';key.textContent=String(i+1);
@@ -257,7 +261,7 @@ function renderDice(rolling=false,only=null){
 function canUsePlayerBadge(){
  const id=equippedBadge('player');
  return inMatchView&&!!TOKENS[id]&&!state.tokenUsed.player&&state.side==='player'&&
-  (rerollBadge(id)?canSelect()&&state.selection.size===1:['ready','choosing'].includes(state.phase));
+  (rerollBadge(id)?canSelect()&&state.selection.size===rerollBadge(id):['ready','choosing'].includes(state.phase));
 }
 function renderTableBadge(side){
  const id=equippedBadge(side),token=TOKENS[id],player=side==='player',el=$(player?'playerTableBadge':'rivalTableBadge');
@@ -318,6 +322,8 @@ function renderUI(){
  }else if(mode==='dice'){
   const names=side=>Core.special(terms?.decks[side]||(side==='player'?profile.deck:profile.rival.deck)).map(t=>TYPES[t].name);
   $('wagerPlayer').textContent=names('player').join(' · ')||'특수 주사위 없음';$('wagerRival').textContent=names('ai').join(' · ')||'특수 주사위 없음';
+ }else if(mode==='special-badge'){
+  $('wagerPlayer').textContent=terms.stake+' 크렌';$('wagerRival').textContent=TOKENS[terms.specialBadge].name;
  }else{
   $('wagerPlayer').textContent=TOKENS[terms?.badges.player??profile.token]?.name||'징표 없음';$('wagerRival').textContent=TOKENS[terms?.badges.ai??profile.rival.token]?.name||'징표 없음';
  }
@@ -338,7 +344,7 @@ function startMatch(){
  const id=encounter.npcId,offer=encounter.offer;
  if(!validOffer(id,offer)){worldMessage('지금은 그 내기를 할 수 없다.','bad');renderWorld();return false;}
  const {mode,stake}=offer;let terms;
- try{terms=Core.makeTerms(profile,world.accounts[id],mode,stake,TOKENS);World.start(world)}
+ try{terms=Core.makeTerms(profile,world.accounts[id],mode,stake,TOKENS,false,World.specialOffer(world,id,profile));World.start(world)}
  catch(e){worldMessage(e.message,'bad');renderWorld();return false;}
  state={...newState(state.match+1),phase:'ready',terms,opponentId:id,sceneSlot:encounter.slot,sceneDay:encounter.day,scenePlace:World.encounterPlace(encounter)};
  inMatchView=true;clearArrival();$('worldView').hidden=true;$('matchView').hidden=false;$('matchDetails').open=false;
@@ -371,10 +377,11 @@ function commitSelection(){
  return {score,remains,gather};
 }
 async function roll(types,only=null,gather=null){
+ if(only!==null&&!Array.isArray(only))only=[only];
  const match=state.match;if(!state.reaction?.event.endsWith('Hot'))state.reaction=null;state.phase='rolling';state.rollCount=only===null?types.length:state.dice.length;state.selection.clear();
  // Persist the outcome before any pickup or shaking animation.
- state.pendingDice=only===null?diceFor(types):state.dice.map((d,i)=>i===only?{...d,value:rollValue(d.type),rot:Math.round((Math.random()-.5)*24)}:d);
- const onTable=gather??state.dice,collectCount=only===null?onTable.length:1;
+ state.pendingDice=only===null?diceFor(types):state.dice.map((d,i)=>only.includes(i)?{...d,value:rollValue(d.type),rot:Math.round((Math.random()-.5)*24)}:d);
+ const onTable=gather??state.dice,collectCount=only===null?onTable.length:only.length;
  rollVisual={stage:collectCount?'collect':'shake',dice:onTable,only};
  const cup=$('cup');cup.classList.remove('shaking','collecting-cup');
  notice(collectCount?'주사위를 컵에 담는 중…':'컵을 흔드는 중…');redraw();
@@ -383,7 +390,7 @@ async function roll(types,only=null,gather=null){
   const rim=cup.getBoundingClientRect?.();
   let order=0;
   [...$('diceArea').children].forEach((node,i)=>{
-   if(only!==null&&i!==only)return;
+   if(only!==null&&!only.includes(i))return;
    const r=node.getBoundingClientRect?.();
    node.style.setProperty('--gather-x',rim&&r?(rim.left+rim.width*.5-r.left-r.width*.5)+'px':'0px');
    node.style.setProperty('--gather-y',rim&&r?(rim.top+rim.height*.08-r.top-r.height*.5)+'px':'-72px');
@@ -463,7 +470,7 @@ function aiChoose(){
  if(state.phase!=='ai-choice')return;
  const decision=AI.decide(npc(),aiContext());if(!decision)return;
  if(decision.action==='reroll'){
-  state.tokenUsed.ai=true;log(rivalName()+' · '+TOKENS[equippedBadge('ai')].name+' 사용','good');return roll(null,decision.index);
+  state.tokenUsed.ai=true;log(rivalName()+' · '+TOKENS[equippedBadge('ai')].name+' 사용','good');return roll(null,decision.indexes??decision.index);
  }
  state.selection=new Set(decision.indexes);redraw();sound('select');
  later(()=>{
@@ -494,6 +501,7 @@ function finishSettlement(side,choice=null){
  let result;
  try{result=Core.settle(profile,profile.rival,state.terms,side,choice)}catch(e){notice(e.message,'bad');return;}
  state.phase='done';react(side+'Win');
+ if(state.terms.mode==='special-badge'&&npcId()==='edmund'&&win)state.reaction.line='훌륭한 승부였네. 이건 자네가 간직하게.';
  World.finish(world,{winner:side,mode:state.terms.mode,stake:state.terms.stake,result,scores:state.scores});
  if(win)profile.wins++;else profile.losses++;
  if(!profile.rival.token&&profile.rival.tokens.length)profile.rival.token=profile.rival.tokens[0];
@@ -543,7 +551,7 @@ $('bankBtn').onclick=()=>{if(!canSelect())return;let x=commitSelection();if(x)ba
 $('tokenBtn').onclick=()=>{
  if(modalType||!canUsePlayerBadge())return;
  let token=equippedBadge('player');state.tokenUsed.player=true;
- if(rerollBadge(token)){let idx=[...state.selection][0];log(TOKENS[token].name+' 사용','good');roll(null,idx)}
+ if(rerollBadge(token)){let idx=[...state.selection];log(TOKENS[token].name+' 사용','good');roll(null,idx)}
  else{state.armed.player=token;notice(TOKENS[token].name+' 활성화','good');log(TOKENS[token].name+' 활성화','good');redraw()}
  sound('ui')
 };
@@ -595,7 +603,7 @@ function badgeArt(id){
 function tokenCard(id,shop){
  const t=TOKENS[id];let c=div('item-card'),top=div('item-top');top.append(badgeArt(id));let info=div('');info.append(div('item-name',t.name));top.append(info);c.append(top,div('item-detail',t.desc));
  let actions=div('item-actions'),count=profile.tokens.filter(x=>x===id).length;
- c.append(div('item-detail','보유 '+count+'개 · 일반 징표'));
+ c.append(div('item-detail','보유 '+count+'개 · '+(t.kind==='unique'?'특수 징표':'일반 징표')));
  if(shop){const item=World.SHOP[id],remaining=world.stock[id]||0;c.append(div('item-detail','재고 '+remaining+'개'));actions.append(button(remaining?item.price+' 크렌 · 구매':'품절',()=>purchase(id),!unlocked()||!remaining||profile.coins<item.price,'buy'))}
  else if(profile.token===id){actions.append(button('장착 해제',()=>{if(!unlocked())return;profile.token=null;save();if(!inMatchView)renderWorld();renderUI();renderLoadout();openModal('collection')},!unlocked()))}
  else actions.append(button('장착',()=>{if(!unlocked()||!count)return;profile.token=id;save();if(!inMatchView)renderWorld();renderUI();renderLoadout();openModal('collection')},!unlocked()||!count));
@@ -612,7 +620,7 @@ function openModal(type,data={}){
   let heading=document.createElement('h3');heading.textContent='징표 · 한 판에 한 번';body.append(heading);let tokens=div('inventory-grid');for(let id of new Set(profile.tokens))tokens.append(tokenCard(id,false));if(!profile.tokens.length)tokens.append(div('item-detail','보유한 징표 없음'));body.append(tokens);
  }else if(type==='shop'){closeModal();goWorld('shop');return;
  }else if(type==='rules'){
-  modalHeader('파클 규칙','HOW TO PLAY');body.innerHTML='<p>주사위 6개로 시작합니다. 점수가 되는 눈을 하나 이상 골라 보관하고, 남은 주사위를 다시 던지거나 현재 차례의 점수를 확정할 수 있습니다.</p><p><strong>파클:</strong> 새로 던진 주사위에서 점수가 되는 눈이 하나도 없으면 이번 차례의 모든 점수를 잃고 차례가 넘어갑니다. 이미 확정한 점수는 잃지 않습니다.</p><p><strong>뜨거운 주사위:</strong> 6개를 모두 점수 조합에 사용하면 6개를 다시 굴릴 수 있습니다. 점수 확정을 선택하는 것도 가능합니다.</p><p><strong>승리:</strong> 목표 점수는 내기 조건에 따라 달라집니다. 양측이 같은 횟수의 차례를 마쳤을 때만 판정하며, 목표 점수에 도달한 라운드 종료 시 더 높은 점수가 승리합니다. 동점이면 연장전을 반복합니다.</p><p><strong>내기:</strong> 크렌 내기는 판돈을, 특수 주사위 내기는 패자의 장착 특수 주사위 중 1개를, 징표 내기는 패자가 장착한 일반 징표를 승자가 획득합니다. 연습 승리 시 5크렌을 받습니다.</p><h3>점수 조합</h3><div class="rule-list"><div><span>1 하나</span><strong>100점</strong></div><div><span>5 하나</span><strong>50점</strong></div><div><span>1 세 개</span><strong>1,000점</strong></div><div><span>같은 눈 세 개</span><strong>눈 × 100점</strong></div><div><span>같은 눈 4개</span><strong>트리플 × 2</strong></div><div><span>같은 눈 5개</span><strong>트리플 × 4</strong></div><div><span>같은 눈 6개</span><strong>트리플 × 8</strong></div><div><span>1–6 스트레이트</span><strong>1,500점</strong></div><div><span>세 쌍 (서로 다른 눈)</span><strong>1,500점</strong></div><div><span>트리플 2개</span><strong>2,500점</strong></div></div><p>선택한 주사위는 모두 조합을 구성해야 합니다. 예를 들어 1, 5, 2를 한꺼번에 선택할 수 없지만 1과 5만 선택하면 150점입니다. 특수 주사위의 확률은 주사위함에서 확인할 수 있고, 장착한 징표는 한 판에 한 번 쓸 수 있습니다.</p><h3>마을 생활</h3><p>브램필드는 크렌델 왕국의 작은 마을입니다. 왕국의 공용 화폐는 크렌입니다.</p><p>하루에는 시간 칸이 5개 있습니다. 선술집에서 손님을 기다리거나 마을 일을 도우면 1칸을 씁니다. 마을 일의 보수는 5크렌이며 하루 두 번까지 일할 수 있습니다. 한 번 만나거나 거절한 손님은 그날 다시 나오지 않습니다. 마지막 만남은 저녁 장면에서 진행되며, 하룻밤 묵으면 다음 날이 됩니다. 마르타는 낮에 잡화점에서 일하고, 저녁에는 가끔 선술집에 들릅니다. 상점에서 구경하거나 구매하는 데는 시간이 들지 않지만 마르타에게 내기를 제안하면 시간 1칸을 쓰고 그날의 만남으로 기록됩니다.</p><h3>단축키</h3><div class="rule-list"><div><span>왼쪽부터 주사위 선택</span><strong>1–6</strong></div><div><span>던지기 / 보관 후 다시 던지기</span><strong>Space</strong></div><div><span>점수 확정</span><strong>Enter</strong></div><div><span>자동 선택 / 모두 해제</span><strong>A</strong></div><div><span>징표 사용</span><strong>Q</strong></div></div>';
+  modalHeader('파클 규칙','HOW TO PLAY');body.innerHTML='<p>주사위 6개로 시작합니다. 점수가 되는 눈을 하나 이상 골라 보관하고, 남은 주사위를 다시 던지거나 현재 차례의 점수를 확정할 수 있습니다.</p><p><strong>파클:</strong> 새로 던진 주사위에서 점수가 되는 눈이 하나도 없으면 이번 차례의 모든 점수를 잃고 차례가 넘어갑니다. 이미 확정한 점수는 잃지 않습니다.</p><p><strong>뜨거운 주사위:</strong> 6개를 모두 점수 조합에 사용하면 6개를 다시 굴릴 수 있습니다. 점수 확정을 선택하는 것도 가능합니다.</p><p><strong>승리:</strong> 목표 점수는 내기 조건에 따라 달라집니다. 양측이 같은 횟수의 차례를 마쳤을 때만 판정하며, 목표 점수에 도달한 라운드 종료 시 더 높은 점수가 승리합니다. 동점이면 연장전을 반복합니다.</p><p><strong>내기:</strong> 크렌 내기는 판돈을, 특수 주사위 내기는 패자의 장착 특수 주사위 중 1개를, 징표 내기는 패자가 장착한 일반 징표를 승자가 획득합니다. 연습 승리 시 5크렌을 받습니다. 특수 징표 내기는 10,000점 승부로, 해당 지역의 최대 판돈을 걸어 승리 시 상대의 특수 징표를 획득하고 패배 시 크렌을 잃습니다.</p><h3>점수 조합</h3><div class="rule-list"><div><span>1 하나</span><strong>100점</strong></div><div><span>5 하나</span><strong>50점</strong></div><div><span>1 세 개</span><strong>1,000점</strong></div><div><span>같은 눈 세 개</span><strong>눈 × 100점</strong></div><div><span>같은 눈 4개</span><strong>트리플 × 2</strong></div><div><span>같은 눈 5개</span><strong>트리플 × 4</strong></div><div><span>같은 눈 6개</span><strong>트리플 × 8</strong></div><div><span>1–6 스트레이트</span><strong>1,500점</strong></div><div><span>세 쌍 (서로 다른 눈)</span><strong>1,500점</strong></div><div><span>트리플 2개</span><strong>2,500점</strong></div></div><p>선택한 주사위는 모두 조합을 구성해야 합니다. 예를 들어 1, 5, 2를 한꺼번에 선택할 수 없지만 1과 5만 선택하면 150점입니다. 특수 주사위의 확률은 주사위함에서 확인할 수 있고, 장착한 징표는 한 판에 한 번 쓸 수 있습니다.</p><h3>마을 생활</h3><p>브램필드는 크렌델 왕국의 작은 마을입니다. 왕국의 공용 화폐는 크렌입니다.</p><p>하루에는 시간 칸이 5개 있습니다. 선술집에서 손님을 기다리거나 마을 일을 도우면 1칸을 씁니다. 마을 일의 보수는 5크렌이며 하루 두 번까지 일할 수 있습니다. 한 번 만나거나 거절한 손님은 그날 다시 나오지 않습니다. 마지막 만남은 저녁 장면에서 진행되며, 하룻밤 묵으면 다음 날이 됩니다. 마르타는 낮에 잡화점에서 일하고, 저녁에는 가끔 선술집에 들릅니다. 상점에서 구경하거나 구매하는 데는 시간이 들지 않지만 마르타에게 내기를 제안하면 시간 1칸을 쓰고 그날의 만남으로 기록됩니다.</p><h3>단축키</h3><div class="rule-list"><div><span>왼쪽부터 주사위 선택</span><strong>1–6</strong></div><div><span>던지기 / 보관 후 다시 던지기</span><strong>Space</strong></div><div><span>점수 확정</span><strong>Enter</strong></div><div><span>자동 선택 / 모두 해제</span><strong>A</strong></div><div><span>징표 사용</span><strong>Q</strong></div></div>';
  }else if(type==='settings'){
   modalHeader('설정','');
   body.append(div('settings-row','저장 데이터'),button('게임 초기화',()=>openModal('reset'),!unlocked(),'settings-danger'));

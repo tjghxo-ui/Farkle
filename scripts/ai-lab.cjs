@@ -25,7 +25,7 @@ function battle(a,b,{seed=1,target=2500,decks=null,badges=[null,null]}={}){
     const action=AI.decide(n,ctx());
     if(action.action==='reroll'){
      used[i]=true;m.badgeUses++;
-     const d=dice[action.index];dice[action.index]={...d,value:R.rollValue(d.type,rand)};m.rolls++;continue;
+     for(const i of action.indexes??[action.index]){const d=dice[i];dice[i]={...d,value:R.rollValue(d.type,rand)};}m.rolls++;continue;
     }
     points+=R.scoring(action.indexes.map(j=>dice[j].value));
     if(action.action==='bank'){

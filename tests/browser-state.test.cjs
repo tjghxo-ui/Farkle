@@ -100,9 +100,9 @@ test('shop buys local stock, updates player and merchant and persists on reload'
  assert.equal(b.run('profile.coins'),26);assert.equal(b.run('world.stock.farmer'),1);assert.equal(b.run('world.accounts.marta.coins'),374);assert.equal(b.run('world.slot'),0);
  b=browser(b.storage);assert.equal(b.run('profile.owned.farmer'),1);assert.equal(b.run('world.stock.farmer'),1);
 });
-test('Edmund strictly disallows item wagers even when a player has a special die and badge',()=>{
+test('Edmund disallows ordinary item wagers but offers his special badge',()=>{
  const b=browser();gear(b);meet(b,'edmund');
- assert.equal(b.run('JSON.stringify(availableOffers("edmund").map(x=>x.mode))'),'["cash","cash"]');
+ assert.equal(b.run('JSON.stringify(availableOffers("edmund").map(x=>x.mode))'),'["cash","cash","special-badge"]');
  assert.equal(b.run('selectEncounterOffer("dice",0)'),false);b.run('openEncounter()');assert.equal(b.run('state.phase'),'lobby');
 });
 
@@ -349,7 +349,7 @@ test('same NPC cannot be encountered again after declining, including a reload; 
 });
 test('live browser invokes the shared NPC strategy and visibly selects its legal subset',()=>{
  const b=browser();encounter(b,'edmund','cash',5);
- b.run('state.phase="ai-choice";state.side="ai";state.dice=[1,1,5,2,3,4].map(value=>({type:"bone",value,rot:0}));state.points=0;aiChoose()');
+ b.run('state.phase="ai-choice";state.side="ai";state.dice=[1,1,5,2,3,4].map(value=>({type:"bone",value,rot:0}));state.points=0;state.tokenUsed.ai=true;aiChoose()');
  assert.equal(b.run('JSON.stringify([...state.selection])'),'[0]');
  assert.equal(b.run('state.phase'),'ai-choice');
 });
@@ -574,7 +574,7 @@ test('clean tavern dialogue hides empty equipment slots, retains actual gear and
  b.run('clearEncounterOffer();World.rest(world);goWorld("tavern");spendTime(()=>.50)');
  assert.equal(b.run('world.encounter.npcId'),'edmund');
  assert.equal(equipment.hidden,false);assert.ok(equipment.textContent.startsWith('특수 주사위: '));
- assert.ok(!equipment.textContent.includes('징표:'));assert.ok(!equipment.textContent.includes('없음'));
+ assert.ok(equipment.textContent.includes('징표: 참나무 징표'));assert.ok(!equipment.textContent.includes('없음'));
  b.run('World.rest(world);goWorld("tavern");spendTime(()=>.99)');
  assert.equal(equipment.hidden,false);assert.ok(equipment.textContent.includes('특수 주사위: '));
  assert.ok(equipment.textContent.includes('징표: '));
@@ -653,7 +653,7 @@ test('pickup moves only loose dice into cup before shaking and throwing; held di
 test('single-die badge pickup hides only the selected die and preserves the rest',async()=>{
  const b=browser();b.run('profile.tokens=["luck"];profile.token="luck"');encounter(b,'oswin');keyboardChoice(b);
  b.key('2');const original=b.run('JSON.stringify(state.dice.filter((_,i)=>i!==1))');b.key('q');
- const area=b.els.get('diceArea');assert.equal(b.run('rollVisual.only'),1);assert.equal(area.children.filter(n=>n.classList.contains('collecting-die')).length,1);
+ const area=b.els.get('diceArea');assert.equal(b.run('JSON.stringify(rollVisual.only)'),'[1]');assert.equal(area.children.filter(n=>n.classList.contains('collecting-die')).length,1);
  await nextTimer(b);assert.equal(area.children.length,4);assert.equal(area.children.filter(n=>n.classList.contains('in-cup')).length,1);assert.ok(area.children[1].classList.contains('in-cup'));
  await nextTimer(b);assert.equal(area.children.filter(n=>n.classList.contains('rolling')).length,1);
  assert.equal(b.run('JSON.stringify(state.dice.filter((_,i)=>i!==1))'),original);
@@ -668,13 +668,13 @@ test('hot dice pick up all six including previously held ones before shaking',as
  assert.equal(b.run('state.pendingDice.length'),6);
  await nextTimer(b);assert.equal(b.run('rollVisual.stage'),'shake');assert.equal(b.els.get('diceArea').children.length,0);
 });
-test('four unique badge webp assets exist and the playing surface contains no guide elements',()=>{
+test('five distinct badge webp assets exist and the playing surface contains no guide elements',()=>{
  const {createHash}=require('node:crypto');const hashes=new Set();
- for(const id of ['retry','dawn','smith','luck']){
+ for(const id of ['retry','dawn','smith','luck','oak']){
   const asset=readFileSync(resolve(root,'assets/badges/'+id+'.webp'));
   assert.equal(asset.subarray(8,12).toString(),'WEBP');hashes.add(createHash('sha256').update(asset).digest('hex'));
  }
- assert.equal(hashes.size,4);
+ assert.equal(hashes.size,5);
  const tray=html.split('<section class="tray"')[1].split('</section>')[0];
  assert.ok(!/tray-engraving|tray-corner|tray-caption|turnPoints|selectionPoints|diceCount|notice/.test(tray));
 });
@@ -803,4 +803,69 @@ test('badge-use button and Q share live eligibility; board prop never activates 
  b.key('2');assert.equal(control.disabled,false);prop.click();assert.equal(b.run('state.tokenUsed.player'),false);
  control.click();assert.equal(b.run('state.tokenUsed.player'),true);assert.equal(prop.getAttribute('data-state'),'used');
  assert.equal(control.disabled,true);b.key('q');assert.equal(b.run('state.phase'),'rolling');
+});
+
+
+test('special badge challenge shows exact regional maximum, locks terms, and transfers only the unique reward on winning',()=>{
+ let b=browser();meet(b,'edmund');
+ const offers=b.els.get('encounterOffers');
+ const offer=offers.children.find(x=>x.children[0].textContent==='크게 한 판 해보자고.');
+ assert.ok(offer);assert.equal(offer.children[1].textContent,'10,000점');
+ offer.click();
+ assert.equal(b.els.get('offerAssets').textContent,'나: 30크렌 / 에드먼드: 참나무 징표');
+ assert.equal(b.run('openEncounter()'),true);assert.equal(b.run('state.terms.target'),10000);
+ assert.equal(b.els.get('wagerPlayer').textContent,'30 크렌');assert.equal(b.els.get('wagerRival').textContent,'참나무 징표');
+ assert.equal(b.els.get('rivalTableBadge').getAttribute('data-badge'),'oak');
+ b=browser(b.storage);assert.equal(b.run('state.terms.specialBadge'),'oak');
+ b.run('state.scores.player=10050;state.scores.ai=9900;state.turns={player:8,ai:7};state.side="ai";state.phase="banked";switchTurn()');
+ assert.equal(b.run('state.phase'),'done');assert.equal(b.run('profile.coins'),50);
+ assert.equal(b.run('JSON.stringify(profile.tokens)'),'["oak"]');assert.equal(b.run('world.accounts.edmund.tokens.length'),0);
+ assert.equal(b.run('state.receipt.reward'),'참나무 징표 획득');assert.equal(b.run('world.memories.edmund.lastMatch.mode'),'special-badge');
+ b=browser(b.storage);assert.equal(b.run('profile.tokens.filter(t=>t==="oak").length'),1);
+ b.run('World.rest(world);goWorld("tavern");spendTime(()=>.50)');
+ assert.equal(b.run('world.encounter.npcId'),'edmund');assert.equal(b.run('availableOffers("edmund").some(o=>o.mode==="special-badge")'),false);
+});
+
+test('special badge loss charges exactly thirty, leaves prize with NPC and retry becomes available next day only if affordable',()=>{
+ const b=browser();encounter(b,'edmund','special-badge',30);
+ b.run('finishSettlement("ai")');
+ assert.equal(b.run('profile.coins'),20);assert.equal(b.run('world.accounts.edmund.coins'),230);assert.equal(b.run('world.accounts.edmund.token'),'oak');
+ assert.equal(b.run('profile.tokens.includes("oak")'),false);assert.equal(b.run('world.met.edmund'),1);
+ b.run('goWorld("tavern");World.rest(world);goWorld("tavern");spendTime(()=>.50)');
+ assert.equal(b.run('selectEncounterOffer("special-badge",30)'),false);
+ b.run('profile.coins=30;renderWorld()');
+ assert.equal(b.run('selectEncounterOffer("special-badge",25)'),false);
+ assert.equal(b.run('selectEncounterOffer("special-badge",30)'),true);
+ assert.equal(b.els.get('offerTarget').textContent,'10,000점');
+});
+
+test('legacy saves receive oak once without resetting assets or dates',()=>{
+ let b=browser();const saved=JSON.parse(b.storage.get('ember-farkle-v3'));
+ delete saved.world.uniqueBadgeIntroduced;saved.world.accounts.edmund.tokens=[];saved.world.accounts.edmund.token=null;saved.world.day=19;saved.profile.coins=37;
+ b.storage.set('ember-farkle-v3',JSON.stringify(saved));b=browser(b.storage);
+ assert.equal(b.run('world.day'),19);assert.equal(b.run('profile.coins'),37);
+ assert.equal(b.run('world.accounts.edmund.token'),'oak');
+ b=browser(b.storage);assert.equal(b.run('world.accounts.edmund.tokens.filter(x=>x==="oak").length'),1);
+});
+
+test('oak Q permits exactly two selected dice, gathers and animates only those two, and preserves other dice',async()=>{
+ let b=browser();b.run('profile.tokens=["oak"];profile.token="oak"');encounter(b,'oswin');keyboardChoice(b,[1,5,2,3]);
+ const control=b.els.get('tokenBtn'),area=b.els.get('diceArea');
+ b.key('2');assert.equal(control.disabled,true);b.key('q');assert.equal(b.run('state.tokenUsed.player'),false);
+ b.key('4');assert.equal(control.disabled,false);
+ b.key('3');assert.equal(control.disabled,true);b.key('3');assert.equal(control.disabled,false);
+ b.run('Math.random=()=>.1');
+ let original=b.run('JSON.stringify(state.dice.filter((_,i)=>i===0||i===2))');
+ b.key('q');
+ assert.equal(b.run('JSON.stringify(rollVisual.only)'),'[1,3]');
+ assert.equal(b.run('state.tokenUsed.player'),true);assert.equal(control.disabled,true);
+ assert.equal(area.children.filter(n=>n.classList.contains('collecting-die')).length,2);
+ const pending=b.run('JSON.stringify(state.pendingDice)');
+ await nextTimer(b);assert.equal(area.children.filter(n=>n.classList.contains('in-cup')).length,2);
+ assert.ok(area.children[1].classList.contains('in-cup')&&area.children[3].classList.contains('in-cup'));
+ await nextTimer(b);assert.equal(area.children.filter(n=>n.classList.contains('rolling')).length,2);
+ assert.equal(b.run('JSON.stringify(state.dice.filter((_,i)=>i===0||i===2))'),original);
+ assert.equal(b.run('JSON.stringify(state.dice)'),pending);
+ await nextTimer(b);assert.equal(b.run('state.phase'),'choosing');assert.equal(b.run('state.tokenUsed.player'),true);
+ b=browser(b.storage);assert.equal(b.run('state.tokenUsed.player'),true);assert.equal(b.run('JSON.stringify(state.dice)'),pending);
 });
