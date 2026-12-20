@@ -1062,3 +1062,29 @@ test('10,000-point special badge and overtime matches use the same response dial
  assert.equal(b.run('state.winner'),'ai');
  assert.equal(b.run('state.reaction.event'),'aiWin');
 });
+
+test('Bramfield Felix offers trading alongside a wager and purchases survive reload without consuming another slot',()=>{
+ let b=browser();
+ b.run('delete world.traderStock;delete world.traderDisplay;save()');
+ b=browser(b.storage);meet(b,'felix');
+ assert.equal(b.els.get('tradeBrowseBtn').hidden,false);
+ b.els.get('tradeBrowseBtn').click();
+ assert.match(b.els.get('encounterLine').textContent,/길에서 구한 물건/);
+ assert.equal(b.els.get('tradeCatalog').hidden,false);assert.equal(b.els.get('tradeItems').children.length,3);
+ assert.equal(b.els.get('encounterOffers').hidden,true);
+ assert.equal(b.run('world.slot'),1);
+ const before=b.run('world.accounts.felix.coins');
+ b.run('purchase("farmer","felix")');
+ assert.equal(b.run('profile.coins'),26);
+ assert.equal(b.run('world.accounts.felix.coins'),before+24);
+ assert.equal(b.run('world.traderStock.felix.farmer'),0);
+ assert.match(b.els.get('encounterLine').textContent,/잘 골랐군/);
+ b=browser(b.storage);
+ assert.equal(b.run('world.traderStock.felix.farmer'),0);
+ assert.equal(b.run('profile.owned.farmer'),1);
+ assert.equal(b.run('world.slot'),1);
+ b.els.get('tradeBrowseBtn').click();b.els.get('tradeBackBtn').click();
+ assert.equal(b.els.get('encounterOffers').hidden,false);
+ assert.equal(b.run('selectEncounterOffer("cash",10);openEncounter()'),true);
+ assert.equal(b.run('state.opponentId'),'felix');assert.equal(b.run('world.slot'),1);
+});

@@ -203,5 +203,12 @@
   if(!Object.values(w.stock).some(n=>n>0))return '미안해요. 오늘은 선반이 텅 비었네요.';
   return ['어서 오세요. 주사위라도 새로 장만하시려고요?','어서 와요. 필요한 물건이 있으세요?','오셨네요. 좋은 물건이 몇 가지 있답니다.'][(w.day-1)%3];
  }
- return Object.freeze({saltvik:S,greeting,suggestedOffer,offerLine,reply,recoverable,shopGreeting});
+ function traderShop(w,id){
+  if(id==='felix'&&w.region==='bramfield')return {
+   greeting:'마침 길에서 구한 물건이 좀 있지. 어디 한 번 보겠나?',
+   purchase:'잘 골랐군. 다음 장터까지 가져갈 짐이 줄었어.'
+  };
+  return S.npcs[id]?.shop;
+ }
+ return Object.freeze({saltvik:S,greeting,suggestedOffer,offerLine,reply,recoverable,shopGreeting,traderShop});
 });

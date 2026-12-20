@@ -57,7 +57,21 @@
  function regionInfo(w){return REGIONS[w.region]||REGIONS.bramfield;}
  function merchantId(w){return regionInfo(w).merchant;}
  function shopCatalog(w){return regionInfo(w).shop;}
- function traderCatalog(w,id){return w.region==='saltvik'&&['felix','marena'].includes(id)?Object.fromEntries(Object.entries(TRADER_SHOPS[id]).filter(([item])=>w.traderStock?.[id]?.[item]!==undefined&&(!w.traderDisplay?.[id]||w.traderDisplay[id].includes(item)))):null;}
+ // Felix carries one bag of goods between regions; Marena trades only at the coast.
+ function traderCatalog(w,id){
+  if(id!=='felix'&&!(id==='marena'&&w.region==='saltvik'))return null;
+  const stock=w.traderStock?.[id],display=w.traderDisplay?.[id];if(!stock)return null;
+  return Object.fromEntries(Object.entries(TRADER_SHOPS[id]).filter(([item])=>stock[item]!==undefined&&(!display||display.includes(item))));
+ }
+ function ensureTraders(w){
+  w.traderStock??={};w.traderDisplay??={};
+  w.traderStock.felix??={farmer:1,oldwood:1,ember:1};
+  w.traderDisplay.felix??=Object.keys(w.traderStock.felix).slice(0,3);
+  if(w.visitedSaltvik){
+   w.traderStock.marena??={sailor:1,whalebone:1,dawn:1};
+   w.traderDisplay.marena??=Object.keys(w.traderStock.marena).slice(0,3);
+  }
+ }
  function currentStock(w,source=null){return source?w.traderStock?.[source]:w.stock;}
  function stockFor(shop){return Object.fromEntries(Object.entries(shop).map(([id,x])=>[id,x.stock]));}
  function introduceSaltvik(w,player){
@@ -67,8 +81,7 @@
   for(const [id,n] of Object.entries(SALT_NPCS))w.accounts[id]=account(n);
   for(const [id,badge] of [['bart','fish'],['howell','compass']])if(player.tokens?.includes(badge)){const a=w.accounts[id];a.tokens=a.tokens.filter(t=>t!==badge);if(a.token===badge)a.token=null;}
   w.uniqueBadgeIntroduced??={};w.uniqueBadgeIntroduced.fish=true;w.uniqueBadgeIntroduced.compass=true;
-  w.traderStock={felix:{farmer:1,oldwood:1,ember:1},marena:{sailor:1,whalebone:1,dawn:1}};w.traderDisplay={felix:Object.keys(w.traderStock.felix),marena:Object.keys(w.traderStock.marena)};
-  w.visitedSaltvik=true;E.ensure(w);
+  w.visitedSaltvik=true;ensureTraders(w);E.ensure(w);
  }
  // The same traveller account and daily presence are shared across both regions.
  function presentHere(w,id,region=w.region){
@@ -86,19 +99,20 @@
   w.stocks??={bramfield:w.stock};w.stocks[w.region]=w.stock;w.region=dest;w.stock=w.stocks[dest];w.place='village';return dest;
  }
  function ensureRegions(w){
+  ensureTraders(w);
   if(!w.visitedSaltvik)return;
   w.stocks??={bramfield:stockFor(SHOP),saltvik:stockFor(SALT_SHOP)};
   w.stocks[w.region]=w.stock||w.stocks[w.region];w.stock=w.stocks[w.region];
-  w.traderStock??={felix:{farmer:1,oldwood:1,ember:1},marena:{sailor:1,whalebone:1,dawn:1}};w.traderDisplay??={felix:Object.keys(w.traderStock.felix).slice(0,3),marena:Object.keys(w.traderStock.marena).slice(0,3)};
  }
  function account(n){
   const owned={bone:6};for(const type of n.extra)owned[type]=(owned[type]||0)+1;
   return {coins:n.coins,owned,deck:[...Array(6-n.extra.length).fill('bone'),...n.extra],tokens:[...n.badges],token:n.badges[0]||null};
  }
  function fresh(){
-  return {region:'bramfield',day:1,slot:0,place:'village',encounter:null,met:{},matches:0,workCount:0,memories:{},economy:E.fresh(1),uniqueBadgeIntroduced:{oak:true},
+  const w={region:'bramfield',day:1,slot:0,place:'village',encounter:null,met:{},matches:0,workCount:0,memories:{},economy:E.fresh(1),uniqueBadgeIntroduced:{oak:true},
    accounts:Object.fromEntries(Object.entries(NPCS).map(([id,n])=>[id,account(n)])),
    stock:Object.fromEntries(Object.entries(SHOP).map(([id,x])=>[id,x.stock]))};
+  ensureTraders(w);return w;
  }
  function canSpend(w){return w.slot<SLOTS&&!w.encounter;}
  // Older saves lack a work counter. Each spent slot was either a work shift
@@ -173,10 +187,12 @@
  function start(w){if(!w.encounter||w.encounter.started)throw Error('현재 만남에서는 더 이상 대결할 수 없습니다.');w.encounter.started=true;return w.encounter;}
  function finish(w,details=null){if(!w.encounter?.started)throw Error('진행 중인 대결이 없습니다.');const m=recordMeeting(w,'played');recordMatch(w,m,details);w.matches++;w.place=encounterPlace(w.encounter);w.encounter=null;}
  function rest(w,rng=Math.random){if(w.encounter?.started)throw Error('대결을 마친 후 휴식하세요.');if(w.encounter)decline(w);const next=w.day+1;
+  ensureTraders(w);
   if(w.visitedSaltvik){
    w.stocks[w.region]=w.stock;const current=w.stock;w.stock=w.stocks.bramfield;
-   try{E.advance(w,next,SHOP,rng);E.advanceSalt(w,next,SALT_SHOP,w.stocks.saltvik,TRADER_SHOPS,rng);}finally{w.stock=current;}
+   try{E.advance(w,next,SHOP,rng);E.advanceSalt(w,next,SALT_SHOP,w.stocks.saltvik,rng);}finally{w.stock=current;}
   }else E.advance(w,next,SHOP,rng);
+  E.advanceTraders(w,next,TRADER_SHOPS,rng);
   w.day=next;w.slot=0;w.met={};w.matches=0;w.workCount=0;w.encounter=null;w.place='village';}
  function work(w,player){
   if(!canSpend(w))throw Error('오늘의 남은 시간이 없습니다.');

@@ -106,3 +106,28 @@ test('one year of deterministic daily activity keeps cash, gear and stock bounde
  }
  assert.ok(JSON.stringify(w.economy).length<8000);
 });
+
+test('Felix restocks actual merchandise with his own money even before Saltvik is unlocked',()=>{
+ const w=W.fresh();day(w,3);
+ const a=w.accounts.felix,before=a.coins,gear=[...a.deck],stock={...w.traderStock.felix};
+ W.rest(w,fixed);
+ const delivery=w.economy.traderDeliveries.felix;
+ assert.equal(delivery.day,4);assert.equal(w.visitedSaltvik,undefined);
+ assert.ok(!stock[delivery.item]);assert.equal(w.traderStock.felix[delivery.item],1);
+ assert.equal(a.coins,before+W.activityFor(w,'felix').lastWork.net-delivery.paid);
+ assert.deepEqual(a.deck,gear);assert.ok(w.traderDisplay.felix.includes(delivery.item));
+ assert.ok(w.traderDisplay.felix.length<=3);
+ const saved=JSON.stringify(w);assert.equal(E.advanceTraders(w,w.day,{},fixed),false);assert.equal(JSON.stringify(w),saved);
+ day(w,7);assert.ok(w.traderDisplay.felix.length<=3);
+ assert.equal(w.economy.traderDeliveries.felix.day,4);
+ assert.equal(w.traderStock.felix[delivery.item],1);
+});
+
+test('Felix cannot manufacture fresh merchandise if his trading capital is insufficient',()=>{
+ const w=W.fresh();day(w,3);w.accounts.felix.coins=0;w.traderStock.felix.farmer=0;
+ W.rest(w,fixed);
+ assert.equal(w.economy.traderDeliveries,undefined);
+ assert.ok(!w.traderStock.felix.farmer);
+ assert.ok(!w.traderDisplay.felix.includes('farmer'));
+ assert.equal(w.traderStock.felix.oldwood,1);
+});

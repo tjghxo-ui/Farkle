@@ -703,7 +703,7 @@ function renderEncounter(e){
  if(!validOffer(e.npcId,e.offer))e.offer=null;
  const selected=e.offer,trader=World.traderCatalog(world,e.npcId);if(!trader)tradeBrowsing=false;
  setPortrait($('worldPortrait'),e.npcId);$('encounterName').textContent=n.name;$('encounterRole').textContent=n.role;
- $('encounterLine').textContent='“'+(tradeBrowsing?(tradeReply||Dialogue.saltvik.npcs[e.npcId].shop.greeting):selected?(Dialogue.reply(world,e.npcId,profile,selected,choices)||replyFor(e.npcId,selected)):Dialogue.greeting(world,e.npcId,profile,choices))+'”';
+ $('encounterLine').textContent='“'+(tradeBrowsing?(tradeReply||Dialogue.traderShop(world,e.npcId).greeting):selected?(Dialogue.reply(world,e.npcId,profile,selected,choices)||replyFor(e.npcId,selected)):Dialogue.greeting(world,e.npcId,profile,choices))+'”';
  const gear=[];
  const specials=Core.special(account.deck).map(t=>TYPES[t].name);
  if(specials.length)gear.push('특수 주사위: '+specials.join(' · '));
@@ -857,7 +857,7 @@ function purchase(id,source=null){
  if(worldTransitionActive||!unlocked()||(!source&&(world.place!=='shop'||!World.shopOpen(world))))return;
  try{
   const price=World.buy(world,profile,id,source);
-  if(source){tradeBrowsing=true;tradeReply=Dialogue.saltvik.npcs[source].shop.purchase;}
+  if(source){tradeBrowsing=true;tradeReply=Dialogue.traderShop(world,source).purchase;}
   else{shopBrowsing=true;shopReply=world.region==='saltvik'?Dialogue.saltvik.npcs.hester.shop.purchase:'좋은 거래였어요. 또 필요한 게 있으세요?';}
   worldMessage((TYPES[id]||TOKENS[id]).name+' · −'+price+'크렌','good');renderWorld();renderLoadout();
  }catch(e){worldMessage(e.message,'bad')}

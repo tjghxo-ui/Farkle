@@ -169,7 +169,7 @@
   e.updatedDay=day;return true;
  }
  // Independent Saltvik shops and residents advance once on every world day.
- function advanceSalt(w,day,shop,stock,traderShops,rng=Math.random){
+ function advanceSalt(w,day,shop,stock,rng=Math.random){
   const e=ensure(w);
   if(!w.visitedSaltvik||e.saltUpdatedDay>=day)return false;
   for(const id of SALT_IDS)income(w,id,day,rng);
@@ -193,22 +193,35 @@
     if(item&&acquire(w,id,item,day,id==='hester'?'ownShop':'shop',shop[item].price,shop,'hester',stock))break;
    }
   }
-  // Restock travelling merchandise separately from the dice they use to play.
-  for(const id of ['felix','marena']){
-   if(id==='felix'?day%7!==4:day%5!==0)continue;
-   const stock=w.traderStock[id],a=w.accounts[id],catalog=traderShops[id];
-   for(const item of Object.keys(stock))if(stock[item]<=0)delete stock[item];
-   const candidates=Object.keys(catalog).filter(item=>!stock[item]&&affordable(a,PEOPLE[id],Math.ceil(catalog[item].price*.6)));
-   let bought=null;
-   if(Object.keys(stock).length<Object.keys(catalog).length&&candidates.length){
-    bought=candidates[rand(rng,candidates.length)];a.coins-=Math.ceil(catalog[bought].price*.6);stock[bought]=1;
-   }
-   // Rotate the displayed assortment without deleting unsold inventory.
-   const items=Object.keys(stock).filter(t=>t!==bought),offset=items.length?day%items.length:0;
-   w.traderDisplay??={};w.traderDisplay[id]=[...(bought?[bought]:[]),...items.slice(offset),...items.slice(0,offset)].slice(0,3);
-  }
   for(const id of SALT_IDS)equip(w,id,day,false);
   e.saltUpdatedDay=day;return true;
  }
- return Object.freeze({PEOPLE,fresh,ensure,activityFor,isPresent,advance,advanceSalt});
+ // Travelling merchandise is independent of the owner's playing equipment and
+ // updates even while the player has not visited Saltvik. Never refill on a regional transition.
+ function advanceTraders(w,day,traderShops,rng=Math.random){
+  const e=ensure(w);if(e.tradersUpdatedDay>=day)return false;
+  for(const id of ['felix','marena']){
+   const stock=w.traderStock?.[id],a=w.accounts[id],catalog=traderShops[id];
+   if(!stock||!a)continue;
+   const supply=id==='felix'?day%7===4:day%5===0;
+   const returnTrip=id==='felix'&&day%7===0;
+   if(!supply&&!returnTrip)continue;
+   let bought=null;
+   if(supply){
+    for(const item of Object.keys(stock))if(stock[item]<=0)delete stock[item];
+    const candidates=Object.keys(catalog).filter(item=>!stock[item]&&affordable(a,PEOPLE[id],Math.ceil(catalog[item].price*.6)));
+    if(candidates.length){
+     bought=candidates[rand(rng,candidates.length)];const paid=Math.ceil(catalog[bought].price*.6);
+     a.coins-=paid;stock[bought]=1;
+     e.traderDeliveries??={};e.traderDeliveries[id]={day,item:bought,paid};
+    }
+   }
+   // Rotate the assortment at each supply arrival and Felix's return trip.
+   // Unsold merchandise is retained, and only three items are shown at once.
+   const items=Object.keys(stock).filter(t=>t!==bought&&stock[t]>0),offset=items.length?day%items.length:0;
+   w.traderDisplay[id]=[...(bought?[bought]:[]),...items.slice(offset),...items.slice(0,offset)].slice(0,3);
+  }
+  e.tradersUpdatedDay=day;return true;
+ }
+ return Object.freeze({PEOPLE,fresh,ensure,activityFor,isPresent,advance,advanceSalt,advanceTraders});
 });

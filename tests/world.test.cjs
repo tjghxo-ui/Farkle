@@ -167,3 +167,40 @@ test('Saltvik twelve backgrounds and fourteen character portraits exist as indep
  for(const f of files){const a=readFileSync(resolve(__dirname,'../dist',f));assert.equal(a.subarray(8,12).toString(),'WEBP');hashes.add(createHash('sha256').update(a).digest('hex'))}
  assert.equal(hashes.size,26);
 });
+
+test('Felix sells from day one and carries the exact same merchandise on the first trip to Saltvik',()=>{
+ const w=W.fresh(),p={coins:200,owned:{bone:6},tokens:[]};
+ const first=W.traderCatalog(w,'felix');
+ assert.deepEqual(Object.keys(first),['farmer','oldwood','ember']);
+ assert.equal(W.traderCatalog(w,'marena'),null);
+ const before=w.accounts.felix.coins,equipment=[...w.accounts.felix.deck];
+ assert.throws(()=>W.buy(w,p,'farmer','felix'));
+ assert.equal(W.meet(w,()=>.99999).npcId,'felix');
+ assert.equal(W.buy(w,p,'farmer','felix'),24);
+ assert.equal(p.coins,176);assert.equal(w.accounts.felix.coins,before+24);
+ assert.deepEqual(w.accounts.felix.deck,equipment);
+ assert.equal(w.traderStock.felix.farmer,0);assert.equal(w.slot,1);
+ assert.throws(()=>W.buy(w,p,'farmer','felix'),/재고/);
+ W.decline(w);w.place='village';
+ W.travel(w,p,()=>.5);
+ assert.equal(w.day,2);assert.equal(w.region,'saltvik');
+ assert.equal(w.traderStock.felix.farmer,0);
+ assert.equal(w.traderStock.felix.oldwood,1);
+ assert.ok(w.traderStock.marena);
+ assert.equal(p.owned.farmer,1);
+ W.travel(w,p,()=>.5);
+ assert.equal(w.region,'bramfield');assert.equal(w.traderStock.felix.farmer,0);
+});
+
+test('older worlds initialize missing Felix merchandise only once without replenishing sold items',()=>{
+ const w=W.fresh();
+ delete w.traderStock;delete w.traderDisplay;w.day=19;
+ W.ensureRegions(w);assert.equal(w.traderStock.felix.farmer,1);
+ w.traderStock.felix.farmer=0;
+ W.ensureRegions(w);assert.equal(w.traderStock.felix.farmer,0);
+ assert.equal(w.day,19);
+ const old=W.fresh(),p={coins:200,tokens:[]};W.travel(old,p,()=>.5);
+ old.traderStock.felix.oldwood=0;old.traderStock.marena.sailor=0;
+ W.ensureRegions(old);
+ assert.equal(old.traderStock.felix.oldwood,0);assert.equal(old.traderStock.marena.sailor,0);
+});
