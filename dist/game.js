@@ -87,14 +87,14 @@ $('worldPortrait').onanimationend=e=>{if(e.animationName==='npc-arrival')$('worl
 
 // Presentation-only reactions never consume RNG, turns or alter AI decisions.
 const REACTIONS={
- oswin:{playerBust:'허허, 욕심이 화를 부르는 법이지.',aiBust:'이런, 오늘은 주사위가 말을 안 듣는군.',playerBig:'오호, 멋지게 굴렸구먼!',aiBig:'아직 늙지는 않았나 보군!',playerHot:'주사위를 전부 썼군. 제법이야.',aiHot:'한 번 더 굴려 볼까?',playerLead:'허허, 이번엔 땀 좀 흘리겠는걸.',aiLead:'자, 다시 앞섰군.',playerWin:'잘했네. 약속대로 가져가게.',aiWin:'이번 판은 내 차지군. 다음엔 자네 차례일지도.'},
- toby:{playerBust:'앗, 파클이다! 이제 내 차례네!',aiBust:'아니, 하나도 없다고?',playerBig:'우와, 어떻게 그렇게 굴렸어?',aiBig:'봤지? 내가 운이 좋다고 했잖아!',playerHot:'전부 점수야? 대단한데!',aiHot:'신난다! 다시 여섯 개!',playerLead:'으, 아직 따라잡을 수 있어!',aiLead:'좋았어, 내가 앞섰다!',playerWin:'졌네… 다음엔 꼭 이길 거야!',aiWin:'이겼다! 오늘은 진짜 내 날인가 봐!'},
- edmund:{playerBust:'그럴 때는 멈추는 법도 알아야 하지.',aiBust:'흠. 판단을 잘못했군.',playerBig:'훌륭한 조합이군.',aiBig:'나쁘지 않은 결과야.',playerHot:'기회를 잘 살려 보게.',aiHot:'기회가 왔군. 계속하지.',playerLead:'흠, 이제 승부가 진지해졌군.',aiLead:'아직 끝난 건 아니지만 앞섰네.',playerWin:'좋은 승부였네. 약속은 지키지.',aiWin:'이번에는 내가 이겼군. 수고했네.'},
- marta:{playerBust:'과한 욕심은 손해를 부른답니다.',aiBust:'아이참, 계산이 어긋났네요.',playerBig:'그 점수라면 손해가 크겠는데요?',aiBig:'오, 아주 수지맞는 굴림이네요.',playerHot:'여섯 개를 모두 쓰다니, 솜씨가 좋군요.',aiHot:'좋아요. 한 번 더 굴려 보죠.',playerLead:'방심하면 안 되겠군요.',aiLead:'이번에는 제가 조금 앞서네요.',playerWin:'정정당당한 승리예요. 가져가세요.',aiWin:'오늘은 제가 이익을 봤네요. 좋은 판이었어요.'},
- elsie:{playerBust:'어머, 아쉬워라… 다음엔 잘 될 거예요.',aiBust:'아… 너무 많이 굴렸나 봐요.',playerBig:'와, 정말 잘하시는군요!',aiBig:'어머! 이런 점수는 처음이에요.',playerHot:'모두 점수라니 신기하네요!',aiHot:'이번에는 운이 따랐네요!',playerLead:'저도 조금 더 힘내야겠어요.',aiLead:'어머, 제가 앞서고 있네요.',playerWin:'축하해요! 즐거운 판이었어요.',aiWin:'제가 이겼어요? 정말 즐거웠어요.'},
- felix:{playerBust:'운명은 욕심 많은 사람을 좋아하지 않지.',aiBust:'이런, 오늘 주사위 녀석들이 날 배신하는군.',playerBig:'흥미롭군. 운인지 실력인지 더 보겠네.',aiBig:'후후, 여행길에서 배운 솜씨지.',playerHot:'전부 썼군. 계속 해보게.',aiHot:'이런 기회는 놓칠 수 없지.',playerLead:'제법이군. 긴장을 놓을 수 없겠어.',aiLead:'슬슬 행운이 내 쪽으로 오는군.',playerWin:'제법이군. 여행길에 또 만나도록 하지.',aiWin:'이번 판은 내 차지야. 다음 기회를 노려보게.'}
+ oswin:{aiReply:'허허, 아직 내 주사위가 남아 있지 않은가.',playerBust:'허허, 욕심이 화를 부르는 법이지.',aiBust:'이런, 오늘은 주사위가 말을 안 듣는군.',playerBig:'오호, 멋지게 굴렸구먼!',aiBig:'아직 늙지는 않았나 보군!',playerHot:'주사위를 전부 썼군. 제법이야.',aiHot:'한 번 더 굴려 볼까?',playerLead:'허허, 이번엔 땀 좀 흘리겠는걸.',aiLead:'자, 다시 앞섰군.',playerWin:'잘했네. 약속대로 가져가게.',aiWin:'이번 판은 내 차지군. 다음엔 자네 차례일지도.'},
+ toby:{aiReply:'잠깐! 나 이번엔 진짜 잘 굴릴 거야!',playerBust:'앗, 파클이다! 이제 내 차례네!',aiBust:'아니, 하나도 없다고?',playerBig:'우와, 어떻게 그렇게 굴렸어?',aiBig:'봤지? 내가 운이 좋다고 했잖아!',playerHot:'전부 점수야? 대단한데!',aiHot:'신난다! 다시 여섯 개!',playerLead:'으, 아직 따라잡을 수 있어!',aiLead:'좋았어, 내가 앞섰다!',playerWin:'졌네… 다음엔 꼭 이길 거야!',aiWin:'이겼다! 오늘은 진짜 내 날인가 봐!'},
+ edmund:{aiReply:'훌륭하군. 이제 내가 답할 차례네.',playerBust:'그럴 때는 멈추는 법도 알아야 하지.',aiBust:'흠. 판단을 잘못했군.',playerBig:'훌륭한 조합이군.',aiBig:'나쁘지 않은 결과야.',playerHot:'기회를 잘 살려 보게.',aiHot:'기회가 왔군. 계속하지.',playerLead:'흠, 이제 승부가 진지해졌군.',aiLead:'아직 끝난 건 아니지만 앞섰네.',playerWin:'좋은 승부였네. 약속은 지키지.',aiWin:'이번에는 내가 이겼군. 수고했네.'},
+ marta:{aiReply:'잠깐만요. 셈은 제 차례가 끝나고 하죠.',playerBust:'과한 욕심은 손해를 부른답니다.',aiBust:'아이참, 계산이 어긋났네요.',playerBig:'그 점수라면 손해가 크겠는데요?',aiBig:'오, 아주 수지맞는 굴림이네요.',playerHot:'여섯 개를 모두 쓰다니, 솜씨가 좋군요.',aiHot:'좋아요. 한 번 더 굴려 보죠.',playerLead:'방심하면 안 되겠군요.',aiLead:'이번에는 제가 조금 앞서네요.',playerWin:'정정당당한 승리예요. 가져가세요.',aiWin:'오늘은 제가 이익을 봤네요. 좋은 판이었어요.'},
+ elsie:{aiReply:'저도 마지막으로 한 번 해 볼게요!',playerBust:'어머, 아쉬워라… 다음엔 잘 될 거예요.',aiBust:'아… 너무 많이 굴렸나 봐요.',playerBig:'와, 정말 잘하시는군요!',aiBig:'어머! 이런 점수는 처음이에요.',playerHot:'모두 점수라니 신기하네요!',aiHot:'이번에는 운이 따랐네요!',playerLead:'저도 조금 더 힘내야겠어요.',aiLead:'어머, 제가 앞서고 있네요.',playerWin:'축하해요! 즐거운 판이었어요.',aiWin:'제가 이겼어요? 정말 즐거웠어요.'},
+ felix:{aiReply:'마지막 주사위까지 봐야 하는 법이지.',playerBust:'운명은 욕심 많은 사람을 좋아하지 않지.',aiBust:'이런, 오늘 주사위 녀석들이 날 배신하는군.',playerBig:'흥미롭군. 운인지 실력인지 더 보겠네.',aiBig:'후후, 여행길에서 배운 솜씨지.',playerHot:'전부 썼군. 계속 해보게.',aiHot:'이런 기회는 놓칠 수 없지.',playerLead:'제법이군. 긴장을 놓을 수 없겠어.',aiLead:'슬슬 행운이 내 쪽으로 오는군.',playerWin:'제법이군. 여행길에 또 만나도록 하지.',aiWin:'이번 판은 내 차지야. 다음 기회를 노려보게.'}
 };
-const CONCERNED_EVENTS=new Set(['aiBust','playerBig','playerHot','playerLead','playerWin']);
+const CONCERNED_EVENTS=new Set(['aiBust','playerBig','playerHot','playerLead','playerWin','aiReply']);
 function react(event){
  const line=(world.region==='saltvik'?(Dialogue.saltvik.npcs[npcId()]?.reactions?.[event]||Dialogue.saltvik.npcs[npcId()]?.[event]):null)||REACTIONS[npcId()]?.[event];
  if(!line)return;
@@ -370,7 +370,9 @@ function beginSide(side){
  state.reaction=null;state.side=side;state.phase=side==='player'?'ready':'ai-ready';state.points=0;state.held=[];state.dice=[];state.selection=new Set();
  if(side==='player'){state.round++;notice(state.overtime?'아직 승부가 나지 않았다.':'내 차례.');}
  else{
-  notice(state.scores.player>=state.terms.target?rivalName()+'의 응수.':rivalName()+'의 차례.');
+  const reply=state.turns.player>state.turns.ai&&state.scores.player>=state.terms.target;
+  notice(reply?rivalName()+'의 응수.':rivalName()+'의 차례.');
+  if(reply)react('aiReply');
   if(AI.beforeTurn(npc(),aiContext()))armAiBadge('retry');
  }
  redraw();
@@ -388,7 +390,7 @@ function commitSelection(){
 }
 async function roll(types,only=null,gather=null){
  if(only!==null&&!Array.isArray(only))only=[only];
- const match=state.match;if(!state.reaction?.event.endsWith('Hot'))state.reaction=null;state.phase='rolling';state.rollCount=only===null?types.length:state.dice.length;state.selection.clear();
+ const match=state.match;if(!state.reaction?.event.endsWith('Hot')&&state.reaction?.event!=='aiReply')state.reaction=null;state.phase='rolling';state.rollCount=only===null?types.length:state.dice.length;state.selection.clear();
  // Persist the outcome before any pickup or shaking animation.
  state.pendingDice=only===null?diceFor(types):state.dice.map((d,i)=>only.includes(i)?{...d,value:rollValue(d.type),rot:Math.round((Math.random()-.5)*24)}:d);
  const onTable=gather??state.dice,collectCount=only===null?onTable.length:only.length;
@@ -445,7 +447,8 @@ function resolveRoll(){
   state.armed[side]=null;state.phase='bust';react(side+'Bust');notice(state.points?'파클 · −'+state.points.toLocaleString('ko-KR')+'점':'파클','bad');
   log((side==='player'?'나':rivalName())+' · 파클 ('+state.points+'점 소멸)','bad');state.points=0;redraw();later(switchTurn,1450);return;
  }
- state.reaction=null;
+ // Keep the reply line visible until a meaningful roll event or the end of the turn.
+ if(state.reaction?.event!=='aiReply')state.reaction=null;
  if(choices[0].score>=1000)react(side+'Big');
  state.phase=side==='player'?'choosing':'ai-choice';notice(side==='player'?'점수가 되는 눈을 고르자.':rivalName()+'의 선택…');redraw();
  if(side==='ai')later(()=>aiChoose(choices),830);

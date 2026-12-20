@@ -993,3 +993,72 @@ test('reduced motion uses short static transition and invalid work/travel do not
  b.els.get('travelBtn').onclick();b.els.get('workBtn').onclick();
  assert.equal(b.run('worldTransitionActive'),false);assert.equal(b.els.get('worldTransition').hidden,true);
 });
+
+test('all NPCs use distinct regional dialogue and concerned art when the actual response turn begins',()=>{
+ const World=require('../dist/world.js'),lines=new Set();
+ for(const [region,ids] of [['bramfield',Object.keys(World.NPCS)],['saltvik',World.REGIONS.saltvik.npcs]]){
+  for(const id of ids){
+   const b=browser();
+   if(region==='bramfield')encounter(b,id);
+   else{
+    b.run('profile.coins=400;World.travel(world,profile,()=>.5);renderWorld()');
+    // Wait for each travelling or absent character to visit this region.
+    b.run('for(let i=0;i<35&&!World.presentHere(world,'+JSON.stringify(id)+');i++)World.rest(world,()=>.5)');
+    if(id==='hester'){b.run('goWorld("shop")');b.els.get('shopChallengeBtn').click();}
+    else meetSalt(b,id);
+    const stake=b.run('availableOffers(world.encounter.npcId).find(o=>o.mode==="cash").stake');
+    assert.equal(b.run('selectEncounterOffer("cash",'+stake+');openEncounter()'),true);
+   }
+   assert.equal(b.run('state.opponentId'),id);
+   b.run('state.scores.player=state.terms.target;state.scores.ai=500;state.turns={player:3,ai:3};state.phase="banked";switchTurn()');
+   assert.equal(b.run('state.phase'),'ai-ready');
+   assert.equal(b.run('state.reaction.event'),'aiReply');
+   assert.equal(b.els.get('matchReaction').hidden,false);
+   assert.equal(b.els.get('matchPortrait').getAttribute('src'),'assets/characters/reactions/'+id+'-concerned.webp');
+   assert.equal(b.run('state.turns.player-state.turns.ai'),1);
+   const line=b.els.get('reactionLine').textContent;
+   assert.ok(line.length>5);lines.add(line);
+   b.run('state.phase="bust";switchTurn()');
+   assert.equal(b.run('state.phase'),'done');assert.equal(b.run('state.winner'),'player');
+   assert.equal(b.run('state.reaction.event'),'playerWin');
+  }
+ }
+ assert.equal(lines.size,14);
+});
+
+test('ordinary turns stay silent and response dialogue survives reload and the first ordinary roll',async()=>{
+ let b=browser();encounter(b,'oswin','cash',10);
+ b.run('state.scores.player=state.terms.target-50;state.phase="banked";switchTurn()');
+ assert.equal(b.run('state.reaction'),null);
+ b.run('state.phase="bust";switchTurn();state.scores.player=state.terms.target;state.phase="banked";switchTurn()');
+ assert.equal(b.run('state.reaction.event'),'aiReply');
+ const line=b.els.get('reactionLine').textContent;
+ b=browser(b.storage);
+ assert.equal(b.els.get('reactionLine').textContent,line);
+ assert.equal(b.run('state.phase'),'ai-ready');
+ await nextTimer(b);
+ assert.equal(b.run('state.phase'),'rolling');
+ assert.equal(b.els.get('reactionLine').textContent,line);
+ b.run('state.pendingDice=[1,2,3,4,6,2].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+ assert.equal(b.run('state.phase'),'ai-choice');
+ assert.equal(b.els.get('reactionLine').textContent,line);
+ b.run('state.phase="rolling";state.pendingDice=[1,1,1,2,3,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+ assert.equal(b.run('state.reaction.event'),'aiBig');
+ assert.notEqual(b.els.get('reactionLine').textContent,line);
+});
+
+test('10,000-point special badge and overtime matches use the same response dialogue trigger',()=>{
+ const b=browser();b.run('profile.coins=100');encounter(b,'edmund','special-badge',30);
+ assert.equal(b.run('state.terms.target'),10000);
+ b.run('state.scores={player:9900,ai:9900};state.phase="banked";switchTurn()');
+ assert.equal(b.run('state.reaction'),null);
+ b.run('state.phase="bust";switchTurn();state.scores.player=10000;state.phase="banked";switchTurn()');
+ assert.equal(b.run('state.reaction.event'),'aiReply');
+ b.run('state.scores.ai=10000;state.phase="banked";switchTurn()');
+ assert.equal(b.run('state.overtime'),1);assert.equal(b.run('state.reaction'),null);
+ b.run('state.scores.player=10100;state.phase="banked";switchTurn()');
+ assert.equal(b.run('state.reaction.event'),'aiReply');
+ b.run('state.scores.ai=10200;state.phase="banked";switchTurn()');
+ assert.equal(b.run('state.winner'),'ai');
+ assert.equal(b.run('state.reaction.event'),'aiWin');
+});
