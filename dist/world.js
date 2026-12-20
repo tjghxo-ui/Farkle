@@ -20,12 +20,12 @@
  }
 
  const NPCS={
-  oswin:{name:'오스윈',role:'선술집 주인',coins:150,min:5,max:15,extra:[],badges:[],portrait:'assets/characters/oswin.webp',weight:[5,4,2,4,6],line:'어서 오게. 한 판쯤 굴리고 갈 텐가?',style:'steady',skill:3},
-  toby:{name:'토비',role:'농부의 아들',coins:80,min:5,max:20,extra:[],badges:[],portrait:'assets/characters/toby.webp',weight:[2,3,5,5,4],line:'오늘은 운이 좋을 것 같아! 주사위 한 판 할래?',style:'bold',skill:1},
-  edmund:{name:'에드먼드',role:'브램필드의 실력자',coins:200,min:5,max:10,extra:['oldwood'],badges:['oak'],specialBadge:'oak',portrait:'assets/characters/edmund.webp',weight:[1,2,3,5,5],line:'운만 믿어서는 오래 버티기 어렵지. 자, 한 판 하지.',style:'calculated',skill:4,cashOnly:true},
-  marta:{name:'마르타',role:'잡화점 상인',coins:350,min:10,max:30,extra:['farmer','wood'],badges:['luck'],portrait:'assets/characters/marta.webp',weight:[1,1,2,3,5],line:'장사도 주사위도 결국 선택이 중요하지.',style:'prudent',skill:3},
-  elsie:{name:'엘시',role:'양치기',coins:100,min:0,max:5,extra:['shepherd'],badges:[],portrait:'assets/characters/elsie.webp',weight:[5,4,4,2,1],line:'커다란 판돈은 부담스러워. 가볍게 한 판 어때?',style:'cautious',skill:2},
-  felix:{name:'펠릭스',role:'떠돌이 행상',coins:250,min:10,max:25,extra:['farmer','wood','shepherd'],badges:['luck','retry'],portrait:'assets/characters/felix.webp',weight:[1,2,2,4,5],line:'여행길에는 흥미로운 주사위가 참 많더군. 보여주지.',style:'bold',skill:4}
+  oswin:{name:'오스윈',role:'선술집 주인',coins:150,min:5,max:15,extra:[],badges:[],portrait:'assets/characters/oswin.webp',preferredDrinks:["beer"],weight:[5,4,2,4,6],line:'어서 오게. 한 판쯤 굴리고 갈 텐가?',style:'steady',skill:3},
+  toby:{name:'토비',role:'농부의 아들',coins:80,min:5,max:20,extra:[],badges:[],portrait:'assets/characters/toby.webp',preferredDrinks:["cider"],weight:[2,3,5,5,4],line:'오늘은 운이 좋을 것 같아! 주사위 한 판 할래?',style:'bold',skill:1},
+  edmund:{name:'에드먼드',role:'브램필드의 실력자',coins:200,min:5,max:10,extra:['oldwood'],badges:['oak'],specialBadge:'oak',portrait:'assets/characters/edmund.webp',preferredDrinks:["beer"],weight:[1,2,3,5,5],line:'운만 믿어서는 오래 버티기 어렵지. 자, 한 판 하지.',style:'calculated',skill:4,cashOnly:true},
+  marta:{name:'마르타',role:'잡화점 상인',coins:350,min:10,max:30,extra:['farmer','wood'],badges:['luck'],portrait:'assets/characters/marta.webp',preferredDrinks:["wine"],weight:[1,1,2,3,5],line:'장사도 주사위도 결국 선택이 중요하지.',style:'prudent',skill:3},
+  elsie:{name:'엘시',role:'양치기',coins:100,min:0,max:5,extra:['shepherd'],badges:[],portrait:'assets/characters/elsie.webp',preferredDrinks:["mead"],weight:[5,4,4,2,1],line:'커다란 판돈은 부담스러워. 가볍게 한 판 어때?',style:'cautious',skill:2},
+  felix:{name:'펠릭스',role:'떠돌이 행상',coins:250,min:10,max:25,extra:['farmer','wood','shepherd'],badges:['luck','retry'],portrait:'assets/characters/felix.webp',preferredDrinks:["mead"],weight:[1,2,2,4,5],line:'여행길에는 흥미로운 주사위가 참 많더군. 보여주지.',style:'bold',skill:4}
  };
  const SHOP={
   bone:{stock:12,price:6},
@@ -34,13 +34,13 @@
   luck:{stock:1,price:48,badge:true}
  };
  const SALT_NPCS={
-  rowan:{name:'로언',role:'선술집 주인',coins:190,min:10,max:25,extra:['wetwood'],badges:['retry'],weight:[5,4,4,4,5],style:'steady',skill:3},
-  bart:{name:'바트',role:'어부',coins:220,min:15,max:30,extra:['sinker','sinker','whalebone'],badges:['fish'],specialBadge:'fish',weight:[1,2,3,5,5],style:'bold',skill:3},
-  mira:{name:'미라',role:'그물 수선공',coins:180,min:10,max:25,extra:['shell','shell'],badges:['luck'],weight:[4,4,3,3,2],style:'cautious',skill:3},
-  ned:{name:'네드',role:'견습 어부',coins:85,min:0,max:10,extra:['wetwood'],badges:[],weight:[3,4,4,5,4],style:'bold',skill:1},
-  hester:{name:'헤스터',role:'잡화점 주인',coins:380,min:15,max:40,extra:['shell','sailor'],badges:['smith'],weight:[1,1,1,2,5],style:'prudent',skill:4},
-  howell:{name:'하웰',role:'은퇴한 선원',coins:250,min:10,max:20,extra:['sailor','sailor','whalebone'],badges:['compass'],specialBadge:'compass',weight:[5,4,3,2,2],style:'calculated',skill:4},
-  marena:{name:'마레나',role:'떠돌이 선원',coins:350,min:20,max:50,extra:['coral','whalebone','whalebone','sailor'],badges:['dawn'],weight:[1,2,2,3,3],style:'bold',skill:4}
+  rowan:{name:'로언',role:'선술집 주인',coins:190,min:10,max:25,extra:['wetwood'],badges:['retry'],preferredDrinks:["beer"],weight:[5,4,4,4,5],style:'steady',skill:3},
+  bart:{name:'바트',role:'어부',coins:220,min:15,max:30,extra:['sinker','sinker','whalebone'],badges:['fish'],specialBadge:'fish',preferredDrinks:["moonshine"],weight:[1,2,3,5,5],style:'bold',skill:3},
+  mira:{name:'미라',role:'그물 수선공',coins:180,min:10,max:25,extra:['shell','shell'],badges:['luck'],preferredDrinks:["cider"],weight:[4,4,3,3,2],style:'cautious',skill:3},
+  ned:{name:'네드',role:'견습 어부',coins:85,min:0,max:10,extra:['wetwood'],badges:[],preferredDrinks:["beer"],weight:[3,4,4,5,4],style:'bold',skill:1},
+  hester:{name:'헤스터',role:'잡화점 주인',coins:380,min:15,max:40,extra:['shell','sailor'],badges:['smith'],preferredDrinks:["wine"],weight:[1,1,1,2,5],style:'prudent',skill:4},
+  howell:{name:'하웰',role:'은퇴한 선원',coins:250,min:10,max:20,extra:['sailor','sailor','whalebone'],badges:['compass'],specialBadge:'compass',preferredDrinks:["moonshine"],weight:[5,4,3,2,2],style:'calculated',skill:4},
+  marena:{name:'마레나',role:'떠돌이 선원',coins:350,min:20,max:50,extra:['coral','whalebone','whalebone','sailor'],badges:['dawn'],preferredDrinks:["moonshine","wine"],weight:[1,2,2,3,3],style:'bold',skill:4}
  };
  for(const [id,n] of Object.entries(SALT_NPCS))n.portrait='assets/characters/'+id+'.webp';
  const ALL_NPCS={...NPCS,...SALT_NPCS};
@@ -49,9 +49,18 @@
   felix:{farmer:{stock:1,price:24},oldwood:{stock:1,price:40},ember:{stock:1,price:65},jade:{stock:1,price:65},brass:{stock:1,price:95},smith:{stock:1,price:90,badge:true}},
   marena:{sailor:{stock:1,price:65},whalebone:{stock:1,price:80},coral:{stock:1,price:100},ivory:{stock:1,price:55},dawn:{stock:1,price:110,badge:true}}
  };
+ // Additional regions can list their own drinks here and set preferredDrinks
+ // and drinkOnly on NPCs; time weights and presence still govern eligibility.
+ const DRINKS=Object.freeze({
+  beer:{name:'맥주',price:2},
+  cider:{name:'사과주',price:3},
+  mead:{name:'벌꿀술',price:4},
+  wine:{name:'포도주',price:5},
+  moonshine:{name:'밀주',price:4}
+ });
  const REGIONS={
-  bramfield:{name:'브램필드',tavern:'오스윈의 선술집',shopName:'마르타의 잡화점',merchant:'marta',npcs:Object.keys(NPCS),shop:SHOP,maxStake:30,workPay:5,workName:'마을 일 돕기',tavernDescription:'장작불과 주사위'},
-  saltvik:{name:'살트비크',tavern:'로언의 야외 선술집',shopName:'헤스터의 잡화점',merchant:'hester',npcs:[...Object.keys(SALT_NPCS),'felix'],shop:SALT_SHOP,maxStake:50,workPay:7,workName:'포구 일 돕기',tavernDescription:'바닷바람과 주사위'}
+  bramfield:{name:'브램필드',tavern:'오스윈의 선술집',shopName:'마르타의 잡화점',merchant:'marta',tavernKeeper:'oswin',drinks:['beer','cider','mead','wine'],npcs:Object.keys(NPCS),shop:SHOP,maxStake:30,workPay:5,workName:'마을 일 돕기',tavernDescription:'장작불과 주사위'},
+  saltvik:{name:'살트비크',tavern:'로언의 야외 선술집',shopName:'헤스터의 잡화점',merchant:'hester',tavernKeeper:'rowan',drinks:['beer','cider','mead','wine','moonshine'],npcs:[...Object.keys(SALT_NPCS),'felix'],shop:SALT_SHOP,maxStake:50,workPay:7,workName:'포구 일 돕기',tavernDescription:'바닷바람과 주사위'}
  };
  const TRAVEL_FARE=15;
  function regionInfo(w){return REGIONS[w.region]||REGIONS.bramfield;}
@@ -109,7 +118,7 @@
   return {coins:n.coins,owned,deck:[...Array(6-n.extra.length).fill('bone'),...n.extra],tokens:[...n.badges],token:n.badges[0]||null};
  }
  function fresh(){
-  const w={region:'bramfield',day:1,slot:0,place:'village',encounter:null,met:{},matches:0,workCount:0,memories:{},economy:E.fresh(1),uniqueBadgeIntroduced:{oak:true},
+  const w={region:'bramfield',day:1,slot:0,place:'village',encounter:null,met:{},drinkMet:{},matches:0,workCount:0,memories:{},economy:E.fresh(1),uniqueBadgeIntroduced:{oak:true},
    accounts:Object.fromEntries(Object.entries(NPCS).map(([id,n])=>[id,account(n)])),
    stock:Object.fromEntries(Object.entries(SHOP).map(([id,x])=>[id,x.stock]))};
   ensureTraders(w);return w;
@@ -118,7 +127,7 @@
  // Older saves lack a work counter. Each spent slot was either a work shift
  // or a unique reserved NPC encounter (including declined encounters).
  function workCount(w){
-  const count=Number.isInteger(w.workCount)?w.workCount:(w.slot||0)-Object.values(w.met||{}).filter(n=>n>0).length;
+  const count=Number.isInteger(w.workCount)?w.workCount:(w.slot||0)-Object.values(w.met||{}).reduce((sum,n)=>sum+(Number.isInteger(n)&&n>0?n:0),0);
   return Math.max(0,Math.min(WORK_LIMIT,count));
  }
  function canWork(w){return canSpend(w)&&workCount(w)<WORK_LIMIT;}
@@ -134,27 +143,67 @@
   return w.day%2===1||!presentHere(w,'felix')?'tavern':'shop';
  }
  function shopOpen(w){return merchantLocation(w)==='shop';}
+ function atTavern(w,id){
+  return !!w.accounts[id]&&presentHere(w,id)&&(id!==merchantId(w)||merchantLocation(w,w.slot)==='tavern')&&(ALL_NPCS[id]?.weight?.[w.slot]||0)>0;
+ }
  function tavernNpcs(w){
   if(!canSpend(w))return [];
-  return regionInfo(w).npcs.filter(id=>!(w.met?.[id]>0)&&presentHere(w,id)&&(id!==merchantId(w)||merchantLocation(w,w.slot)==='tavern'));
+  return regionInfo(w).npcs.filter(id=>!ALL_NPCS[id].drinkOnly&&!(w.met?.[id]>0)&&atTavern(w,id));
  }
- function reserveEncounter(w,id,place){
-  const slot=w.slot;w.met??={};w.met[id]=1;w.slot++;
-  w.encounter={npcId:id,day:w.day,slot,place,started:false,offer:null};w.place=place;return w.encounter;
+ function drinkCatalog(w){
+  return Object.fromEntries((regionInfo(w).drinks||[]).map(id=>[id,DRINKS[id]]).filter(([,d])=>d));
+ }
+ function drinkCount(player,id){
+  const n=player.drinks?.[id];return Object.hasOwn(DRINKS,id)&&Number.isSafeInteger(n)&&n>0?n:0;
+ }
+ function drinkCandidates(w,id){
+  if(!canSpend(w)||!Object.hasOwn(DRINKS,id))return [];
+  // A drink may introduce a new NPC or recall one met earlier. Each NPC
+  // accepts at most one drink invitation per day, even if they decline a wager.
+  return regionInfo(w).npcs.filter(npc=>
+   !w.drinkMet?.[npc]&&(w.met?.[npc]||0)<2&&atTavern(w,npc)&&
+   ALL_NPCS[npc].preferredDrinks?.includes(id));
+ }
+ function canBuyDrink(w,player,id){
+  const drink=drinkCatalog(w)[id],keeper=w.accounts[regionInfo(w).tavernKeeper];
+  return w.place==='tavern'&&canSpend(w)&&!!drink&&!!keeper&&player.coins>=drink.price&&drinkCount(player,id)<Number.MAX_SAFE_INTEGER;
+ }
+ function buyDrink(w,player,id){
+  if(!canBuyDrink(w,player,id))throw Error('지금은 술을 살 수 없다.');
+  const drink=DRINKS[id],keeper=w.accounts[regionInfo(w).tavernKeeper];
+  player.drinks??={};player.drinks[id]=drinkCount(player,id)+1;
+  player.coins-=drink.price;keeper.coins+=drink.price;
+  return drink.price;
+ }
+ function reserveEncounter(w,id,place,drink=null){
+  const slot=w.slot;w.met??={};const seen=!!w.met[id];w.met[id]=(w.met[id]||0)+1;w.slot++;
+  w.encounter={npcId:id,day:w.day,slot,place,started:false,offer:null};w.place=place;
+  if(drink){w.drinkMet??={};w.drinkMet[id]=1;w.encounter.drink=drink;w.encounter.drinkRepeat=seen;}
+  return w.encounter;
  }
  function meetMerchant(w){
-  if(!canSpend(w)||w.place!=='shop'||!shopOpen(w)||w.met?.[merchantId(w)]>0)throw Error('지금은 상인과 한 판 할 수 없다.');
+  if(!canSpend(w)||w.place!=='shop'||!shopOpen(w)||w.met?.[merchantId(w)]>0||ALL_NPCS[merchantId(w)].drinkOnly)throw Error('지금은 상인과 한 판 할 수 없다.');
   return reserveEncounter(w,merchantId(w),'shop');
+ }
+ function weightedNpc(w,ids,rng){
+  const weights=ids.map(id=>ALL_NPCS[id].weight[w.slot]);
+  let pick=rng()*weights.reduce((a,b)=>a+b,0),i=weights.findIndex(weight=>(pick-=weight)<0);
+  return ids[i<0?ids.length-1:i];
  }
  function meet(w,rng=Math.random){
   if(!canSpend(w))throw Error('오늘의 시간이 부족하거나 현재 만남을 끝내지 않았습니다.');
-  const slot=w.slot;
-  const entries=tavernNpcs(w).map(id=>[id,ALL_NPCS[id]]);
-  if(!entries.length)throw Error('오늘은 더 이상 새로운 손님을 만날 수 없습니다.');
-  const weights=entries.map(([id,n])=>n.weight[slot]);
-  let pick=rng()*weights.reduce((a,b)=>a+b,0),i=weights.findIndex(weight=>(pick-=weight)<0);
-  if(i<0)i=entries.length-1;
-  return reserveEncounter(w,entries[i][0],'tavern');
+  const ids=tavernNpcs(w);
+  if(!ids.length)throw Error('오늘은 더 이상 새로운 손님을 만날 수 없습니다.');
+  return reserveEncounter(w,weightedNpc(w,ids,rng),'tavern');
+ }
+ function meetWithDrink(w,player,drink,rng=Math.random){
+  if(w.place!=='tavern'||!canSpend(w))throw Error('지금은 잔을 권할 수 없다.');
+  if(!drinkCount(player,drink))throw Error('권할 술이 없다.');
+  const ids=drinkCandidates(w,drink);
+  if(!ids.length)throw Error('이 잔을 반길 손님이 보이지 않는다.');
+  const id=weightedNpc(w,ids,rng);
+  player.drinks[drink]--;
+  return reserveEncounter(w,id,'tavern',drink);
  }
  // NPC memories are compact per-person state, not a visible match-history log.
  function emptyMemory(){return {meetings:0,lastMeeting:null,matches:0,lastMatch:null,streak:{winner:null,count:0},claims:[]};}
@@ -193,7 +242,7 @@
    try{E.advance(w,next,SHOP,rng);E.advanceSalt(w,next,SALT_SHOP,w.stocks.saltvik,rng);}finally{w.stock=current;}
   }else E.advance(w,next,SHOP,rng);
   E.advanceTraders(w,next,TRADER_SHOPS,rng);
-  w.day=next;w.slot=0;w.met={};w.matches=0;w.workCount=0;w.encounter=null;w.place='village';}
+  w.day=next;w.slot=0;w.met={};w.drinkMet={};w.matches=0;w.workCount=0;w.encounter=null;w.place='village';}
  function work(w,player){
   if(!canSpend(w))throw Error('오늘의 남은 시간이 없습니다.');
   const count=workCount(w);
@@ -231,5 +280,5 @@
   if(item.badge)player.tokens.push(id);else player.owned[id]=(player.owned[id]||0)+1;
   return item.price;
  }
- return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,ALL_NPCS,SALT_NPCS,SHOP,SALT_SHOP,REGIONS,TRAVEL_FARE,regionInfo,merchantId,shopCatalog,traderCatalog,currentStock,travelDestination,canTravel,travel,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,regionMaxStake,specialOffer,canSpend,workCount,canWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
+ return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,ALL_NPCS,SALT_NPCS,SHOP,SALT_SHOP,REGIONS,DRINKS,TRAVEL_FARE,regionInfo,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,meetWithDrink,traderCatalog,currentStock,travelDestination,canTravel,travel,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,regionMaxStake,specialOffer,canSpend,workCount,canWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
 });

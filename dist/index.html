@@ -29,7 +29,13 @@
       </div>
       <div id="tavernActions" hidden class="world-actions">
         <p id="tavernIntro" class="world-description">오스윈이 장작불을 피워 두었다.</p>
-        <button id="meetBtn" class="primary world-button">손님을 기다리기 · 1칸</button>
+        <div class="tavern-choice-row">
+          <button id="meetBtn" class="primary world-button">손님을 기다리기 · 1칸</button>
+          <button id="drinkMenuBtn" class="secondary world-button" aria-controls="drinkMenu" aria-expanded="false" hidden>술 주문</button>
+        </div>
+        <div id="drinkMenu" class="drink-menu" hidden aria-label="주류 목록">
+          <div id="drinkItems"></div>
+        </div>
       </div>
         <div id="encounterCard" class="encounter-card" hidden>
           <div class="encounter-person"><h3 id="encounterName"></h3><span id="encounterRole"></span><p id="encounterEquipment" class="encounter-info"></p></div>
@@ -117,7 +123,7 @@
     <section class="side-card"><div class="sec-head"><h3>점수표</h3><button class="text-button" id="rulesBtn">전체 규칙</button></div><div class="score-list"><div><span><i class="mini-face one">⚀</i> 1</span><strong>100</strong></div><div><span><i class="mini-face">⚄</i> 5</span><strong>50</strong></div><div><span>1 × 3</span><strong>1,000</strong></div><div><span>같은 눈 × 3</span><strong>눈 × 100</strong></div><div><span>같은 눈 × 4 / 5 / 6</span><strong>2 / 4 / 8배</strong></div><div><span>1–6 / 3쌍</span><strong>1,500</strong></div><div><span>트리플 2개</span><strong>2,500</strong></div></div></section>
   </aside></details>
 </main>
-<footer><span>잿불의 주사위</span><span>가상 크렌 · 로컬 저장 · v0.8.4</span></footer>
+<footer><span>잿불의 주사위</span><span>가상 크렌 · 로컬 저장 · v0.8.5</span></footer>
 </div>
 <div id="worldTransition" class="world-transition" data-kind="work" hidden tabindex="-1" role="status" aria-live="polite">
   <div class="world-transition-inner">

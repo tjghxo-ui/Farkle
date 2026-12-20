@@ -204,3 +204,92 @@ test('older worlds initialize missing Felix merchandise only once without replen
  W.ensureRegions(old);
  assert.equal(old.traderStock.felix.oldwood,0);assert.equal(old.traderStock.marena.sailor,0);
 });
+
+test('local taverns sell the agreed drinks without spending time and pay the tavern keeper',()=>{
+ const w=W.fresh(),p={coins:100,drinks:{}};
+ const keeper=w.accounts.oswin.coins;
+ assert.deepEqual(Object.keys(W.drinkCatalog(w)),['beer','cider','mead','wine']);
+ assert.throws(()=>W.buyDrink(w,p,'beer'));
+ w.place='tavern';
+ assert.equal(W.buyDrink(w,p,'beer'),2);assert.equal(W.buyDrink(w,p,'cider'),3);
+ assert.equal(p.coins,95);assert.equal(w.accounts.oswin.coins,keeper+5);
+ assert.deepEqual(p.drinks,{beer:1,cider:1});assert.equal(w.slot,0);
+ assert.throws(()=>W.buyDrink(w,p,'moonshine'));
+ assert.throws(()=>W.buyDrink(w,{coins:1,drinks:{}},'beer'));
+ assert.equal(w.slot,0);
+ w.place='village';W.travel(w,p,()=>.5);
+ const rowan=w.accounts.rowan.coins;
+ assert.deepEqual(Object.keys(W.drinkCatalog(w)),['beer','cider','mead','wine','moonshine']);
+ w.place='tavern';assert.equal(W.buyDrink(w,p,'moonshine'),4);
+ assert.equal(w.accounts.rowan.coins,rowan+4);
+ assert.equal(p.drinks.beer,1);assert.equal(p.drinks.cider,1);assert.equal(p.drinks.moonshine,1);
+});
+
+test('drink invitation chooses only matching preferences using the normal time weights',()=>{
+ for(const [roll,id] of [[0,'oswin'],[.8,'oswin'],[.84,'edmund'],[.999,'edmund']]){
+  const w=W.fresh(),p={coins:50,drinks:{beer:1}};w.place='tavern';
+  assert.deepEqual(W.drinkCandidates(w,'beer'),['oswin','edmund']);
+  assert.equal(W.meetWithDrink(w,p,'beer',()=>roll).npcId,id);
+  assert.equal(w.encounter.drink,'beer');assert.equal(w.encounter.drinkRepeat,false);
+  assert.equal(p.drinks.beer,0);assert.equal(p.coins,50);assert.equal(w.slot,1);
+  assert.equal(w.drinkMet[id],1);assert.equal(w.met[id],1);
+  W.decline(w);
+  assert.ok(!W.tavernNpcs(w).includes(id));assert.ok(!W.drinkCandidates(w,'beer').includes(id));
+ }
+});
+
+test('one drink can recall an already met NPC but cannot bypass the five slots or invite the same NPC twice',()=>{
+ const w=W.fresh(),p={coins:50,drinks:{beer:4,cider:1,mead:1}};w.place='tavern';
+ W.meet(w,()=>0);W.start(w);W.finish(w);
+ assert.ok(!W.tavernNpcs(w).includes('oswin'));assert.ok(W.drinkCandidates(w,'beer').includes('oswin'));
+ const e=W.meetWithDrink(w,p,'beer',()=>0);assert.equal(e.npcId,'oswin');assert.equal(e.drinkRepeat,true);assert.equal(w.met.oswin,2);
+ W.start(w);W.finish(w);
+ assert.deepEqual(W.drinkCandidates(w,'beer'),['edmund']);
+ W.meetWithDrink(w,p,'beer',()=>0);W.decline(w);
+ const before=JSON.stringify({w,p});
+ assert.throws(()=>W.meetWithDrink(w,p,'beer',()=>0),/손님/);
+ assert.equal(JSON.stringify({w,p}),before);
+ W.meetWithDrink(w,p,'cider',()=>0);W.decline(w);
+ W.meetWithDrink(w,p,'mead',()=>0);W.decline(w);
+ assert.equal(w.slot,5);assert.equal(w.matches,2);assert.equal(p.drinks.beer,2);
+ assert.throws(()=>W.meetWithDrink(w,p,'beer'),/지금/);
+ assert.throws(()=>W.buyDrink(w,p,'beer'));
+ W.rest(w,()=>.5);assert.deepEqual(w.met,{});assert.deepEqual(w.drinkMet,{});assert.equal(p.drinks.beer,2);
+ w.place='tavern';W.meetWithDrink(w,p,'beer',()=>0);assert.equal(w.encounter.npcId,'oswin');
+});
+
+test('merchant schedules, regional travellers, and unavailable drink invitations retain their restrictions',()=>{
+ const w=W.fresh(),p={coins:100,drinks:{wine:2,mead:2,moonshine:2}};
+ w.place='tavern';
+ assert.deepEqual(W.drinkCandidates(w,'wine'),[]); // Marta is in her shop.
+ let snapshot=JSON.stringify({w,p});assert.throws(()=>W.meetWithDrink(w,p,'wine'),/손님/);assert.equal(JSON.stringify({w,p}),snapshot);
+ w.slot=4;assert.deepEqual(W.drinkCandidates(w,'wine'),['marta']);
+ W.meetWithDrink(w,p,'wine',()=>0);assert.equal(w.encounter.npcId,'marta');assert.equal(w.encounter.place,'tavern');
+ W.decline(w);W.rest(w,()=>.5);
+ W.travel(w,p,()=>.5);assert.equal(w.day,3);
+ w.place='tavern';assert.deepEqual(W.drinkCandidates(w,'mead'),[]);assert.deepEqual(W.drinkCandidates(w,'moonshine'),['bart','howell']);
+ W.rest(w,()=>.5);w.place='tavern';assert.deepEqual(W.drinkCandidates(w,'mead'),['felix']);
+ W.rest(w,()=>.5);w.place='tavern';assert.deepEqual(W.drinkCandidates(w,'moonshine'),['bart','howell','marena']);assert.deepEqual(W.drinkCandidates(w,'wine'),['marena']);
+ W.meetWithDrink(w,p,'moonshine',()=>.999);assert.equal(w.encounter.npcId,'marena');W.decline(w);assert.deepEqual(W.drinkCandidates(w,'wine'),[]);
+});
+
+test('future drink-only characters never enter normal encounters, still respect schedules and require a preferred drink',()=>{
+ const w=W.fresh(),p={coins:50,drinks:{cider:1,beer:1}};
+ // Exercise the data-driven gate without adding a new character to live content.
+ const n=W.ALL_NPCS.toby;const old=n.drinkOnly;n.drinkOnly=true;
+ try{
+  w.place='tavern';assert.ok(!W.tavernNpcs(w).includes('toby'));assert.deepEqual(W.drinkCandidates(w,'cider'),['toby']);
+  assert.ok(!W.drinkCandidates(w,'beer').includes('toby'));
+  W.meetWithDrink(w,p,'cider',()=>0);assert.equal(w.encounter.npcId,'toby');
+  W.decline(w);assert.ok(!W.tavernNpcs(w).includes('toby'));assert.deepEqual(W.drinkCandidates(w,'cider'),[]);
+ }finally{if(old===undefined)delete n.drinkOnly;else n.drinkOnly=old;}
+});
+
+test('legacy work inference counts all reserved encounters including a drink rematch',()=>{
+ const w=W.fresh(),p={coins:50,drinks:{beer:1}};
+ W.work(w,p);w.place='tavern';
+ W.meet(w,()=>0);W.decline(w);
+ W.meetWithDrink(w,p,'beer',()=>0);W.decline(w);
+ delete w.workCount;
+ assert.equal(w.slot,3);assert.equal(W.workCount(w),1);
+});

@@ -129,7 +129,26 @@
   }
   return null;
  }
+ const DRINK_GREETINGS={
+  oswin:['허허, 자네가 사는 잔인가? 그럼 나도 앉아 보지.','허허, 술까지 대접받았으니 한 판 더 하지.'],
+  toby:['앗, 사과주다! 여기 앉아도 돼?','한 판 더? 좋아! 사과주 고마워!'],
+  edmund:['흠, 좋은 냄새군. 한 수 겨뤄 보겠나?','오늘은 돌아가려 했는데… 한 잔 얻어 마셨으니 한 판 더 하지.'],
+  marta:['포도주를 준비하셨네요. 잠깐 앉아도 될까요?','이런 대접을 받았으니 한 판 더 하지요.'],
+  elsie:['벌꿀술이네요! 감사해요.','이렇게 챙겨 주시니 조금 더 머물러야겠네요.'],
+  felix:['오, 벌꿀술이군. 한 판 하며 이야기도 나눠 보세.','길을 떠나기 전에 한 판 더 굴려 볼까?'],
+  rowan:['허, 내 맥주를 대접받기는 오랜만이군.','좋네. 이 잔이 비기 전에 다시 한 판 하지.'],
+  bart:['허허! 이 냄새라면 못 지나치지!','술까지 사주는데 그냥 갈 수야 없지!'],
+  mira:['사과주인가요? 고마워요.','잔이 비기도 전에 또 굴리게 됐네요.'],
+  ned:['오, 맥주! 나도 끼워 줘!','그래, 한 판 더! 이번엔 보여준다!'],
+  hester:['포도주라고? 좋은 걸 골랐군.','포도주까지 내놓는다면 조금 더 앉아 있지.'],
+  howell:['흠, 익숙한 냄새군. 앉아도 되겠나?','좋네. 마지막으로 한 판 더 하지.'],
+  marena:['이런, 내 취향을 아는 사람이 있었군.','허, 닻을 올리기 전 한 판 더 하자고.']
+ };
  function greeting(w,id,player,offers){
+  const invited=w.encounter;
+  if(invited?.npcId===id&&invited.drink){
+   return DRINK_GREETINGS[id]?.[invited.drinkRepeat?1:0]||(invited.drinkRepeat?'한 잔 얻어 마셨으니 한 판 더 하지.':'좋은 잔이군. 함께 앉아도 되겠나?');
+  }
   const base=W.ALL_NPCS[id],m=W.memoryFor(w,id),lines=LINES[id],salt=S?.npcs?.[id];
   if(w.region==='saltvik'&&salt){
    if(id!=='felix'){

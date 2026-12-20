@@ -5,7 +5,7 @@ const Core=FarkleCore,World=BramfieldWorld;
 const $=id=>document.getElementById(id);
 const MODE_LABELS={cash:'크렌 내기',dice:'특수 주사위 내기',badge:'징표 내기','special-badge':'특수 징표 내기','dice-all':'전부 걸기'};
 const STORAGE='ember-farkle-v3';
-function getDefault(){return {coins:50,owned:{bone:6},deck:Array(6).fill('bone'),tokens:[],token:null,wins:0,losses:0,sound:true};}
+function getDefault(){return {coins:50,owned:{bone:6},deck:Array(6).fill('bone'),tokens:[],token:null,drinks:{},wins:0,losses:0,sound:true};}
 
 function normalizeAccount(account,fallback){
  const base={...fallback,...(account||{})},owned={bone:Math.max(6,Number.isInteger(base.owned?.bone)?base.owned.bone:6)},deck=[];
@@ -27,9 +27,14 @@ function loadGame(){
   const saved=raw?.profile||legacy;
   if(!saved)return empty();
   const profile=normalizeAccount(saved,fallback);delete profile.rival;
+  profile.drinks=Object.fromEntries(Object.keys(World.DRINKS).map(id=>[id,World.drinkCount(profile,id)]).filter(([,n])=>n>0));
   const world=World.REGIONS[raw?.world?.region]?raw.world:World.fresh();
   const defaults=World.fresh();
-  world.memories??={};world.met??={};if(world.encounter?.npcId)world.met[world.encounter.npcId]=Math.max(1,world.met[world.encounter.npcId]||0);
+  world.memories??={};world.met??={};world.drinkMet??={};
+  if(world.encounter?.npcId){
+   const e=world.encounter;world.met[e.npcId]=Math.max(e.drinkRepeat?2:1,world.met[e.npcId]||0);
+   if(e.drink)world.drinkMet[e.npcId]=1;
+  }
   world.workCount=World.workCount(world);
   for(const id of Object.keys(World.NPCS))world.accounts[id]=normalizeAccount(world.accounts[id],defaults.accounts[id]);
   for(const [id,n] of Object.entries(World.SALT_NPCS))if(world.accounts[id])world.accounts[id]=normalizeAccount(world.accounts[id],{coins:n.coins,owned:{bone:6},deck:Array(6).fill('bone'),tokens:[],token:null});
@@ -751,9 +756,52 @@ const VILLAGE_ATMOSPHERE=[
  '저녁을 알리는 종소리가 들린다.',
  '마을의 창에 하나둘 불이 꺼진다.'
 ];
-let shopBrowsing=false,shopReply='',tradeBrowsing=false,tradeReply='';
+let shopBrowsing=false,shopReply='',tradeBrowsing=false,tradeReply='',drinkMenuOpen=false;
+function renderTavernDrinks(show){
+ if(!show)drinkMenuOpen=false;
+ const total=Object.keys(World.DRINKS).reduce((sum,id)=>sum+World.drinkCount(profile,id),0);
+ const toggle=$('drinkMenuBtn'),menu=$('drinkMenu'),rows=$('drinkItems');
+ toggle.hidden=!show;toggle.disabled=!show;
+ toggle.textContent=drinkMenuOpen?'술은 이쯤 하지.':'술 주문'+(total?' · '+total+'잔':'');
+ toggle.setAttribute('aria-expanded',String(show&&drinkMenuOpen));
+ menu.hidden=!show||!drinkMenuOpen;rows.replaceChildren();
+ if(menu.hidden)return;
+ const catalog=World.drinkCatalog(world);
+ // Carried drinks can be offered anywhere even if the local tavern does not sell them.
+ for(const [id,drink] of Object.entries(World.DRINKS)){
+  const count=World.drinkCount(profile,id),sold=Object.hasOwn(catalog,id);
+  if(!sold&&!count)continue;
+  const row=div('drink-row'),label=div('drink-label'),actions=div('drink-actions');
+  row.setAttribute('data-drink',id);
+  label.append(div('drink-name',drink.name),div('drink-count','보유 '+count+'잔'));
+  if(sold){
+   const buy=button(drink.price+'크렌 · 구매',()=>purchaseDrink(id),!World.canBuyDrink(world,profile,id),'secondary drink-action');
+   buy.setAttribute('data-action','buy');buy.setAttribute('aria-label',drink.name+' '+drink.price+'크렌에 구매');actions.append(buy);
+  }
+  const candidates=World.drinkCandidates(world,id),use=button('잔 권하기',()=>offerDrink(id),!count||!candidates.length,'primary drink-action');
+  use.setAttribute('data-action','offer');use.setAttribute('aria-label',drink.name+' 권하기 · 시간 1칸');
+  use.title=!count?'먼저 술을 준비하자.':!candidates.length?'이 잔을 반길 손님이 보이지 않는다.':'시간 1칸 · 한 잔';
+  actions.append(use);
+  if(count&&!candidates.length)label.append(div('drink-unavailable','반길 손님이 보이지 않는다.'));
+  row.append(label,actions);rows.append(row);
+ }
+}
+function purchaseDrink(id){
+ if(worldTransitionActive||!unlocked()||modalType||world.place!=='tavern'||!World.canSpend(world))return false;
+ try{
+  World.buyDrink(world,profile,id);drinkMenuOpen=true;
+  worldMessage(World.DRINKS[id].name+' 한 잔을 준비했다.','good');renderWorld();return true;
+ }catch(e){worldMessage(e.message,'bad');return false;}
+}
+function offerDrink(id,rng=Math.random){
+ if(worldTransitionActive||!unlocked()||modalType||world.place!=='tavern')return false;
+ try{
+  World.meetWithDrink(world,profile,id,rng);drinkMenuOpen=false;tradeBrowsing=false;tradeReply='';
+  worldMessage('');renderWorld(true);return true;
+ }catch(e){worldMessage(e.message,'bad');return false;}
+}
 function canChallengeMerchant(){
- return world.place==='shop'&&World.shopOpen(world)&&World.canSpend(world)&&!world.met?.[World.merchantId(world)]&&availableOffers(World.merchantId(world)).length>0;
+ return world.place==='shop'&&World.shopOpen(world)&&World.canSpend(world)&&!World.ALL_NPCS[World.merchantId(world)].drinkOnly&&!world.met?.[World.merchantId(world)]&&availableOffers(World.merchantId(world)).length>0;
 }
 function renderShop(show,open){
  $('shopPanel').hidden=!show;
@@ -800,6 +848,7 @@ function renderWorld(animateArrival=false){
  $('workStatus').textContent=World.workCount(world)>=World.WORK_LIMIT?'오늘의 일거리는 모두 끝났다.':'시간 1칸 · +'+region.workPay+'크렌';
  const waiting=World.tavernNpcs(world).length>0;
  $('meetBtn').disabled=!World.canSpend(world)||!waiting;$('meetBtn').hidden=meeting||night||!waiting;
+ renderTavernDrinks(place==='tavern'&&!meeting&&!night&&World.canSpend(world));
  $('tavernIntro').textContent=!night&&!waiting&&!encounter?'새로운 손님은 보이지 않는다.':(!night&&scene.slot===0&&!salt&&!World.isPresent(world,'felix')&&World.memoryFor(world,'felix').meetings)?'펠릭스의 자리가 비어 있다.':(salt?Dialogue.saltvik.atmosphere.tavern:TAVERN_ATMOSPHERE)[scene.slot];
  $('tavernIntro').hidden=meeting;
  $('encounterCard').hidden=$('declineBtn').hidden=!meeting;
@@ -842,7 +891,7 @@ function runWorldTransition(kind,action){
 }
 function goWorld(place,duringTransition=false){
  if(!unlocked()||(worldTransitionActive&&!duringTransition))return;
- inMatchView=false;world.place=place;shopBrowsing=false;shopReply='';tradeBrowsing=false;tradeReply='';
+ inMatchView=false;world.place=place;shopBrowsing=false;shopReply='';tradeBrowsing=false;tradeReply='';drinkMenuOpen=false;
  window.scrollTo?.(0,0);
  state=newState(state.match);
  $('matchView').hidden=true;$('worldView').hidden=false;
@@ -851,7 +900,7 @@ function goWorld(place,duringTransition=false){
 function openEncounter(){return startMatch();}
 function spendTime(rng=Math.random){
  if(worldTransitionActive||!unlocked()||world.place!=='tavern')return;
- try{World.meet(world,rng);tradeBrowsing=false;tradeReply='';worldMessage('');renderWorld(true);}catch(e){worldMessage(e.message,'bad')}
+ try{World.meet(world,rng);drinkMenuOpen=false;tradeBrowsing=false;tradeReply='';worldMessage('');renderWorld(true);}catch(e){worldMessage(e.message,'bad')}
 }
 function purchase(id,source=null){
  if(worldTransitionActive||!unlocked()||(!source&&(world.place!=='shop'||!World.shopOpen(world))))return;
@@ -875,6 +924,7 @@ $('shopChallengeBtn').onclick=()=>{
  if(!canChallengeMerchant())return;
  try{World.meetMerchant(world);shopBrowsing=false;shopReply='';worldMessage('');renderWorld();}catch(e){worldMessage(e.message,'bad')}
 };
+$('drinkMenuBtn').onclick=()=>{if(worldTransitionActive||!unlocked()||modalType||world.place!=='tavern'||!World.canSpend(world))return;drinkMenuOpen=!drinkMenuOpen;worldMessage('');renderWorld();};
 $('meetBtn').onclick=()=>spendTime();$('challengeBtn').onclick=openEncounter;$('changeOfferBtn').onclick=clearEncounterOffer;
 $('declineBtn').onclick=()=>{try{World.decline(world);tradeBrowsing=false;tradeReply='';worldMessage(world.place==='shop'?'':'손님이 자리를 떠났다.');renderWorld()}catch(e){worldMessage(e.message,'bad')}};
 $('workBtn').onclick=()=>{if(world.place!=='village'||!World.canWork(world))return;return runWorldTransition('work',()=>{const pay=World.work(world,profile);worldMessage('일삯으로 '+pay+'크렌을 받았다.','good');renderWorld();});};

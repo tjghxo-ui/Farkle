@@ -1088,3 +1088,82 @@ test('Bramfield Felix offers trading alongside a wager and purchases survive rel
  assert.equal(b.run('selectEncounterOffer("cash",10);openEncounter()'),true);
  assert.equal(b.run('state.opponentId'),'felix');assert.equal(b.run('world.slot'),1);
 });
+
+test('drink menu purchase and weighted invitation remain in the tavern scene and resume safely',()=>{
+ let b=browser();b.run('goWorld("tavern")');
+ assert.equal(b.els.get('drinkMenuBtn').hidden,false);assert.equal(b.els.get('drinkMenu').hidden,true);
+ b.els.get('drinkMenuBtn').click();assert.equal(b.els.get('drinkMenu').hidden,false);
+ const rows=b.els.get('drinkItems').children;
+ assert.equal(rows.length,4);
+ const beer=rows.find(row=>row.getAttribute('data-drink')==='beer'),actions=beer.children[1].children;
+ assert.equal(actions[1].disabled,true);
+ actions[0].click();assert.equal(b.run('profile.drinks.beer'),1);assert.equal(b.run('profile.coins'),48);assert.equal(b.run('world.slot'),0);
+ assert.equal(b.els.get('wallet').textContent,'48');
+ b=browser(b.storage);assert.equal(b.run('profile.drinks.beer'),1);assert.equal(b.run('world.slot'),0);
+ b.els.get('drinkMenuBtn').click();
+ const updated=b.els.get('drinkItems').children.find(row=>row.getAttribute('data-drink')==='beer').children[1].children;
+ assert.equal(updated[1].disabled,false);
+ assert.equal(b.run('offerDrink("beer",()=>.999)'),true);
+ assert.equal(b.run('world.encounter.npcId'),'edmund');assert.equal(b.run('profile.drinks.beer'),0);assert.equal(b.run('world.slot'),1);
+ assert.equal(b.els.get('drinkMenu').hidden,true);assert.equal(b.els.get('drinkMenuBtn').hidden,true);
+ assert.match(b.els.get('encounterLine').textContent,/좋은 냄새/);
+ b=browser(b.storage);assert.equal(b.run('world.drinkMet.edmund'),1);
+ assert.equal(b.run('world.encounter.drink'),'beer');assert.equal(b.run('profile.drinks.beer||0'),0);assert.equal(b.run('world.slot'),1);
+ assert.equal(b.run('selectEncounterOffer("cash",5);openEncounter()'),true);
+ assert.equal(b.run('state.opponentId'),'edmund');
+ assert.equal(b.run('state.phase'),'ready');
+});
+
+test('drinks allow a same-day special prize rematch after loss but never a third encounter with that NPC',()=>{
+ let b=browser();b.run('profile.coins=100');encounter(b,'edmund','special-badge',30);
+ b.run('finishSettlement("ai");goWorld("tavern")');
+ assert.equal(b.run('world.met.edmund'),1);assert.equal(b.run('world.slot'),1);
+ assert.equal(b.run('purchaseDrink("beer");offerDrink("beer",()=>.999)'),true);
+ assert.equal(b.run('world.encounter.npcId'),'edmund');
+ assert.equal(b.run('world.encounter.drinkRepeat'),true);
+ assert.match(b.els.get('encounterLine').textContent,/한 판 더/);
+ assert.equal(b.run('world.met.edmund'),2);assert.equal(b.run('world.slot'),2);
+ b=browser(b.storage);
+ assert.equal(b.run('world.met.edmund'),2);assert.equal(b.run('world.drinkMet.edmund'),1);
+ assert.equal(b.run('selectEncounterOffer("special-badge",30);openEncounter()'),true);
+ b.run('finishSettlement("player");goWorld("tavern")');
+ assert.equal(b.run('profile.tokens.includes("oak")'),true);
+ assert.equal(b.run('world.matches'),2);
+ assert.equal(b.run('World.drinkCandidates(world,"beer").includes("edmund")'),false);
+ assert.equal(b.run('World.tavernNpcs(world).includes("edmund")'),false);
+ assert.equal(b.run('purchaseDrink("beer")'),true);
+ b.els.get('restBtn').click();finishTransition(b);
+ assert.equal(b.run('world.drinkMet.edmund'),undefined);assert.equal(b.run('profile.drinks.beer'),1);
+});
+
+test('invalid drink invitations and unavailable purchases do not consume inventory, money or time',()=>{
+ const b=browser();b.run('goWorld("tavern");purchaseDrink("wine")');
+ const before=b.run('JSON.stringify({world,profile})');
+ assert.equal(b.run('offerDrink("wine",()=>0)'),false);
+ assert.equal(b.run('JSON.stringify({world,profile})'),before);
+ assert.match(b.els.get('worldMessage').textContent,/반길 손님/);
+ assert.equal(b.run('purchaseDrink("moonshine")'),false);
+ assert.equal(b.run('JSON.stringify({world,profile})'),before);
+ b.run('goWorld("village")');
+ assert.equal(b.run('offerDrink("wine")'),false);
+ b.els.get('workBtn').click();assert.equal(b.run('worldTransitionActive'),true);
+ assert.equal(b.run('purchaseDrink("beer")'),false);
+ finishTransition(b);
+});
+
+test('older saves retain unrelated progression and initialize an empty drink inventory; carried drinks travel across towns',()=>{
+ let b=browser();
+ b.run('profile.coins=200;profile.owned.farmer=1;profile.deck[0]="farmer";delete profile.drinks;delete world.drinkMet;save()');
+ b=browser(b.storage);
+ assert.equal(b.run('profile.owned.farmer'),1);assert.equal(b.run('profile.coins'),200);
+ assert.equal(b.run('JSON.stringify(profile.drinks)'),'{}');assert.equal(b.run('JSON.stringify(world.drinkMet)'),'{}');
+ b.run('goWorld("tavern");purchaseDrink("beer");goWorld("village")');
+ b.els.get('travelBtn').click();finishTransition(b);
+ assert.equal(b.run('world.region'),'saltvik');assert.equal(b.run('profile.drinks.beer'),1);
+ b.run('goWorld("tavern");purchaseDrink("moonshine");goWorld("village")');
+ b.els.get('travelBtn').click();finishTransition(b);
+ b.run('goWorld("tavern")');b.els.get('drinkMenuBtn').click();
+ const carried=b.els.get('drinkItems').children.find(row=>row.getAttribute('data-drink')==='moonshine');
+ assert.ok(carried);assert.equal(carried.children[1].children.length,1);assert.equal(carried.children[1].children[0].disabled,true);
+ assert.equal(b.run('profile.drinks.moonshine'),1);assert.equal(b.run('profile.drinks.beer'),1);
+});

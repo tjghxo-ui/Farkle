@@ -602,3 +602,19 @@ html:has(#matchView:not([hidden])){scrollbar-gutter:stable}
 @media(prefers-reduced-motion:reduce){
  .world-transition,.transition-sigil,.world-transition[data-kind="travel"] .transition-sigil,.transition-track span{animation:none}
 }
+
+/* Compact tavern drinks, within the existing translucent dialogue dock. */
+.tavern-choice-row{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+#drinkMenuBtn{width:auto;min-height:38px;background:#2d231bd9;border-color:#9e7953a8;color:#e2c395}
+#drinkMenuBtn[aria-expanded="true"]{background:#4a3423;border-color:#c5a16e}
+.drink-menu{max-height:min(30dvh,255px);overflow:auto;scrollbar-width:thin;border-top:1px solid #ad89534d}
+#drinkItems{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
+.drink-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:7px 1px;border-bottom:1px solid #b5956240}
+.drink-label{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;min-width:0}
+.drink-name{color:#efcf9d;font-weight:600;white-space:nowrap}
+.drink-count{color:#b9a78f;font-size:12px;white-space:nowrap}
+.drink-unavailable{flex-basis:100%;color:#b9a78f;font-size:11px}
+.drink-actions{display:flex;gap:5px;flex:0 0 auto}
+.drink-action{font-size:12px;padding:7px 8px;min-height:32px;white-space:nowrap}
+@media(max-width:850px){#drinkItems{grid-template-columns:minmax(0,1fr)}.drink-menu{max-height:min(34dvh,240px)}}
+@media(max-width:430px){.drink-action{padding:6px;font-size:11px}.drink-row{gap:5px}.drink-actions{gap:3px}.drink-label{gap:3px 5px}}
