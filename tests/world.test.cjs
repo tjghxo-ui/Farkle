@@ -293,3 +293,16 @@ test('legacy work inference counts all reserved encounters including a drink rem
  delete w.workCount;
  assert.equal(w.slot,3);assert.equal(W.workCount(w),1);
 });
+
+test('preparing a drink never consumes time or inventory; waiting uses the prepared drink atomically',()=>{
+ const w=W.fresh(),p={drinks:{beer:1,wine:1},coins:50};w.place='tavern';
+ W.prepareDrink(w,p,'wine');assert.equal(w.tableDrink,'wine');assert.equal(w.slot,0);
+ assert.deepEqual(p.drinks,{beer:1,wine:1});assert.deepEqual(W.tavernWaitCandidates(w,p),[]);
+ const before=JSON.stringify({w,p});assert.throws(()=>W.waitInTavern(w,p,()=>0),/손님/);assert.equal(JSON.stringify({w,p}),before);
+ W.prepareDrink(w,p,'beer');assert.deepEqual(W.tavernWaitCandidates(w,p),['oswin','edmund']);
+ W.waitInTavern(w,p,()=>.999);assert.equal(w.encounter.npcId,'edmund');assert.equal(w.tableDrink,null);
+ assert.equal(p.drinks.beer,0);assert.equal(p.drinks.wine,1);assert.equal(p.coins,50);assert.equal(w.slot,1);
+ W.decline(w);assert.throws(()=>W.prepareDrink(w,p,'beer'));assert.equal(w.tableDrink,null);
+ W.prepareDrink(w,p,'wine');W.prepareDrink(w,p,null);assert.equal(p.drinks.wine,1);assert.equal(w.slot,1);
+ W.waitInTavern(w,p,()=>0);assert.equal(w.encounter.drink,undefined);
+});

@@ -38,6 +38,9 @@ function loadGame(){
   world.workCount=World.workCount(world);
   for(const id of Object.keys(World.NPCS))world.accounts[id]=normalizeAccount(world.accounts[id],defaults.accounts[id]);
   for(const [id,n] of Object.entries(World.SALT_NPCS))if(world.accounts[id])world.accounts[id]=normalizeAccount(world.accounts[id],{coins:n.coins,owned:{bone:6},deck:Array(6).fill('bone'),tokens:[],token:null});
+  // A prepared drink survives a reload at the tavern, but never leaves the
+  // tavern's table. It remains the player's property until a guest arrives.
+  world.tableDrink=world.place==='tavern'&&World.canSpend(world)&&World.drinkCount(profile,world.tableDrink)?world.tableDrink:null;
   World.ensureRegions(world);
   World.ensureEconomy(world);World.ensureSpecialBadges(world,profile);
   return {profile,world,match:raw?.match||null};
@@ -756,48 +759,60 @@ const VILLAGE_ATMOSPHERE=[
  '저녁을 알리는 종소리가 들린다.',
  '마을의 창에 하나둘 불이 꺼진다.'
 ];
-let shopBrowsing=false,shopReply='',tradeBrowsing=false,tradeReply='',drinkMenuOpen=false;
+let shopBrowsing=false,shopReply='',tradeBrowsing=false,tradeReply='',tavernMenu=null;
+function canTavernAction(){
+ return !worldTransitionActive&&unlocked()&&!modalType&&world.place==='tavern'&&World.canSpend(world);
+}
+function drinkChoice(id,meta,action,disabled=false,selected=false){
+ const drink=World.DRINKS[id],el=button('',action,disabled,'tavern-action drink-choice');
+ el.setAttribute('data-drink',id);
+ el.setAttribute('data-action',tavernMenu==='order'?'buy':'prepare');
+ el.setAttribute('aria-label',drink.name+(tavernMenu==='order'?' 구매 · ':' 올려두기 · ')+meta);
+ if(tavernMenu==='table')el.setAttribute('aria-pressed',String(selected));
+ const name=div('drink-name',drink.name),detail=div('drink-meta',meta);
+ el.append(name,detail);return el;
+}
 function renderTavernDrinks(show){
- if(!show)drinkMenuOpen=false;
- const total=Object.keys(World.DRINKS).reduce((sum,id)=>sum+World.drinkCount(profile,id),0);
- const toggle=$('drinkMenuBtn'),menu=$('drinkMenu'),rows=$('drinkItems');
- toggle.hidden=!show;toggle.disabled=!show;
- toggle.textContent=drinkMenuOpen?'술은 이쯤 하지.':'술 주문'+(total?' · '+total+'잔':'');
- toggle.setAttribute('aria-expanded',String(show&&drinkMenuOpen));
- menu.hidden=!show||!drinkMenuOpen;rows.replaceChildren();
- if(menu.hidden)return;
- const catalog=World.drinkCatalog(world);
- // Carried drinks can be offered anywhere even if the local tavern does not sell them.
- for(const [id,drink] of Object.entries(World.DRINKS)){
-  const count=World.drinkCount(profile,id),sold=Object.hasOwn(catalog,id);
-  if(!sold&&!count)continue;
-  const row=div('drink-row'),label=div('drink-label'),actions=div('drink-actions');
-  row.setAttribute('data-drink',id);
-  label.append(div('drink-name',drink.name),div('drink-count','보유 '+count+'잔'));
-  if(sold){
-   const buy=button(drink.price+'크렌 · 구매',()=>purchaseDrink(id),!World.canBuyDrink(world,profile,id),'secondary drink-action');
-   buy.setAttribute('data-action','buy');buy.setAttribute('aria-label',drink.name+' '+drink.price+'크렌에 구매');actions.append(buy);
+ if(!show)tavernMenu=null;
+ const order=$('drinkMenuBtn'),table=$('tableDrinkBtn'),selected=world.tableDrink;
+ order.hidden=table.hidden=!show;order.disabled=table.disabled=!show;
+ order.textContent='술 주문';
+ table.textContent=selected?'술 올려두기 · '+World.DRINKS[selected].name:'술 올려두기';
+ table.setAttribute('data-prepared',selected||'');
+ order.setAttribute('aria-expanded',String(show&&tavernMenu==='order'));
+ table.setAttribute('aria-expanded',String(show&&tavernMenu==='table'));
+ const shop=$('drinkMenu'),bag=$('tableDrinkMenu'),shopRows=$('drinkItems'),bagRows=$('tableDrinkItems');
+ shop.hidden=!show||tavernMenu!=='order';bag.hidden=!show||tavernMenu!=='table';
+ shopRows.replaceChildren();bagRows.replaceChildren();
+ $('clearTableDrinkBtn').hidden=bag.hidden||!selected;
+ if(!shop.hidden){
+  for(const [id,drink] of Object.entries(World.drinkCatalog(world))){
+   const el=drinkChoice(id,drink.price+'크렌',()=>purchaseDrink(id),!World.canBuyDrink(world,profile,id));
+   shopRows.append(el);
   }
-  const candidates=World.drinkCandidates(world,id),use=button('잔 권하기',()=>offerDrink(id),!count||!candidates.length,'primary drink-action');
-  use.setAttribute('data-action','offer');use.setAttribute('aria-label',drink.name+' 권하기 · 시간 1칸');
-  use.title=!count?'먼저 술을 준비하자.':!candidates.length?'이 잔을 반길 손님이 보이지 않는다.':'시간 1칸 · 한 잔';
-  actions.append(use);
-  if(count&&!candidates.length)label.append(div('drink-unavailable','반길 손님이 보이지 않는다.'));
-  row.append(label,actions);rows.append(row);
+ }
+ if(!bag.hidden){
+  for(const [id,drink] of Object.entries(World.DRINKS)){
+   const count=World.drinkCount(profile,id);if(!count)continue;
+   const meta=(id===selected?'올려둠 · ':'')+count+'잔';
+   const el=drinkChoice(id,meta,()=>placeTableDrink(id),false,id===selected);
+   bagRows.append(el);
+  }
+  if(!Object.keys(World.DRINKS).some(id=>World.drinkCount(profile,id)))bagRows.append(div('world-description','준비한 술이 없다.'));
  }
 }
 function purchaseDrink(id){
- if(worldTransitionActive||!unlocked()||modalType||world.place!=='tavern'||!World.canSpend(world))return false;
+ if(!canTavernAction())return false;
  try{
-  World.buyDrink(world,profile,id);drinkMenuOpen=true;
+  World.buyDrink(world,profile,id);tavernMenu='order';
   worldMessage(World.DRINKS[id].name+' 한 잔을 준비했다.','good');renderWorld();return true;
  }catch(e){worldMessage(e.message,'bad');return false;}
 }
-function offerDrink(id,rng=Math.random){
- if(worldTransitionActive||!unlocked()||modalType||world.place!=='tavern')return false;
+function placeTableDrink(id){
+ if(!canTavernAction())return false;
  try{
-  World.meetWithDrink(world,profile,id,rng);drinkMenuOpen=false;tradeBrowsing=false;tradeReply='';
-  worldMessage('');renderWorld(true);return true;
+  World.prepareDrink(world,profile,id);tavernMenu=null;
+  worldMessage('');renderWorld();return true;
  }catch(e){worldMessage(e.message,'bad');return false;}
 }
 function canChallengeMerchant(){
@@ -834,9 +849,9 @@ function renderWorld(animateArrival=false){
  for(let i=0;i<World.SLOTS;i++){const cell=div('hour-dot'+(i<world.slot?' spent':''));cell.title=World.TIMES[i];$('hourSlots').append(cell)}
  $('worldTitle').textContent=place==='tavern'?region.tavern:place==='shop'?region.shopName:region.name;
  $('worldArt').setAttribute('aria-label',region.name+' 지역 일러스트');
- $('visitTavernName').textContent=region.tavern;$('visitTavernDesc').textContent=region.tavernDescription;$('visitShopName').textContent=region.shopName;$('workName').textContent=region.workName;
+ $('visitTavernName').textContent=region.tavern;$('visitShopName').textContent=region.shopName;$('workName').textContent=region.workName;
  $('travelName').textContent=World.REGIONS[World.travelDestination(world)].name+'로 떠나기';
- $('travelCost').textContent=World.TRAVEL_FARE+'크렌 · 다음 날 도착';$('travelBtn').disabled=!World.canTravel(world,profile);
+ $('travelCost').textContent=World.TRAVEL_FARE+'크렌';$('travelBtn').disabled=!World.canTravel(world,profile);
  $('worldSub').hidden=place!=='village';
  $('worldSub').textContent=place==='village'?(salt?Dialogue.saltvik.atmosphere.village:VILLAGE_ATMOSPHERE)[scene.slot]:'';
  const meeting=!!encounter&&place===World.encounterPlace(encounter);
@@ -845,11 +860,12 @@ function renderWorld(animateArrival=false){
  $('villageActions').hidden=place!=='village';$('tavernActions').hidden=place!=='tavern'||meeting;
  const night=!encounter&&world.slot>=World.SLOTS;
  $('workBtn').disabled=!World.canWork(world);$('workBtn').hidden=night;
- $('workStatus').textContent=World.workCount(world)>=World.WORK_LIMIT?'오늘의 일거리는 모두 끝났다.':'시간 1칸 · +'+region.workPay+'크렌';
- const waiting=World.tavernNpcs(world).length>0;
- $('meetBtn').disabled=!World.canSpend(world)||!waiting;$('meetBtn').hidden=meeting||night||!waiting;
+ $('workStatus').textContent='+'+region.workPay+'크렌';
+ $('workBtn').title=World.workCount(world)>=World.WORK_LIMIT?'오늘의 일거리는 모두 끝났다.':'';
+ const waiting=World.tavernWaitCandidates(world,profile).length>0;
+ $('meetBtn').textContent='시간을 보낸다';$('meetBtn').disabled=!World.canSpend(world)||!waiting;$('meetBtn').hidden=meeting||night;
  renderTavernDrinks(place==='tavern'&&!meeting&&!night&&World.canSpend(world));
- $('tavernIntro').textContent=!night&&!waiting&&!encounter?'새로운 손님은 보이지 않는다.':(!night&&scene.slot===0&&!salt&&!World.isPresent(world,'felix')&&World.memoryFor(world,'felix').meetings)?'펠릭스의 자리가 비어 있다.':(salt?Dialogue.saltvik.atmosphere.tavern:TAVERN_ATMOSPHERE)[scene.slot];
+ $('tavernIntro').textContent=!night&&!waiting&&!encounter?(world.tableDrink?'이 잔을 반길 손님이 보이지 않는다.':'새로운 손님은 보이지 않는다.'):(!night&&scene.slot===0&&!salt&&!World.isPresent(world,'felix')&&World.memoryFor(world,'felix').meetings)?'펠릭스의 자리가 비어 있다.':(salt?Dialogue.saltvik.atmosphere.tavern:TAVERN_ATMOSPHERE)[scene.slot];
  $('tavernIntro').hidden=meeting;
  $('encounterCard').hidden=$('declineBtn').hidden=!meeting;
  if(place==='tavern'&&night)worldMessage('');
@@ -891,7 +907,7 @@ function runWorldTransition(kind,action){
 }
 function goWorld(place,duringTransition=false){
  if(!unlocked()||(worldTransitionActive&&!duringTransition))return;
- inMatchView=false;world.place=place;shopBrowsing=false;shopReply='';tradeBrowsing=false;tradeReply='';drinkMenuOpen=false;
+ inMatchView=false;if(place!=='tavern')world.tableDrink=null;world.place=place;shopBrowsing=false;shopReply='';tradeBrowsing=false;tradeReply='';tavernMenu=null;
  window.scrollTo?.(0,0);
  state=newState(state.match);
  $('matchView').hidden=true;$('worldView').hidden=false;
@@ -899,8 +915,8 @@ function goWorld(place,duringTransition=false){
 }
 function openEncounter(){return startMatch();}
 function spendTime(rng=Math.random){
- if(worldTransitionActive||!unlocked()||world.place!=='tavern')return;
- try{World.meet(world,rng);drinkMenuOpen=false;tradeBrowsing=false;tradeReply='';worldMessage('');renderWorld(true);}catch(e){worldMessage(e.message,'bad')}
+ if(!canTavernAction())return false;
+ try{World.waitInTavern(world,profile,rng);tavernMenu=null;tradeBrowsing=false;tradeReply='';worldMessage('');renderWorld(true);return true;}catch(e){worldMessage(e.message,'bad');return false;}
 }
 function purchase(id,source=null){
  if(worldTransitionActive||!unlocked()||(!source&&(world.place!=='shop'||!World.shopOpen(world))))return;
@@ -924,7 +940,10 @@ $('shopChallengeBtn').onclick=()=>{
  if(!canChallengeMerchant())return;
  try{World.meetMerchant(world);shopBrowsing=false;shopReply='';worldMessage('');renderWorld();}catch(e){worldMessage(e.message,'bad')}
 };
-$('drinkMenuBtn').onclick=()=>{if(worldTransitionActive||!unlocked()||modalType||world.place!=='tavern'||!World.canSpend(world))return;drinkMenuOpen=!drinkMenuOpen;worldMessage('');renderWorld();};
+function toggleTavernMenu(menu){if(!canTavernAction())return;tavernMenu=tavernMenu===menu?null:menu;worldMessage('');renderWorld();}
+$('drinkMenuBtn').onclick=()=>toggleTavernMenu('order');
+$('tableDrinkBtn').onclick=()=>toggleTavernMenu('table');
+$('clearTableDrinkBtn').onclick=()=>placeTableDrink(null);
 $('meetBtn').onclick=()=>spendTime();$('challengeBtn').onclick=openEncounter;$('changeOfferBtn').onclick=clearEncounterOffer;
 $('declineBtn').onclick=()=>{try{World.decline(world);tradeBrowsing=false;tradeReply='';worldMessage(world.place==='shop'?'':'손님이 자리를 떠났다.');renderWorld()}catch(e){worldMessage(e.message,'bad')}};
 $('workBtn').onclick=()=>{if(world.place!=='village'||!World.canWork(world))return;return runWorldTransition('work',()=>{const pay=World.work(world,profile);worldMessage('일삯으로 '+pay+'크렌을 받았다.','good');renderWorld();});};

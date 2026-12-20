@@ -118,7 +118,7 @@
   return {coins:n.coins,owned,deck:[...Array(6-n.extra.length).fill('bone'),...n.extra],tokens:[...n.badges],token:n.badges[0]||null};
  }
  function fresh(){
-  const w={region:'bramfield',day:1,slot:0,place:'village',encounter:null,met:{},drinkMet:{},matches:0,workCount:0,memories:{},economy:E.fresh(1),uniqueBadgeIntroduced:{oak:true},
+  const w={region:'bramfield',day:1,slot:0,place:'village',encounter:null,met:{},drinkMet:{},tableDrink:null,matches:0,workCount:0,memories:{},economy:E.fresh(1),uniqueBadgeIntroduced:{oak:true},
    accounts:Object.fromEntries(Object.entries(NPCS).map(([id,n])=>[id,account(n)])),
    stock:Object.fromEntries(Object.entries(SHOP).map(([id,x])=>[id,x.stock]))};
   ensureTraders(w);return w;
@@ -175,9 +175,24 @@
   player.coins-=drink.price;keeper.coins+=drink.price;
   return drink.price;
  }
+ // Setting a drink on the table only reserves the choice, not the inventory.
+ function prepareDrink(w,player,id){
+  if(w.place!=='tavern'||!canSpend(w))throw Error('지금은 잔을 준비할 수 없다.');
+  if(id!==null&&!drinkCount(player,id))throw Error('준비한 술이 없다.');
+  w.tableDrink=id;return id;
+ }
+ function tavernWaitCandidates(w,player){
+  if(w.tableDrink)return drinkCount(player,w.tableDrink)?drinkCandidates(w,w.tableDrink):[];
+  return tavernNpcs(w);
+ }
+ function waitInTavern(w,player,rng=Math.random){
+  if(w.place!=='tavern'||!canSpend(w))throw Error('지금은 기다릴 수 없다.');
+  // No fallback to an ordinary guest if a placed drink has no eligible guest.
+  return w.tableDrink?meetWithDrink(w,player,w.tableDrink,rng):meet(w,rng);
+ }
  function reserveEncounter(w,id,place,drink=null){
   const slot=w.slot;w.met??={};const seen=!!w.met[id];w.met[id]=(w.met[id]||0)+1;w.slot++;
-  w.encounter={npcId:id,day:w.day,slot,place,started:false,offer:null};w.place=place;
+  w.encounter={npcId:id,day:w.day,slot,place,started:false,offer:null};w.place=place;w.tableDrink=null;
   if(drink){w.drinkMet??={};w.drinkMet[id]=1;w.encounter.drink=drink;w.encounter.drinkRepeat=seen;}
   return w.encounter;
  }
@@ -242,7 +257,7 @@
    try{E.advance(w,next,SHOP,rng);E.advanceSalt(w,next,SALT_SHOP,w.stocks.saltvik,rng);}finally{w.stock=current;}
   }else E.advance(w,next,SHOP,rng);
   E.advanceTraders(w,next,TRADER_SHOPS,rng);
-  w.day=next;w.slot=0;w.met={};w.drinkMet={};w.matches=0;w.workCount=0;w.encounter=null;w.place='village';}
+  w.day=next;w.slot=0;w.met={};w.drinkMet={};w.tableDrink=null;w.matches=0;w.workCount=0;w.encounter=null;w.place='village';}
  function work(w,player){
   if(!canSpend(w))throw Error('오늘의 남은 시간이 없습니다.');
   const count=workCount(w);
@@ -280,5 +295,5 @@
   if(item.badge)player.tokens.push(id);else player.owned[id]=(player.owned[id]||0)+1;
   return item.price;
  }
- return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,ALL_NPCS,SALT_NPCS,SHOP,SALT_SHOP,REGIONS,DRINKS,TRAVEL_FARE,regionInfo,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,meetWithDrink,traderCatalog,currentStock,travelDestination,canTravel,travel,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,regionMaxStake,specialOffer,canSpend,workCount,canWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
+ return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,ALL_NPCS,SALT_NPCS,SHOP,SALT_SHOP,REGIONS,DRINKS,TRAVEL_FARE,regionInfo,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelDestination,canTravel,travel,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,regionMaxStake,specialOffer,canSpend,workCount,canWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
 });
