@@ -597,7 +597,7 @@ $('soundBtn').onclick=()=>{profile.sound=!profile.sound;save();renderUI();sound(
 let modalType=null;
 // Same handlers as mouse controls; never bypass state/score/badge validation.
 function handleMatchKey(e){
- if(!inMatchView||modalType||e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
+ if(!inMatchView||modalType||$('matchDetails').open||e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
  const target=e.target,tag=target?.tagName?.toUpperCase();
  if(['INPUT','SELECT','TEXTAREA','OPTION'].includes(tag)||target?.isContentEditable||target?.closest?.('[contenteditable="true"]'))return;
  // Keep native keyboard navigation on links and buttons outside gameplay.
@@ -619,6 +619,61 @@ function unlocked(){return state.phase==='lobby'||state.phase==='done'}
 function modalHeader(title,sub){$('modalTitle').textContent=title;$('modalSub').textContent=sub}
 function button(txt,handler,disabled=false,cl=''){let b=document.createElement('button');b.type='button';b.textContent=txt;b.disabled=disabled;b.className=cl;b.addEventListener('click',handler);return b}
 function div(cl,txt=''){let e=document.createElement('div');e.className=cl;e.textContent=txt;return e}
+// Presentation-only paging: retain all rendered cards and their original
+// handlers. A purchase/equip redraw keeps the current page if it still exists.
+const pagePositions=new Map(),activePagers=new Map();
+let collectionCategory='dice';
+function pageSize(kind){
+ const w=window.innerWidth||1920,h=window.innerHeight||900;
+ if(kind==='rules')return 1;
+ if(kind==='reference')return w<=760||(w>h&&h<=650)?1:3;
+ if(kind==='choices')return h<500?4:w<600?4:6;
+ if(kind==='drinks')return h<500?3:6;
+ if(kind==='cards')return w<=760&&h>w?2:3;
+ return 3;
+}
+function paginateGrid(grid,key,kind='cards'){
+ // The headless simulation uses a minimal fake DOM; paging is presentation only.
+ if(!grid?.after)return;
+ for(const element of activePagers.keys())if(!element.isConnected)activePagers.delete(element);
+ const old=activePagers.get(grid);
+ old?.nav.remove();
+ const cards=Array.from(grid.children),nav=div('page-controls');
+ const status=div('page-indicator');
+ status.setAttribute('aria-live','polite');
+ const prev=button('‹ 이전',()=>step(-1),false,'page-button'),next=button('다음 ›',()=>step(1),false,'page-button');
+ let index=pagePositions.get(key)||0;
+ function update(){
+  const size=pageSize(kind),count=Math.max(1,Math.ceil(cards.length/size));
+  index=Math.min(Math.max(0,index),count-1);pagePositions.set(key,index);
+  cards.forEach((card,i)=>card.hidden=i<index*size||i>=(index+1)*size);
+  nav.hidden=count<=1;prev.disabled=index===0;next.disabled=index>=count-1;
+  status.textContent=(index+1)+' / '+count;
+ }
+ function step(delta){index+=delta;update();}
+ nav.append(prev,status,next);grid.after(nav);
+ activePagers.set(grid,{nav,update});update();
+}
+function paginateRules(body){
+ if(!body?.after)return;
+ const nodes=Array.from(body.children),pages=div('rule-pages');
+ // Group by subject, with short groups suited to narrow and short viewports.
+ const groups=[[0,1,2],[3,4],[5,6],[7],[8,9],[10],[11,12]];
+ for(const indices of groups){
+  const section=div('rule-page');
+  for(const i of indices)if(nodes[i])section.append(nodes[i]);
+  if(section.children.length)pages.append(section);
+ }
+ // Preserve any future rule text not covered by the current subject groups.
+ for(const elem of Array.from(body.children))if(elem!==pages){const section=div('rule-page');section.append(elem);pages.append(section);}
+ body.replaceChildren(pages);paginateGrid(pages,'rules','rules');
+}
+window.addEventListener?.('resize',()=>{
+ for(const [grid,pager] of activePagers){
+  if(!grid.isConnected){activePagers.delete(grid);continue;}
+  pager.update();
+ }
+});
 function itemCard(type,shop,source=null){
  let t=TYPES[type],c=div('item-card'),top=div('item-top');top.append(cubeNode(type,type==='jade'?5:1));let info=div('');info.append(div('item-name',t.name),div('item-detail',t.material));top.append(info);c.append(top,div('item-detail',t.desc));
  let max=Math.max(...t.weights),bars=div('weight-bars'),labels=div('weight-labels');t.weights.forEach((w,i)=>{let bar=div('');bar.style.height=(w/max*100)+'%';bar.title=(i+1)+'눈: '+(w/t.weights.reduce((a,b)=>a+b,0)*100).toFixed(1)+'%';bars.append(bar);labels.append(div('',String(i+1)))});c.append(bars,labels);
@@ -649,20 +704,30 @@ function tokenCard(id,shop,source=null){
 
 function openModal(type,data={}){
  if(worldTransitionActive)return;
- if(state.phase==='prize'&&type!=='prize')return;modalType=type;$('modalOverlay').hidden=false;$('closeModal').hidden=type==='prize';let body=$('modalBody');body.replaceChildren();
+ if(state.phase==='prize'&&type!=='prize')return;$('matchDetails').open=false;modalType=type;$('modalOverlay').hidden=false;$('closeModal').hidden=type==='prize';let body=$('modalBody');body.replaceChildren();
  document.querySelectorAll('.header nav .nav').forEach(n=>n.classList.remove('active'));const nav={collection:'collectionNav',shop:'shopNav',rules:'rulesNav'}[type];if(nav)$(nav).classList.add('active');else syncNav();
  if(type==='collection'){
   modalHeader('나의 주사위함','COLLECTION');let p=document.createElement('p');p.textContent=unlocked()?'주사위 6개 · 눈별 상대 확률':'대결 중에는 편성을 바꿀 수 없다.';body.append(p);
   let deck=div('deck-summary');for(let [t,count] of Object.entries(equipCounts())){let s=document.createElement('span');s.textContent=TYPES[t].name+' × '+count;deck.append(s)}body.append(deck);
-  let g=div('inventory-grid');for(let t of Object.keys(TYPES).filter(t=>profile.owned[t]))g.append(itemCard(t,false));body.append(g);
-  let heading=document.createElement('h3');heading.textContent='징표 · 한 판에 한 번';body.append(heading);let tokens=div('inventory-grid');for(let id of new Set(profile.tokens))tokens.append(tokenCard(id,false));if(!profile.tokens.length)tokens.append(div('item-detail','보유한 징표 없음'));body.append(tokens);
+  const tabs=div('collection-tabs');
+  for(const [category,label] of [['dice','주사위'],['badge','징표']]){
+   const tab=button(label,()=>{collectionCategory=category;openModal('collection')},false,'page-button');
+   tab.setAttribute('aria-pressed',String(collectionCategory===category));tabs.append(tab);
+  }
+  body.append(tabs);
+  const items=div('inventory-grid');
+  if(collectionCategory==='dice'){for(let t of Object.keys(TYPES).filter(t=>profile.owned[t]))items.append(itemCard(t,false));}
+  else{for(let id of new Set(profile.tokens))items.append(tokenCard(id,false));if(!profile.tokens.length)items.append(div('item-detail','보유한 징표 없음'));}
+  body.append(items);paginateGrid(items,'collection-'+collectionCategory);
  }else if(type==='shop'){closeModal();goWorld('shop');return;
  }else if(type==='rules'){
   modalHeader('파클 규칙','HOW TO PLAY');body.innerHTML='<p>주사위 6개로 시작합니다. 점수가 되는 눈을 하나 이상 골라 보관하고, 남은 주사위를 다시 던지거나 현재 차례의 점수를 확정할 수 있습니다.</p><p><strong>파클:</strong> 새로 던진 주사위에서 점수가 되는 눈이 하나도 없으면 이번 차례의 모든 점수를 잃고 차례가 넘어갑니다. 이미 확정한 점수는 잃지 않습니다.</p><p><strong>뜨거운 주사위:</strong> 6개를 모두 점수 조합에 사용하면 6개를 다시 굴릴 수 있습니다. 점수 확정을 선택하는 것도 가능합니다.</p><p><strong>승리:</strong> 목표 점수는 내기 조건에 따라 달라집니다. 양측이 같은 횟수의 차례를 마쳤을 때만 판정하며, 목표 점수에 도달한 라운드 종료 시 더 높은 점수가 승리합니다. 동점이면 연장전을 반복합니다.</p><p><strong>내기:</strong> 크렌 내기는 판돈을, 특수 주사위 내기는 패자의 장착 특수 주사위 중 1개를, 징표 내기는 패자가 장착한 일반 징표를 승자가 획득합니다. 연습 승리 시 5크렌을 받습니다. 특수 징표 내기는 10,000점 승부로, 해당 지역의 최대 판돈을 걸어 승리 시 상대의 특수 징표를 획득하고 패배 시 크렌을 잃습니다.</p><h3>점수 조합</h3><div class="rule-list"><div><span>1 하나</span><strong>100점</strong></div><div><span>5 하나</span><strong>50점</strong></div><div><span>1 세 개</span><strong>1,000점</strong></div><div><span>같은 눈 세 개</span><strong>눈 × 100점</strong></div><div><span>같은 눈 4개</span><strong>트리플 × 2</strong></div><div><span>같은 눈 5개</span><strong>트리플 × 4</strong></div><div><span>같은 눈 6개</span><strong>트리플 × 8</strong></div><div><span>1–6 스트레이트</span><strong>1,500점</strong></div><div><span>세 쌍 (서로 다른 눈)</span><strong>1,500점</strong></div><div><span>트리플 2개</span><strong>2,500점</strong></div></div><p>선택한 주사위는 모두 조합을 구성해야 합니다. 예를 들어 1, 5, 2를 한꺼번에 선택할 수 없지만 1과 5만 선택하면 150점입니다. 특수 주사위의 확률은 주사위함에서 확인할 수 있고, 장착한 징표는 한 판에 한 번 쓸 수 있습니다.</p><h3>마을 생활</h3><p>브램필드와 살트비크는 크렌델 왕국의 마을입니다. 여객비를 지불하면 다음 날 다른 마을에 도착합니다. 왕국의 공용 화폐는 크렌입니다.</p><p>하루에는 시간 칸이 5개 있습니다. 선술집에서 손님을 기다리거나 마을 일을 도우면 1칸을 씁니다. 마을 일의 보수는 지역마다 다르며 하루 두 번까지 일할 수 있습니다. 한 번 만나거나 거절한 손님은 그날 다시 나오지 않습니다. 마지막 만남은 저녁 장면에서 진행되며, 하룻밤 묵으면 다음 날이 됩니다. 상인은 낮에 잡화점에 있고 저녁에는 가끔 선술집에 들릅니다. 상점에서 구경하거나 구매하는 데는 시간이 들지 않지만 내기를 제안하면 시간 1칸을 쓰고 그날의 만남으로 기록됩니다.</p><h3>단축키</h3><div class="rule-list"><div><span>왼쪽부터 주사위 선택</span><strong>1–6</strong></div><div><span>던지기 / 보관 후 다시 던지기</span><strong>Space</strong></div><div><span>점수 확정</span><strong>Enter</strong></div><div><span>자동 선택 / 모두 해제</span><strong>A</strong></div><div><span>징표 사용</span><strong>Q</strong></div></div>';
+  paginateRules(body);
  }else if(type==='settings'){
   modalHeader('설정','');
   body.append(div('settings-row','저장 데이터'),button('게임 초기화',()=>openModal('reset'),!unlocked(),'settings-danger'));
   if(!unlocked())body.append(div('item-detail','대결이 끝난 뒤 초기화할 수 있다.'));
+  body.append(div('item-detail','v0.8.7'));
  }else if(type==='reset'){
   modalHeader('처음부터 시작할까요?','');
   body.append(div('reset-warning','크렌, 주사위, 징표, NPC의 기억을 포함한 모든 진행 상황이 삭제됩니다.'));
@@ -674,7 +739,7 @@ function openModal(type,data={}){
   const grid=div('inventory-grid');
   for(const id of Core.prizeOptions(state.terms,'player')){
    const card=div('item-card'),top=div('item-top');top.append(cubeNode(id,id==='jade'?5:1),div('item-name',TYPES[id].name));card.append(top,div('item-detail',TYPES[id].desc),button('이 주사위 획득',()=>{if(state.phase==='prize')finishSettlement('player',id)},false,'control'));grid.append(card);
-  }body.append(grid);
+  }body.append(grid);paginateGrid(grid,'prize');
 
  }
  $('closeModal').focus();
@@ -729,12 +794,14 @@ function renderEncounter(e){
   }
   if(!choices.length)list.append(div('world-description','지금은 걸 만한 것이 없다.'));
  }
+ paginateGrid(list,'offers-'+e.npcId,'choices');
  $('tradeBrowseBtn').hidden=!trader||!!selected||tradeBrowsing;
  $('tradeCatalog').hidden=!trader||!tradeBrowsing;$('tradeItems').replaceChildren();
  if(trader&&tradeBrowsing){
   for(const [item,data] of Object.entries(trader))$('tradeItems').append(data.badge?tokenCard(item,true,e.npcId):itemCard(item,true,e.npcId));
   if(!Object.keys(trader).length)$('tradeItems').append(div('item-detail','팔 만한 물건이 없다.'));
  }
+ paginateGrid($('tradeItems'),'trade-'+e.npcId);
  $('offerReview').hidden=!selected||tradeBrowsing;
  $('challengeBtn').disabled=!selected||e.started;
  if(selected){
@@ -800,6 +867,7 @@ function renderTavernDrinks(show){
   }
   if(!Object.keys(World.DRINKS).some(id=>World.drinkCount(profile,id)))bagRows.append(div('world-description','준비한 술이 없다.'));
  }
+ paginateGrid(shopRows,'drink-order','drinks');paginateGrid(bagRows,'drink-inventory','drinks');
 }
 function purchaseDrink(id){
  if(!canTavernAction())return false;
@@ -838,6 +906,7 @@ function renderShop(show,open){
  if(shopBrowsing){
   for(const [id,item] of Object.entries(World.shopCatalog(world)))$('shopItems').append(item.badge?tokenCard(id,true):itemCard(id,true));
  }
+ paginateGrid($('shopItems'),'shop-'+world.region);
 }
 function renderWorld(animateArrival=false){
  const place=world.place,encounter=world.encounter,slot=World.sceneSlot(world),region=World.regionInfo(world),salt=world.region==='saltvik';
@@ -907,7 +976,7 @@ function runWorldTransition(kind,action){
 }
 function goWorld(place,duringTransition=false){
  if(!unlocked()||(worldTransitionActive&&!duringTransition))return;
- inMatchView=false;if(place!=='tavern')world.tableDrink=null;world.place=place;shopBrowsing=false;shopReply='';tradeBrowsing=false;tradeReply='';tavernMenu=null;
+ inMatchView=false;$('matchDetails').open=false;if(place!=='tavern')world.tableDrink=null;world.place=place;shopBrowsing=false;shopReply='';tradeBrowsing=false;tradeReply='';tavernMenu=null;
  window.scrollTo?.(0,0);
  state=newState(state.match);
  $('matchView').hidden=true;$('worldView').hidden=false;
@@ -928,7 +997,7 @@ function purchase(id,source=null){
  }catch(e){worldMessage(e.message,'bad')}
 
 }
-$('tableNav').onclick=()=>goWorld('tavern');$('worldNav').onclick=()=>goWorld('village');$('collectionNav').onclick=()=>openModal('collection');$('deckBtn').onclick=()=>openModal('collection');$('shopNav').onclick=()=>goWorld('shop');$('rulesNav').onclick=()=>openModal('rules');$('rulesBtn').onclick=()=>openModal('rules');$('settingsBtn').onclick=()=>openModal('settings');$('closeModal').onclick=closeModal;$('modalOverlay').onclick=e=>{if(e.target===$('modalOverlay'))closeModal()};document.addEventListener('keydown',e=>{if(worldTransitionActive){if(!e.ctrlKey&&!e.metaKey&&!e.altKey)e.preventDefault();return;}if(e.key==='Escape'&&modalType){e.preventDefault();closeModal();return}handleMatchKey(e)});
+$('tableNav').onclick=()=>goWorld('tavern');$('worldNav').onclick=()=>goWorld('village');$('collectionNav').onclick=()=>openModal('collection');$('deckBtn').onclick=()=>openModal('collection');$('shopNav').onclick=()=>goWorld('shop');$('rulesNav').onclick=()=>openModal('rules');$('rulesBtn').onclick=()=>openModal('rules');$('settingsBtn').onclick=()=>openModal('settings');$('closeModal').onclick=closeModal;$('modalOverlay').onclick=e=>{if(e.target===$('modalOverlay'))closeModal()};document.addEventListener('keydown',e=>{if(worldTransitionActive){if(!e.ctrlKey&&!e.metaKey&&!e.altKey)e.preventDefault();return;}if(e.key==='Escape'&&modalType){e.preventDefault();closeModal();return}if(e.key==='Escape'&&$('matchDetails').open){e.preventDefault();$('matchDetails').open=false;return}handleMatchKey(e)});
 $('travelBtn').onclick=()=>{if(!World.canTravel(world,profile))return;return runWorldTransition('travel',()=>{World.travel(world,profile);goWorld('village',true);worldMessage(World.regionInfo(world).name+'에 도착했다.','good');});};
  $('tradeBrowseBtn').onclick=()=>{if(!world.encounter||world.encounter.started||!World.traderCatalog(world,world.encounter.npcId))return;tradeBrowsing=true;tradeReply='';renderWorld();};
  $('tradeBackBtn').onclick=()=>{tradeBrowsing=false;tradeReply='';renderWorld();};
@@ -967,4 +1036,11 @@ function resume(){
  }
 }
 
+$('closeMatchDetails').onclick=()=>{$('matchDetails').open=false;$('matchDetails').querySelector?.('summary')?.focus({preventScroll:true});};
+$('matchDetails').addEventListener('toggle',()=>{if($('matchDetails').open){paginateGrid($('referenceCards'),'reference','reference');$('closeMatchDetails').focus({preventScroll:true});}});
+if(document.fullscreenEnabled&&document.documentElement.requestFullscreen){
+ const fullscreen=$('fullscreenBtn');fullscreen.hidden=false;
+ fullscreen.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(_){}};
+ document.addEventListener('fullscreenchange',()=>{const label=document.fullscreenElement?'전체 화면 해제':'전체 화면';fullscreen.setAttribute('aria-label',label);fullscreen.title=label;});
+}
 resume();

@@ -1216,3 +1216,33 @@ test('main tavern choices share one button class and world action texts omit tim
  assert.equal(b.els.get('drinkMenuBtn').textContent,'술 주문');
  assert.equal(b.els.get('tableDrinkBtn').textContent,'술 올려두기');
 });
+
+test('viewport paging exposes items without changing inventory or replacing item handlers',()=>{
+ const b=browser();
+ b.run(`window.innerWidth=390;window.innerHeight=844;
+ const pageTestGrid=div('inventory-grid');
+ pageTestGrid.isConnected=true;
+ pageTestGrid.after=nav=>{pageTestGrid.nav=nav;nav.remove=()=>{}};
+ for(let i=0;i<5;i++)pageTestGrid.append(button('item '+i,()=>{}));
+ paginateGrid(pageTestGrid,'test-cards');`);
+ assert.equal(b.run('JSON.stringify(pageTestGrid.children.map(x=>x.hidden))'),'[false,false,true,true,true]');
+ assert.equal(b.run('pageTestGrid.nav.children[0].disabled'),true);
+ b.run('pageTestGrid.nav.children[2].click()');
+ assert.equal(b.run('JSON.stringify(pageTestGrid.children.map(x=>x.hidden))'),'[true,true,false,false,true]');
+ b.run('pageTestGrid.nav.children[2].click()');
+ assert.equal(b.run('pageTestGrid.nav.children[2].disabled'),true);
+ assert.equal(b.run('pageTestGrid.children.length'),5);
+ b.run('window.innerWidth=1366;window.innerHeight=768;paginateGrid(pageTestGrid,"test-cards")');
+ assert.equal(b.run('JSON.stringify(pageTestGrid.children.map(x=>x.hidden))'),'[true,true,true,false,false]');
+ b.run('pageTestGrid.nav.children[0].click()');
+ assert.equal(b.run('JSON.stringify(pageTestGrid.children.map(x=>x.hidden))'),'[false,false,false,true,true]');
+});
+
+test('match reference panel does not consume gameplay keyboard shortcuts',()=>{
+ const b=browser();encounter(b,'oswin');
+ b.els.get('matchDetails').open=true;
+ assert.equal(b.key(' '),false);assert.equal(b.run('state.phase'),'ready');
+ b.els.get('closeMatchDetails').click();
+ assert.equal(b.els.get('matchDetails').open,false);
+ assert.equal(b.key(' '),true);assert.equal(b.run('state.phase'),'rolling');
+});

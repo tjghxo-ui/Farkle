@@ -11,7 +11,7 @@
 <header class="header">
   <div class="brand"><div class="crest">✦</div><div><h1>잿불의 주사위</h1><div class="brand-sub">F A R K L E</div></div></div>
   <nav aria-label="메뉴"><button id="worldNav" class="nav active">마을</button><button id="tableNav" class="nav">선술집</button><button id="shopNav" class="nav">잡화점</button><button id="collectionNav" class="nav">주사위함</button><button id="rulesNav" class="nav">규칙</button></nav>
-  <div class="right-head"><button id="settingsBtn" class="sound" aria-label="설정" title="설정">⚙</button><button id="soundBtn" class="sound" aria-label="효과음 켜기/끄기">♪</button><div class="wallet"><span class="coin">◉</span><div><small>소지금 · 크렌</small><strong id="wallet">250</strong></div></div></div>
+  <div class="right-head"><button id="fullscreenBtn" class="sound fullscreen" aria-label="전체 화면" title="전체 화면" hidden>⛶</button><button id="settingsBtn" class="sound" aria-label="설정" title="설정">⚙</button><button id="soundBtn" class="sound" aria-label="효과음 켜기/끄기">♪</button><div class="wallet"><span class="coin">◉</span><div><small>소지금 · 크렌</small><strong id="wallet">250</strong></div></div></div>
 </header>
 <main id="worldView" class="world-view" data-place="village">
   <div class="world-top">
@@ -120,15 +120,15 @@
       </div>
     </div>
   </section>
-  <details id="matchDetails" class="match-details"><summary>양측 주사위 · 징표 · 점수표</summary><aside class="sidebar">
+  <details id="matchDetails" class="match-details"><summary>양측 주사위 · 징표 · 점수표</summary><div class="reference-layer"><section class="reference-window" role="dialog" aria-label="양측 주사위 · 징표 · 점수표" aria-modal="true"><div class="reference-head"><h3>양측 주사위 · 징표 · 점수표</h3><button id="closeMatchDetails" class="close" aria-label="닫기">×</button></div><aside id="referenceCards" class="sidebar">
     <section class="side-card loadout"><div class="sec-head"><h3>나의 주사위</h3><button class="text-button" id="deckBtn">편성</button></div><p class="side-sub">현재 장착된 6개</p><div id="loadoutDice" class="loadout-dice"></div>
       <div class="insignia-panel"><div id="playerSeal" class="badge-art" aria-hidden="true"></div><div><span class="side-sub">장착된 징표</span><strong id="activeToken">재기의 인장</strong><p id="tokenDesc"></p></div></div>
     </section>
     <section class="side-card rival-loadout"><div class="sec-head"><h3 id="rivalTitle">오스윈의 편성</h3><span class="side-sub" id="rivalCoins">500 크렌</span></div><div id="rivalDice" class="loadout-dice rival-dice"></div><div class="insignia-panel"><div id="rivalSeal" class="badge-art" aria-hidden="true"></div><div><span class="side-sub">장착된 징표</span><strong id="rivalToken">여명의 인장</strong></div></div></section>
     <section class="side-card"><div class="sec-head"><h3>점수표</h3><button class="text-button" id="rulesBtn">전체 규칙</button></div><div class="score-list"><div><span><i class="mini-face one">⚀</i> 1</span><strong>100</strong></div><div><span><i class="mini-face">⚄</i> 5</span><strong>50</strong></div><div><span>1 × 3</span><strong>1,000</strong></div><div><span>같은 눈 × 3</span><strong>눈 × 100</strong></div><div><span>같은 눈 × 4 / 5 / 6</span><strong>2 / 4 / 8배</strong></div><div><span>1–6 / 3쌍</span><strong>1,500</strong></div><div><span>트리플 2개</span><strong>2,500</strong></div></div></section>
-  </aside></details>
+  </aside></section></div></details>
 </main>
-<footer><span>잿불의 주사위</span><span>가상 크렌 · 로컬 저장 · v0.8.6</span></footer>
+<footer><span>잿불의 주사위</span><span>가상 크렌 · 로컬 저장 · v0.8.7</span></footer>
 </div>
 <div id="worldTransition" class="world-transition" data-kind="work" hidden tabindex="-1" role="status" aria-live="polite">
   <div class="world-transition-inner">

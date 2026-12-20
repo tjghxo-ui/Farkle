@@ -626,3 +626,259 @@ html:has(#matchView:not([hidden])){scrollbar-gutter:stable}
  .drink-list{grid-template-columns:minmax(0,1fr)}.drink-menu{max-height:min(34dvh,235px)}
 }
 @media(max-width:380px){.tavern-choice-row{gap:4px}.tavern-action{padding-inline:4px}}
+
+/* v0.8.7 — a single game viewport. The art stretches into available space;
+   gameplay controls are never placed below the bottom edge of the window. */
+html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavior:none;scrollbar-gutter:auto!important}
+#app,#app:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden])){
+ width:100%;height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden;
+}
+#app>.header{flex:0 0 auto;min-height:52px;padding:5px clamp(12px,3vw,48px);gap:12px}
+#app>.header .brand{gap:8px}
+#app>.header .brand h1{font-size:18px}
+#app>.header .crest{width:33px;height:35px;font-size:21px}
+#app>.header .brand-sub{display:none}
+#app>.header .nav{font-size:14px;padding-inline:12px}
+#app>.header .right-head{gap:7px}
+#app>.header .sound{min-width:32px;width:32px;height:32px;font-size:17px}
+#app>.header .wallet{padding:4px 9px;min-width:84px;gap:7px}
+#app>.header .wallet strong{font-size:19px}
+#app>footer{display:none}
+#app>main{flex:1 1 0;width:100%;min-height:0;min-width:0;overflow:hidden}
+.world-view[data-place="village"]{
+ display:grid;grid-template-rows:auto minmax(0,1fr);gap:clamp(8px,1.8vh,18px);
+ padding:clamp(8px,2vh,22px) clamp(12px,4vw,50px);
+}
+.world-view[data-place="village"] .world-top{margin:0;gap:12px}
+.world-view[data-place="village"] .world-top h2{font-size:clamp(25px,4vh,43px);margin:2px 0}
+.world-view[data-place="village"] .world-top p{font-size:13px}
+.world-view[data-place="village"] .time-panel{padding:7px 12px}
+.world-view[data-place="village"] .hour-slots{margin:6px 0}
+.world-view[data-place="village"] .world-layout{min-height:0;align-items:center;grid-template-columns:minmax(0,1.4fr) minmax(290px,.8fr);gap:clamp(10px,2vw,22px)}
+.world-view[data-place="village"] .world-illustration{height:100%;width:100%;min-height:0;max-height:100%}
+.world-view[data-place="village"] .world-art{width:100%;height:100%;aspect-ratio:auto;background-size:cover;background-position:center}
+.world-view[data-place="village"] .world-panel{padding:clamp(10px,1.5vh,18px);max-height:100%;min-height:0}
+.world-view[data-place="village"] .world-actions{gap:clamp(5px,1vh,10px)}
+.world-view[data-place="village"] .place-button{min-height:clamp(37px,6.3vh,58px);padding:clamp(7px,1.3vh,16px) 13px}
+.world-view[data-place="village"] .world-rest{margin-top:clamp(6px,1.5vh,15px);padding-top:clamp(6px,1.5vh,15px)}
+.world-view[data-place="village"] .world-message{margin:4px 0 0;font-size:12px}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-panel{max-height:calc(100% - 70px);overflow:visible}
+.world-view[data-place="shop"] .world-panel:has(#shopCatalog:not([hidden])){max-height:calc(100% - 70px)}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-panel:has(#tradeCatalog:not([hidden]),#shopCatalog:not([hidden])){width:min(94%,1050px)}
+.drink-menu{max-height:none;overflow:visible}
+.page-controls{display:flex;align-items:center;justify-content:center;gap:12px;margin:7px 0 3px}
+.page-button{border:1px solid #8a6c49;background:#34291e;color:#e5c99f;font-size:13px;line-height:1.2;padding:7px 14px;border-radius:4px;min-height:32px}
+.page-button:not(:disabled):hover,.page-button[aria-pressed="true"]{background:#624628;border-color:#c69d66;color:#ffebc8}
+.page-indicator{font:600 13px Georgia,serif;color:#d4b98e;min-width:46px;text-align:center;white-space:nowrap}
+[hidden]+.page-controls{display:none!important}
+.collection-tabs{display:flex;gap:8px;margin:0 0 12px}
+.collection-tabs .page-button{flex:1}
+.modal{max-height:calc(100dvh - 24px);width:min(850px,100%);padding:clamp(12px,2vw,23px)}
+.modal .inventory-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.modal .deck-summary{margin-bottom:9px}
+.modal .item-card,.world-view .item-card{min-width:0}
+.modal .rule-page h3{margin-top:5px}
+.world-view[data-place="shop"] #shopItems,#tradeCatalog .inventory-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.match-view{
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;
+ max-width:1460px;padding:clamp(5px,1vh,12px) clamp(10px,3vw,42px) 4px;gap:2px;
+}
+.match-view .arena{height:100%;min-height:0;display:grid;grid-template-columns:clamp(114px,13vw,175px) minmax(0,1fr);
+ grid-template-rows:auto auto minmax(72px,.82fr) minmax(142px,1.18fr) auto;
+ column-gap:clamp(6px,1.1vw,14px);row-gap:0;align-items:stretch}
+.match-view .arena-top,.match-view .wager-strip{margin-bottom:5px}
+.match-view .opponent-scene,.match-view .wood-frame,.match-view .tray{height:100%;min-height:0}
+.match-view .wood-frame{min-width:0;padding:clamp(3px,.7vh,7px)}
+.match-view .scoreboard{height:100%;min-height:0}
+.match-view .table-controls{min-height:0}
+.match-view .table-status{padding:5px 2px 4px;margin:0 0 5px;grid-template-columns:repeat(3,minmax(0,auto)) minmax(0,1fr);gap:clamp(6px,1.3vw,16px)}
+.match-view .table-status .notice{grid-column:auto;text-align:right}
+.match-view .table-metric{justify-content:flex-start;flex-direction:row}
+.match-view .actions{flex-wrap:nowrap;gap:5px}
+.match-view .actions .utility{width:auto;flex:0 1 240px;gap:5px}
+.match-view .actions .main-actions{width:auto;flex:0 1 330px;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:5px}
+.match-view .actions button{min-height:clamp(32px,4.9vh,45px);padding:6px 8px}
+.match-view[data-phase="done"] .table-status{display:grid;visibility:hidden}
+.match-view[data-phase="done"] .actions .main-actions{grid-template-columns:minmax(0,1fr)}
+.match-view .dice-stage{--die:clamp(34px,8.6vh,66px);--dice-gap:clamp(3px,1.7vw,25px);--key-gap:clamp(3px,1.1vh,12px);padding-bottom:clamp(5px,2vh,23px)}
+.match-view .dice-stage .dice-area{height:calc(var(--die) + 22px)}
+.match-view .held-area .dice-slot{--size:clamp(22px,4.5vh,34px);width:calc(var(--size) + 5px);height:calc(var(--size) + 8px)}
+.match-view .table-badge{width:clamp(36px,6.7vh,76px)}
+.match-details{align-self:end;min-height:0}
+.match-details summary{padding:3px 2px;line-height:1.3}
+.match-details[open] summary{margin:0}
+.reference-layer{position:fixed;inset:0;z-index:12;background:#090705c9;backdrop-filter:blur(4px);display:grid;place-items:center;padding:12px}
+.reference-window{width:min(100%,1060px);max-height:calc(100dvh - 24px);padding:clamp(10px,2vw,20px);background:linear-gradient(145deg,#35291d,#1e1813);border:1px solid #997343;border-radius:9px;box-shadow:0 15px 55px #000a;overflow:auto}
+.reference-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+.reference-head h3{margin:0;color:#ead4ac;font-size:18px}
+.reference-window .sidebar{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.reference-window .side-card{padding:12px}
+@media(max-width:900px){
+ #app>.header{gap:4px}
+ #app>.header nav{order:3;flex:1 0 100%;justify-content:center;gap:6px}
+ #app>.header .nav{padding:3px 12px}
+}
+@media(max-width:760px) and (orientation:portrait){
+ #app>.header{padding:5px 8px 0;gap:3px}
+ #app>.header .nav{font-size:12px;padding:5px 9px}
+ #app>.header .brand h1{font-size:16px}
+ #app>.header .crest{width:27px;height:30px;font-size:17px}
+ #app>.header .wallet{min-width:0}
+ #app>.header .sound{width:29px;min-width:29px;height:29px}
+ #app>.header .fullscreen{display:none}
+ .world-view[data-place="village"] .world-top{flex-direction:row;align-items:center}
+ .world-view[data-place="village"] .time-panel{width:min(44%,155px)}
+ .world-view[data-place="village"] .world-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:8px;align-items:stretch}
+ .world-view[data-place="village"] .world-panel{padding:9px}
+ .world-view[data-place="village"] .place-button strong{font-size:14px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-panel{padding:9px;max-height:calc(100% - 66px)}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-panel:has(#tradeCatalog:not([hidden]),#shopCatalog:not([hidden])){width:100%;max-height:calc(100% - 66px)}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .encounter-card blockquote{font-size:15px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .dialogue-choice{min-height:33px;padding:4px 6px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-rest{gap:5px;margin-top:5px;padding-top:4px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-portrait{bottom:20%;height:72%}
+ .match-view .arena{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(50px,.72fr) minmax(126px,1.28fr) auto;gap:4px}
+ .match-view .arena-top{grid-column:1;grid-row:1;align-items:center;flex-wrap:nowrap;margin:0;gap:5px}
+ .match-view .arena-top h2{font-size:14px;line-height:1.25}
+ .match-view .table-settings{width:auto;flex:none;flex-direction:column;align-items:flex-end;gap:1px}
+ .match-view .table-settings .setting-label{font-size:10px}
+ .match-view .table-settings strong{font-size:14px}
+ .match-view .table-settings .match-time{font-size:11px}
+ .match-view .wager-strip{grid-column:1;grid-row:2;margin:0;padding:3px 6px}
+ .match-view .scoreboard{grid-column:1;grid-row:3;flex-direction:row;height:auto;padding:3px;gap:4px}
+ .match-view .scoreboard .competitor{padding:3px 6px}
+ .match-view .scoreboard .versus{padding:3px 6px;gap:0}
+ .match-view .score-data strong{font-size:21px}
+ .match-view .completed-turns{font-size:10px;margin-top:1px}
+ .match-view .progress{height:4px;margin-top:3px}
+ .match-view .opponent-scene{grid-column:1;grid-row:4}
+ .match-view .wood-frame{grid-column:1;grid-row:5}
+ .match-view .table-controls{grid-column:1;grid-row:6}
+ .match-view .table-status{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:2px 0;margin-bottom:3px}
+ .match-view .table-status .notice{grid-column:1/-1;text-align:center;font-size:10px}
+ .match-view .table-metric{justify-content:center;flex-direction:row;gap:3px}
+ .match-view .table-metric strong{font-size:16px}
+ .match-view .table-metric span{font-size:10px}
+ .match-view .actions{flex-wrap:wrap;gap:4px}
+ .match-view .actions .utility,.match-view .actions .main-actions{flex:1 0 100%;width:100%;gap:4px}
+ .match-view .actions button{font-size:12px;min-height:32px;padding:5px 7px}
+ .match-view .actions button[data-shortcut]::after{display:none}
+ .match-view .dice-stage{--die:clamp(25px,9.5vw,48px);--dice-gap:1px;--key-gap:4px;padding-bottom:7px}
+ .match-view .dice-stage .dice-hotkey{font-size:11px}
+ .match-view .held-area{bottom:4px;left:5px;gap:3px}
+ .match-view .table-badge{right:5px;width:36px}
+ .match-view .match-reaction{font-size:10px;padding:4px 6px;line-height:1.3}
+ .modal .inventory-grid,.world-view[data-place="shop"] #shopItems,#tradeCatalog .inventory-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .reference-window .sidebar{grid-template-columns:1fr}
+}
+@media(max-height:650px) and (orientation:landscape){
+ #app>.header{min-height:44px;padding-block:3px}
+ #app>.header .brand h1{font-size:16px}
+ #app>.header .crest{width:29px;height:30px;font-size:18px}
+ .world-view[data-place="village"] .world-top .overline{display:none}
+ .world-view[data-place="village"] .world-top h2{font-size:25px}
+ .world-view[data-place="village"] .time-panel{padding:5px 9px}
+ .world-view[data-place="village"] .place-button{min-height:35px;padding:6px 12px}
+ .world-view[data-place="village"] .world-rest{margin-top:5px;padding-top:5px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-panel{padding:7px 12px;max-height:calc(100% - 52px)}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-top{top:5px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .time-panel{padding:4px 7px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .time-row.sub{display:none}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .encounter-card blockquote{font-size:15px;margin:4px 0}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .dialogue-choice{min-height:30px;padding:3px 6px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-rest{margin-top:3px;padding-top:3px}
+ .match-view .arena{grid-template-rows:auto auto minmax(48px,.78fr) minmax(100px,1.22fr) auto}
+ .match-view .arena-top h2{font-size:16px}.match-view .table-settings strong{font-size:15px}
+ .match-view .score-data strong{font-size:24px}
+ .match-view .completed-turns{font-size:10px}
+ .match-view .scoreboard{gap:3px;padding:4px}
+ .match-view .scoreboard .versus{padding:3px;gap:0}
+ .match-view .scoreboard .versus strong{font-size:17px}
+ .match-view .competitor{padding:4px 6px}
+ .match-view .dice-stage{--die:clamp(24px,8.9vh,56px);--key-gap:2px;padding-bottom:3px}
+ .match-view .dice-stage .dice-area{height:calc(var(--die) + 16px)}
+ .match-view .dice-stage .dice-keys{--key-height:15px}
+ .match-view .table-status{margin-bottom:3px;padding:3px 1px}
+ .match-view .actions button{min-height:29px;padding:4px 6px;font-size:12px}
+ .match-view .held-area{bottom:3px;left:5px}
+ .match-view .table-badge{width:clamp(27px,6.5vh,48px);right:5px}
+ .match-view .match-reaction{padding:4px 6px;font-size:10px;bottom:4px}
+ .modal .item-card,.world-view .item-card{padding:8px;gap:3px}
+ .modal .weight-bars,.world-view .weight-bars{height:20px}
+ .modal .item-top .dice-slot,.world-view .item-top .dice-slot{--size:28px;height:35px}
+ .world-view .item-detail,.modal .item-detail{font-size:11px;line-height:1.4}
+ .modal .modal-header{padding-bottom:5px;margin-bottom:7px}
+ .modal .modal-header h2{font-size:20px}
+ .modal p{font-size:13px;margin:4px 0}
+ .modal .rule-list>div{font-size:12px;padding:2px 0}
+ .reference-window .sidebar{grid-template-columns:1fr}
+ .reference-window .side-card .loadout-dice{grid-template-columns:repeat(6,minmax(0,1fr));margin:6px 0}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #app>.header nav{order:0;flex:0 1 auto;gap:0}
+ #app>.header .nav{padding:3px 6px;font-size:12px}
+ #app>.header .right-head{gap:3px}
+ #app>.header .brand h1{font-size:14px}
+ #app>.header .sound{min-width:26px;width:26px;height:27px}
+ #app>.header .wallet{padding:3px 5px}
+ #app>.header .fullscreen{display:none}
+ .world-view[data-place="village"] .world-layout{grid-template-columns:minmax(0,1fr) minmax(250px,.85fr)}
+ .world-view[data-place="village"] .world-top p{display:none}
+ .world-view[data-place="village"] .world-top .time-panel{width:160px}
+ .world-view[data-place="village"] .place-button strong{font-size:13px}
+ .world-view[data-place="village"] .place-button{min-height:29px;padding:4px 8px}
+ .world-view[data-place="village"] .world-button{padding:5px 8px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-panel:has(#tradeCatalog:not([hidden]),#shopCatalog:not([hidden])){max-height:calc(100% - 36px)}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-panel:has(#tradeCatalog:not([hidden]),#shopCatalog:not([hidden])) .encounter-card blockquote{display:none}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .encounter-card .dialogue-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-layout{padding:4px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-rest>#restBtn{padding:3px 6px}
+ .drink-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .match-view .arena{grid-template-columns:105px minmax(0,1fr);grid-template-rows:auto auto minmax(40px,.6fr) minmax(90px,1.4fr) auto;column-gap:6px}
+ .match-view .arena>*{width:auto}
+ .match-view .arena-top{flex-wrap:nowrap;gap:7px;margin-bottom:2px}
+ .match-view .table-settings{width:auto;flex-wrap:nowrap;gap:5px}
+ .match-view .table-settings .match-time{font-size:11px}
+ .match-view .wager-strip{margin-bottom:2px;padding:2px 6px}
+ .match-view .scoreboard{flex-direction:column;align-items:stretch}
+ .match-view .scoreboard .competitor{flex:0 0 auto}
+ .match-view .competitor.rival{order:-1}.match-view #playerScoreCard{order:1}
+ .match-view .score-data strong{font-size:19px}
+ .match-view .player-label{font-size:10px}
+ .match-view .completed-turns{font-size:9px;margin-top:1px}
+ .match-view .progress{height:3px;margin-top:3px}
+ .match-view .table-metric strong{font-size:15px}
+ .match-view .table-metric span{font-size:10px}
+ .match-view .table-status .notice{font-size:10px}
+ .match-view .actions button[data-shortcut]::after{display:none}
+ .match-view .dice-stage{--die:clamp(24px,8vh,37px);--dice-gap:8px;--key-gap:0px;padding-bottom:0}
+ .match-view .dice-stage .dice-keys{--key-height:12px}
+ .match-view .dice-stage .dice-hotkey{font-size:10px}
+ .match-view .held-area .dice-slot{--size:19px;height:25px}
+ .match-view .table-result{gap:3px;padding:3px}
+ .match-view .result-heading{font-size:22px}
+ .match-view .result-transfer{min-height:30px}
+ .match-view .result-coin{width:22px;height:22px;font-size:13px}
+ .match-view .result-reward{font-size:13px}
+ .match-view .result-scores{font-size:11px}
+ .modal .item-card,.world-view .item-card{padding:5px;gap:2px}
+ .modal .weight-bars,.world-view .weight-bars{height:14px}
+ .modal .item-top .dice-slot,.world-view .item-top .dice-slot{--size:24px;height:28px}
+ .modal .item-name,.world-view .item-name{font-size:12px}
+ .modal .item-actions button,.world-view .item-actions button{padding:3px 7px;font-size:11px}
+ .page-controls{margin:3px 0;gap:7px}
+ .page-button{min-height:24px;padding:4px 9px;font-size:12px}
+ .modal .deck-summary{padding:4px;margin-bottom:5px;gap:4px}
+ .modal .deck-summary>span{font-size:11px;padding:2px 4px}
+ .collection-tabs{margin-bottom:5px}
+ .rule-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px) and (orientation:portrait) and (max-height:690px){
+ .world-view[data-place="village"] .world-top .overline,.world-view[data-place="village"] .world-top p{display:none}
+ .world-view[data-place="village"] .world-top h2{font-size:24px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-top .time-panel .time-row.sub{display:none}
+ .match-view .scoreboard .completed-turns{display:none}
+ .match-view .actions button{min-height:29px}
+ .match-view .dice-stage{--die:clamp(25px,8.8vw,39px)}
+ .match-view .arena{grid-template-rows:auto auto auto minmax(42px,.65fr) minmax(108px,1.35fr) auto}
+}
