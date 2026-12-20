@@ -668,13 +668,13 @@ test('hot dice pick up all six including previously held ones before shaking',as
  assert.equal(b.run('state.pendingDice.length'),6);
  await nextTimer(b);assert.equal(b.run('rollVisual.stage'),'shake');assert.equal(b.els.get('diceArea').children.length,0);
 });
-test('five distinct badge webp assets exist and the playing surface contains no guide elements',()=>{
+test('six distinct badge webp assets exist and the playing surface contains no guide elements',()=>{
  const {createHash}=require('node:crypto');const hashes=new Set();
- for(const id of ['retry','dawn','smith','luck','oak']){
+ for(const id of ['retry','dawn','smith','luck','oak','fish']){
   const asset=readFileSync(resolve(root,'assets/badges/'+id+'.webp'));
   assert.equal(asset.subarray(8,12).toString(),'WEBP');hashes.add(createHash('sha256').update(asset).digest('hex'));
  }
- assert.equal(hashes.size,5);
+ assert.equal(hashes.size,6);
  const tray=html.split('<section class="tray"')[1].split('</section>')[0];
  assert.ok(!/tray-engraving|tray-corner|tray-caption|turnPoints|selectionPoints|diceCount|notice/.test(tray));
 });
@@ -868,4 +868,41 @@ test('oak Q permits exactly two selected dice, gathers and animates only those t
  assert.equal(b.run('JSON.stringify(state.dice)'),pending);
  await nextTimer(b);assert.equal(b.run('state.phase'),'choosing');assert.equal(b.run('state.tokenUsed.player'),true);
  b=browser(b.storage);assert.equal(b.run('state.tokenUsed.player'),true);assert.equal(b.run('JSON.stringify(state.dice)'),pending);
+});
+
+
+test('fish Q arm persists on reload, banks exact half on a bust and ends the turn only once',async()=>{
+ let b=browser();b.run('profile.tokens=["fish"];profile.token="fish"');encounter(b,'oswin');
+ keyboardChoice(b,[1,5,2,3]);b.run('state.points=750;state.scores.player=400;redraw()');b.key('q');
+ assert.equal(b.run('state.armed.player'),'fish');assert.equal(b.run('state.tokenUsed.player'),true);
+ assert.equal(b.els.get('playerTableBadge').getAttribute('data-state'),'armed');
+ b=browser(b.storage);
+ assert.equal(b.run('state.armed.player'),'fish');
+ b.run('state.phase="rolling";state.pendingDice=[2,3,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+ assert.equal(b.run('state.scores.player'),775);assert.equal(b.run('state.points'),0);
+ assert.equal(b.run('state.phase'),'bust');assert.equal(b.run('state.armed.player'),null);
+ assert.equal(b.els.get('playerTableBadge').getAttribute('data-state'),'used');
+ assert.equal(b.els.get('notice').textContent,'빈 그물 · 375점 확정');
+ b=browser(b.storage);await nextTimer(b);assert.equal(b.run('state.scores.player'),775);
+ assert.equal(b.run('state.turns.player'),1);assert.equal(b.run('state.side'),'ai');
+ b.run('beginSide("player")');assert.equal(b.els.get('tokenBtn').disabled,true);
+});
+
+test('fish expires when the armed turn is banked normally, with no bonus or future protection',()=>{
+ const b=browser();b.run('profile.tokens=["fish"];profile.token="fish"');encounter(b,'oswin');
+ keyboardChoice(b,[1,2]);b.run('state.points=150;redraw()');b.key('q');b.key('1');b.key('Enter');
+ assert.equal(b.run('state.scores.player'),250);assert.equal(b.run('state.armed.player'),null);
+ assert.equal(b.run('state.tokenUsed.player'),true);
+ b.run('beginSide("player");state.phase="rolling";state.points=750;state.pendingDice=[2,3].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+ assert.equal(b.run('state.scores.player'),250);assert.equal(b.run('state.points'),0);
+});
+
+test('fish can protect the AI but does not bank a reward from zero or end a match early',()=>{
+ const b=browser();b.run('world.accounts.oswin.tokens=["fish"];world.accounts.oswin.token="fish"');encounter(b,'oswin','cash',5);
+ b.run('state.side="ai";armAiBadge("fish");state.phase="rolling";state.points=0;state.pendingDice=[2,3].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+ assert.equal(b.run('state.scores.ai'),0);assert.equal(b.run('state.phase'),'bust');assert.equal(b.run('state.tokenUsed.ai'),true);
+ const c=browser();c.run('world.accounts.oswin.tokens=["fish"];world.accounts.oswin.token="fish"');encounter(c,'oswin','cash',5);
+ c.run('state.side="ai";armAiBadge("fish");state.scores.ai=1900;state.points=400;state.turns.player=1;state.phase="rolling";state.pendingDice=[2,3].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+ assert.equal(c.run('state.scores.ai'),2100);assert.equal(c.run('state.phase'),'bust');
+ c.run('switchTurn()');assert.equal(c.run('state.phase'),'done');assert.equal(c.run('state.winner'),'ai');
 });

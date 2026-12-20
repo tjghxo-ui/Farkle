@@ -20,6 +20,7 @@ function battle(a,b,{seed=1,target=2500,decks=null,badges=[null,null]}={}){
     if(!dice){dice=types.map(type=>({type,value:R.rollValue(type,rand)}));m.rolls++;}
     if(!R.legalChoices(dice).length){
      if(armed[i]==='retry'){armed[i]=null;types=dice.map(d=>d.type);dice=null;continue;}
+     if(armed[i]==='fish'){const saved=R.fishSalvage(points);scores[side]+=saved;m.points+=saved;}
      armed[i]=null;m.busts++;ended=true;break;
     }
     const action=AI.decide(n,ctx());
@@ -31,9 +32,11 @@ function battle(a,b,{seed=1,target=2500,decks=null,badges=[null,null]}={}){
     if(action.action==='bank'){
      if(action.armDawn)arm('dawn');
      if(armed[i]==='dawn'){points+=250;armed[i]=null;}
+     if(armed[i]==='fish')armed[i]=null;
      scores[side]+=points;m.points+=points;ended=true;break;
     }
     if(action.armRetry)arm('retry');
+    if(action.armFish)arm('fish');
     types=AI.remaining(dice,action,deck);dice=null;
    }
    if(!ended)return {winner:null,metrics,scores,turns,timeout:true};

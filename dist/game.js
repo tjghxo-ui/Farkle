@@ -425,6 +425,13 @@ function resolveRoll(){
    // Generate and checkpoint the replacement roll immediately.
    return roll(state.dice.map(d=>d.type));
   }
+  if(state.armed[side]==='fish'){
+   const saved=FarkleRules.fishSalvage(state.points);
+   state.scores[side]+=saved;state.armed[side]=null;state.points=0;state.selection.clear();state.phase='bust';
+   react(side+'Bust');notice('빈 그물 · '+saved.toLocaleString('ko-KR')+'점 확정',saved?'good':'bad');
+   log((side==='player'?'나':rivalName())+' · 빈 그물 · '+saved+'점 확정',saved?'good':'bad');
+   redraw();later(switchTurn,1450);return;
+  }
   state.armed[side]=null;state.phase='bust';react(side+'Bust');notice(state.points?'파클 · −'+state.points.toLocaleString('ko-KR')+'점':'파클','bad');
   log((side==='player'?'나':rivalName())+' · 파클 ('+state.points+'점 소멸)','bad');state.points=0;redraw();later(switchTurn,1450);return;
  }
@@ -437,6 +444,7 @@ function bank(){
  const side=state.side;
  let score=state.points;
  if(!score)return;
+ if(state.armed[side]==='fish')state.armed[side]=null;
  if(state.armed[side]==='dawn'){score+=250;state.armed[side]=null;log((side==='player'?'나':rivalName())+' · 여명의 인장 +250점','good')}
  const opponent=Core.other(side),before=state.scores[side]-state.scores[opponent];
  state.scores[side]+=score;
@@ -477,7 +485,7 @@ function aiChoose(){
   if(state.phase!=='ai-choice')return;
   const d=commitSelection();if(!d)return;
   if(decision.action==='bank'){if(decision.armDawn)armAiBadge('dawn');bank();}
-  else{if(decision.armRetry)armAiBadge('retry');roll(d.remains,null,d.gather);}
+  else{if(decision.armRetry)armAiBadge('retry');if(decision.armFish)armAiBadge('fish');roll(d.remains,null,d.gather);}
  },720);
 }
 function endMatch(side){

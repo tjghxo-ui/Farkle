@@ -379,6 +379,7 @@ body:has(#worldView:is([data-place="tavern"],[data-place="shop"]):not([hidden]))
 [data-badge="smith"]{--badge-image:url("assets/badges/smith.webp")}
 [data-badge="luck"]{--badge-image:url("assets/badges/luck.webp")}
 [data-badge="oak"]{--badge-image:url("assets/badges/oak.webp")}
+[data-badge="fish"]{--badge-image:url("assets/badges/fish.webp")}
 .badge-art{width:43px;height:43px}
 .table-badge{
  position:absolute;right:13px;width:clamp(48px,7vh,76px);aspect-ratio:1;z-index:4;

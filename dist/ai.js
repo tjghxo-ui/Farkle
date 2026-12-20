@@ -91,10 +91,11 @@
   const points=c.points+choice.score,extra=badgeExtra(c,level,points);
   return {action:'bank',indexes:choice.indexes,score:choice.score,armDawn:extra>0&&c.armed!=='dawn',points,total:scoreAfter(c,points,extra),extra};
  }
- function estimate(n,c,level,types,points,protect=false){
+ function estimate(n,c,level,types,points,protect=false,salvage=false){
   const d=distribution(types,level>=3),risk=(STYLES[n.style]||STYLES.steady).risk;
   const extra=p=>badgeExtra(c,level,p);
-  const failed=contextValue(c,level,0,0);
+  const saved=p=>salvage?R.fishSalvage(p):0;
+  const failed=contextValue(c,level,saved(points),0);
   let success=0;
   for(const e of d.events){
    const next=points+e.score;
@@ -104,9 +105,9 @@
    // no search of unseen outcomes or arbitrary runtime RNG is involved.
    if(level>=5&&!won(c,scoreAfter(c,next,extra(next)))){
     const nextTypes=e.left===6?c.deck:Array(e.left).fill('bone'),dd=distribution(nextTypes,e.left===6);
-    let v=dd.bust*failed;
+    let v=dd.bust*contextValue(c,level,saved(next),0);
     for(const x of dd.events){const more=next+x.score;v+=x.p*contextValue(c,level,more,extra(more));}
-    value+=.30*Math.max(0,v-risk*dd.bust*next-value);
+    value+=.30*Math.max(0,v-risk*dd.bust*(next-saved(next))-value);
    }
    success+=e.p*value;
   }
@@ -114,7 +115,7 @@
   const expected=protect?success*(1+d.bust)+pBust*failed:success+pBust*failed;
   // Personality only changes the utility of risk, not the actual odds.
   const urgency=c.reply&&c.theirs>=c.target?0:Math.max(.25,1-Math.max(0,c.theirs-c.mine)/c.target);
-  return expected-risk*urgency*pBust*points;
+  return expected-risk*urgency*pBust*(points-saved(points));
  }
  function chooseReroll(n,c,level,choices){
   const count=R.TOKENS[c.badge]?.reroll||0;
@@ -163,7 +164,7 @@
    const left=remaining(c.dice,best,c.deck).length,p=bestBank.points;
    if(!mustContinue(c,bestBank.total)&&(bestBank.total>=c.target||p>=threshold(n,c,left)||left===1&&p>=150))
     return bestBank;
-   return {action:'roll',indexes:best.indexes,score:best.score};
+   return {action:'roll',indexes:best.indexes,score:best.score,...(c.badge==='fish'&&!c.used&&p>=400&&left<=3?{armFish:true}:{})};
   }
   let chosen=null,bestValue=-Infinity;
   const consider=(action,value)=>{if(value>bestValue+1e-7){chosen=action;bestValue=value;}};
@@ -175,7 +176,8 @@
    if(!mustContinue(c,bank.total))consider(bank,contextValue(c,level,bank.points,bank.extra));
    const action={action:'roll',indexes:choice.indexes,score:choice.score};
    const protectedAlready=c.armed==='retry';
-   let utility=estimate(n,c,level,types,bank.points,protectedAlready);
+   const fishAlready=c.armed==='fish';
+   let utility=estimate(n,c,level,types,bank.points,protectedAlready,fishAlready);
    // Modest bias toward banking when the on-table target is already reached.
    if(level<4&&bank.total>=c.target&&!mustContinue(c,bank.total))utility-=150;
    consider(action,utility);
@@ -184,6 +186,12 @@
     // Preserve an unused one-shot badge unless it creates useful value.
     const cost=c.reply&&c.theirs>=c.target?25:110;
     consider({...action,armRetry:true},protectedValue-cost);
+   }
+   if(!fishAlready&&c.badge==='fish'&&!c.used){
+    const salvageValue=estimate(n,c,level,types,bank.points,false,true);
+    // The fish saves this turn only. Spend it when expected recovery is worth it.
+    const cost=c.reply&&c.theirs>=c.target?15:65;
+    consider({...action,armFish:true},salvageValue-cost);
    }
   }
   return chosen||{action:'roll',indexes:best.indexes,score:best.score};

@@ -89,3 +89,15 @@ test('oak badge AI evaluates two distinct reroll indexes and cannot use it twice
  assert.notEqual(AI.decide(npc(4),{...c,used:true}).action,'reroll');
  assert.notEqual(AI.decide(npc(4),context([1],{badge:'oak'})).action,'reroll');
 });
+test('fish AI spends the badge on a valuable risk and does not activate it twice',()=>{
+ const c=context([1,2,3,4,5,6],{points:100,mine:8500,target:10000,badge:'fish'});
+ const n={skill:3,style:'bold'};
+ const d=AI.decide(n,c);assert.equal(d.action,'roll');assert.equal(d.armFish,true);
+ assert.notEqual(AI.decide(n,{...c,used:true,armed:'fish'}).armFish,true);
+ assert.notEqual(AI.decide(n,{...c,used:true}).armFish,true);
+ // Verify concrete 10,000-point matches can complete with both sides owning fish.
+ for(let seed=1;seed<=12;seed++){
+  const g=Lab.battle(n,n,{seed,target:10000,badges:['fish','fish']});
+  assert.equal(g.timeout,false);assert.equal(g.turns.player,g.turns.ai);assert.ok(g.metrics.every(m=>m.badgeUses<=1));
+ }
+});

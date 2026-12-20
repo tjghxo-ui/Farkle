@@ -28,3 +28,7 @@ test('weighted rolls respect every cumulative interval', () => {
     }
   }
 });
+test('fish salvage is exactly half of current unbanked points including 25-point increments',()=>{
+ const {fishSalvage,TOKENS}=require('../dist/rules.js');
+ assert.deepEqual([0,50,150,750,1500].map(fishSalvage),[0,25,75,375,750]);assert.equal(TOKENS.fish.kind,'unique');
+});

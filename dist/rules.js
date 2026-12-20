@@ -21,7 +21,8 @@ const TOKENS={
  dawn:{name:'여명의 인장',desc:'활성화 후 다음 점수 확정에 250점을 더한다. 파클이 발생하면 효과가 사라진다.',price:110,kind:'general',icon:'✺'},
  smith:{name:'장인의 인장',desc:'굴린 주사위 중 선택한 1개를 즉시 다시 굴린다.',price:90,kind:'general',reroll:1,icon:'⚒'},
  luck:{name:'소박한 행운의 징표',desc:'한 판에 한 번, 선택한 주사위 1개를 다시 굴린다.',price:48,kind:'general',reroll:1,icon:'✧'},
- oak:{name:'참나무 징표',desc:'한 판에 한 번, 선택한 주사위 2개를 다시 굴린다. 에드먼드가 직접 깎았다.',kind:'unique',reroll:2,icon:'◆'}
+ oak:{name:'참나무 징표',desc:'한 판에 한 번, 선택한 주사위 2개를 다시 굴린다. 에드먼드가 직접 깎았다.',kind:'unique',reroll:2,icon:'◆'},
+ fish:{name:'축축한 생선',desc:'빈 그물 · 활성화한 차례에 파클이 나면 이번 차례에 모은 점수의 절반을 확정한다.',kind:'unique',icon:'◇'}
 };
 function scoring(vals){
  if(!vals.length)return 0;
@@ -47,5 +48,7 @@ function legalChoices(dice){
  }return choices.sort((a,b)=>b.score-a.score||a.indexes.length-b.indexes.length);
 }
 function rollValue(type,rng=Math.random){let w=TYPES[type].weights,d=rng()*w.reduce((a,b)=>a+b,0);for(let i=0;i<6;i++){d-=w[i];if(d<0)return i+1;}return 6;}
-return Object.freeze({TYPES,TOKENS,scoring,legalChoices,rollValue});
+// Preserve exact half of the unbanked turn score, including 25-point increments.
+function fishSalvage(points){return Math.floor(Math.max(0,points)/2);}
+return Object.freeze({TYPES,TOKENS,scoring,legalChoices,rollValue,fishSalvage});
 });
