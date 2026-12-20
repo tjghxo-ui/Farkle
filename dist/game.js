@@ -348,6 +348,7 @@ function renderUI(){
 }
 function redraw(){renderDice();renderUI();save()}
 function startMatch(){
+ if(worldTransitionActive)return false;
  const encounter=world.encounter;
  if(state.phase!=='lobby'||inMatchView||tradeBrowsing||!encounter||world.place!==World.encounterPlace(encounter)||encounter.started)return false;
  const id=encounter.npcId,offer=encounter.offer;
@@ -636,6 +637,7 @@ function tokenCard(id,shop,source=null){
 }
 
 function openModal(type,data={}){
+ if(worldTransitionActive)return;
  if(state.phase==='prize'&&type!=='prize')return;modalType=type;$('modalOverlay').hidden=false;$('closeModal').hidden=type==='prize';let body=$('modalBody');body.replaceChildren();
  document.querySelectorAll('.header nav .nav').forEach(n=>n.classList.remove('active'));const nav={collection:'collectionNav',shop:'shopNav',rules:'rulesNav'}[type];if(nav)$(nav).classList.add('active');else syncNav();
  if(type==='collection'){
@@ -806,8 +808,37 @@ function renderWorld(animateArrival=false){
  $('wallet').textContent=profile.coins.toLocaleString('ko-KR');
  syncNav();save();
 }
-function goWorld(place){
- if(!unlocked())return;
+// The simulation is committed immediately underneath the overlay. Its timer is
+// presentation-only, so a refresh during a journey never repeats or loses it.
+const TRANSITIONS={work:{duration:720,sigil:'✦'},rest:{duration:1150,sigil:'☾'},travel:{duration:1550,sigil:'➶'}};
+let worldTransitionActive=false,worldTransitionTicket=0,worldTransitionTimer=null,transitionFocus=null;
+function finishWorldTransition(ticket=worldTransitionTicket){
+ if(!worldTransitionActive||ticket!==worldTransitionTicket)return;
+ if(worldTransitionTimer!==null){clearTimeout(worldTransitionTimer);worldTransitionTimer=null;}
+ worldTransitionActive=false;
+ $('worldTransition').hidden=true;
+ $('app').inert=false;$('app').setAttribute('aria-busy','false');
+ const previous=transitionFocus;transitionFocus=null;
+ const focus=previous&&previous.isConnected&&!previous.disabled&&previous.offsetParent!==null?previous:$('worldTitle');
+ focus?.focus({preventScroll:true});
+}
+function runWorldTransition(kind,action){
+ if(worldTransitionActive||!unlocked()||modalType||!TRANSITIONS[kind])return false;
+ const cfg=TRANSITIONS[kind],overlay=$('worldTransition'),ticket=++worldTransitionTicket;
+ const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ const duration=reduced?180:cfg.duration;
+ const line=kind==='work'?(world.region==='saltvik'?'포구에 일손을 보탠다.':'마을에 일손을 보탠다.'):kind==='rest'?'밤이 깊어간다.':World.REGIONS[World.travelDestination(world)].name+'로 향하는 길.';
+ transitionFocus=document.activeElement;overlay.setAttribute('data-kind',kind);
+ $('transitionSigil').textContent=cfg.sigil;$('transitionLine').textContent=line;
+ overlay.style.setProperty('--transition-duration',duration+'ms');
+ worldTransitionActive=true;overlay.hidden=false;$('app').inert=true;$('app').setAttribute('aria-busy','true');
+ overlay.focus({preventScroll:true});
+ try{action();}catch(e){finishWorldTransition(ticket);worldMessage(e.message,'bad');return false;}
+ worldTransitionTimer=setTimeout(()=>finishWorldTransition(ticket),duration);
+ return true;
+}
+function goWorld(place,duringTransition=false){
+ if(!unlocked()||(worldTransitionActive&&!duringTransition))return;
  inMatchView=false;world.place=place;shopBrowsing=false;shopReply='';tradeBrowsing=false;tradeReply='';
  window.scrollTo?.(0,0);
  state=newState(state.match);
@@ -816,11 +847,11 @@ function goWorld(place){
 }
 function openEncounter(){return startMatch();}
 function spendTime(rng=Math.random){
- if(!unlocked()||world.place!=='tavern')return;
+ if(worldTransitionActive||!unlocked()||world.place!=='tavern')return;
  try{World.meet(world,rng);tradeBrowsing=false;tradeReply='';worldMessage('');renderWorld(true);}catch(e){worldMessage(e.message,'bad')}
 }
 function purchase(id,source=null){
- if(!unlocked()||(!source&&(world.place!=='shop'||!World.shopOpen(world))))return;
+ if(worldTransitionActive||!unlocked()||(!source&&(world.place!=='shop'||!World.shopOpen(world))))return;
  try{
   const price=World.buy(world,profile,id,source);
   if(source){tradeBrowsing=true;tradeReply=Dialogue.saltvik.npcs[source].shop.purchase;}
@@ -829,8 +860,8 @@ function purchase(id,source=null){
  }catch(e){worldMessage(e.message,'bad')}
 
 }
-$('tableNav').onclick=()=>goWorld('tavern');$('worldNav').onclick=()=>goWorld('village');$('collectionNav').onclick=()=>openModal('collection');$('deckBtn').onclick=()=>openModal('collection');$('shopNav').onclick=()=>goWorld('shop');$('rulesNav').onclick=()=>openModal('rules');$('rulesBtn').onclick=()=>openModal('rules');$('settingsBtn').onclick=()=>openModal('settings');$('closeModal').onclick=closeModal;$('modalOverlay').onclick=e=>{if(e.target===$('modalOverlay'))closeModal()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modalType){e.preventDefault();closeModal();return}handleMatchKey(e)});
-$('travelBtn').onclick=()=>{if(!unlocked())return;try{World.travel(world,profile);goWorld('village');worldMessage(World.regionInfo(world).name+'에 도착했다.','good');}catch(e){worldMessage(e.message,'bad');}};
+$('tableNav').onclick=()=>goWorld('tavern');$('worldNav').onclick=()=>goWorld('village');$('collectionNav').onclick=()=>openModal('collection');$('deckBtn').onclick=()=>openModal('collection');$('shopNav').onclick=()=>goWorld('shop');$('rulesNav').onclick=()=>openModal('rules');$('rulesBtn').onclick=()=>openModal('rules');$('settingsBtn').onclick=()=>openModal('settings');$('closeModal').onclick=closeModal;$('modalOverlay').onclick=e=>{if(e.target===$('modalOverlay'))closeModal()};document.addEventListener('keydown',e=>{if(worldTransitionActive){if(!e.ctrlKey&&!e.metaKey&&!e.altKey)e.preventDefault();return;}if(e.key==='Escape'&&modalType){e.preventDefault();closeModal();return}handleMatchKey(e)});
+$('travelBtn').onclick=()=>{if(!World.canTravel(world,profile))return;return runWorldTransition('travel',()=>{World.travel(world,profile);goWorld('village',true);worldMessage(World.regionInfo(world).name+'에 도착했다.','good');});};
  $('tradeBrowseBtn').onclick=()=>{if(!world.encounter||world.encounter.started||!World.traderCatalog(world,world.encounter.npcId))return;tradeBrowsing=true;tradeReply='';renderWorld();};
  $('tradeBackBtn').onclick=()=>{tradeBrowsing=false;tradeReply='';renderWorld();};
  $('visitTavern').onclick=()=>goWorld('tavern');$('visitShop').onclick=()=>goWorld('shop');
@@ -843,8 +874,8 @@ $('shopChallengeBtn').onclick=()=>{
 };
 $('meetBtn').onclick=()=>spendTime();$('challengeBtn').onclick=openEncounter;$('changeOfferBtn').onclick=clearEncounterOffer;
 $('declineBtn').onclick=()=>{try{World.decline(world);tradeBrowsing=false;tradeReply='';worldMessage(world.place==='shop'?'':'손님이 자리를 떠났다.');renderWorld()}catch(e){worldMessage(e.message,'bad')}};
-$('workBtn').onclick=()=>{try{const pay=World.work(world,profile);worldMessage('일삯으로 '+pay+'크렌을 받았다.','good');renderWorld()}catch(e){worldMessage(e.message,'bad')}};
-$('restBtn').onclick=()=>{try{World.rest(world);goWorld('village')}catch(e){worldMessage(e.message,'bad')}};
+$('workBtn').onclick=()=>{if(world.place!=='village'||!World.canWork(world))return;return runWorldTransition('work',()=>{const pay=World.work(world,profile);worldMessage('일삯으로 '+pay+'크렌을 받았다.','good');renderWorld();});};
+$('restBtn').onclick=()=>runWorldTransition('rest',()=>{World.rest(world);goWorld('village',true);});
 $('leaveMatch').onclick=()=>goWorld(state.scenePlace||'tavern');
 
 function resume(){

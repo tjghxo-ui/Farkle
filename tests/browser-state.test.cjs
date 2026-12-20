@@ -17,18 +17,20 @@ class Element {
 function browser(storage=new Map()){
  const els=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],new Element()]));
  const timers=[],listeners=new Map(),navigation={reloads:0};
+ els.get('worldTransition').hidden=true;
  const document={
   getElementById:id=>{assert.ok(els.has(id),'Missing HTML id '+id);return els.get(id)},
   createElement:()=>new Element(),
   querySelectorAll:()=>['tableNav','collectionNav','shopNav','rulesNav','worldNav'].map(id=>els.get(id)),
   addEventListener(name,fn){const callbacks=listeners.get(name)||[];callbacks.push(fn);listeners.set(name,callbacks)},documentElement:new Element()
  };
- const ctx=vm.createContext({document,window:{location:{reload:()=>navigation.reloads++}},FarkleCore:require('../dist/core.js'),FarkleRules:require('../dist/rules.js'),FarkleAI:require('../dist/ai.js'),FarkleDialogue:require('../dist/dialogue.js'),BramfieldWorld:require('../dist/world.js'),localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},setTimeout:fn=>{timers.push(fn);return timers.length;}});
+ const ctx=vm.createContext({document,window:{location:{reload:()=>navigation.reloads++}},FarkleCore:require('../dist/core.js'),FarkleRules:require('../dist/rules.js'),FarkleAI:require('../dist/ai.js'),FarkleDialogue:require('../dist/dialogue.js'),BramfieldWorld:require('../dist/world.js'),localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},setTimeout:(fn,ms)=>{fn.delay=ms;timers.push(fn);return fn;},clearTimeout:fn=>{const i=timers.indexOf(fn);if(i>=0)timers.splice(i,1);}});
  vm.runInContext(source,ctx);
  const run=code=>vm.runInContext(code,ctx);
  const key=(key,opts={})=>{const event={key,target:{tagName:"BODY"},defaultPrevented:false,preventDefault(){this.defaultPrevented=true},...opts};for(const fn of listeners.get("keydown")||[])fn(event);return event.defaultPrevented};
  return {run,els,storage,timers,key,navigation};
 }
+function finishTransition(b){b.run('finishWorldTransition()');}
 const rolls={oswin:0,toby:.37,edmund:.50,elsie:.7,felix:.99};
 function meet(b,which='felix'){
  if(which==='marta'){b.run('goWorld("shop")');b.els.get('shopChallengeBtn').click();}
@@ -252,7 +254,7 @@ test('time scenery stays at reserved hour during negotiations, travel between lo
  b.run('goWorld("tavern");for(let i=0;i<2;i++){World.meet(world,()=>.99);World.decline(world)}goWorld("village")');
  assert.equal(b.els.get('worldIllustration').getAttribute('data-time'),'night');
  assert.equal(b.els.get('dayTime').textContent,'밤');
- b.els.get('restBtn').onclick();assert.equal(b.els.get('worldIllustration').getAttribute('data-time'),'dawn');
+ b.els.get('restBtn').onclick();finishTransition(b);assert.equal(b.els.get('worldIllustration').getAttribute('data-time'),'dawn');
 });
 test('battle record and daily match totals have no dedicated visible UI while internal settlement statistics and logs persist',()=>{
  const b=browser();encounter(b,'oswin');
@@ -344,7 +346,7 @@ test('same NPC cannot be encountered again after declining, including a reload; 
  b=browser(b.storage);b.run('goWorld("tavern");spendTime(()=>0)');
  assert.notEqual(b.run('world.encounter.npcId'),'oswin');
  b.els.get('declineBtn').onclick();
- b.els.get('restBtn').onclick();
+ b.els.get('restBtn').onclick();finishTransition(b);
  meet(b,'oswin');
 });
 test('live browser invokes the shared NPC strategy and visibly selects its legal subset',()=>{
@@ -369,7 +371,7 @@ test('night tavern uses scene narration alone after the final encounter is decli
  b=browser(b.storage);
  assert.equal(b.els.get('tavernIntro').textContent,'모두가 집으로 돌아간 것 같다.');
  assert.equal(b.els.get('meetBtn').hidden,true);
- b.els.get('restBtn').onclick();b.run('goWorld("tavern")');
+ b.els.get('restBtn').onclick();finishTransition(b);b.run('goWorld("tavern")');
  assert.equal(b.run('world.day'),2);assert.equal(b.run('world.slot'),0);
  assert.equal(b.els.get('dayTime').textContent,'아침');
  assert.equal(b.els.get('tavernIntro').textContent,'오스윈이 장작불을 피워 두었다.');
@@ -401,7 +403,7 @@ test('NPC remembers a completed match across rest and reload, and suggests a leg
  assert.equal(b.run('World.memoryFor(world,"oswin").lastMatch.winner'),'player');
  assert.equal(b.run('World.memoryFor(world,"oswin").matches'),1);
  assert.equal(b.run('World.memoryFor(world,"felix").matches'),0);
- b.els.get('rollBtn').onclick();b.els.get('restBtn').onclick();b=browser(b.storage);
+ b.els.get('rollBtn').onclick();b.els.get('restBtn').onclick();finishTransition(b);b=browser(b.storage);
  meet(b,'oswin');
  assert.ok(b.els.get('encounterLine').textContent.includes('지난번'));
  assert.equal(b.els.get('encounterOffers').children[0].children[0].textContent,'지난번처럼 10크렌을 걸지.');
@@ -413,10 +415,10 @@ test('declining once is remembered without an invented match, and rest while tal
  let b=browser();meet(b,'toby');b.els.get('declineBtn').onclick();
  assert.equal(b.run('World.memoryFor(world,"toby").lastMeeting.outcome'),'declined');
  assert.equal(b.run('World.memoryFor(world,"toby").lastMatch'),null);
- b.els.get('restBtn').onclick();meet(b,'toby');
+ b.els.get('restBtn').onclick();finishTransition(b);meet(b,'toby');
  assert.ok(b.els.get('encounterLine').textContent.includes('오늘'));
  assert.equal(b.run('World.memoryFor(world,"toby").meetings'),1);
- b.els.get('restBtn').onclick();
+ b.els.get('restBtn').onclick();finishTransition(b);
  assert.equal(b.run('World.memoryFor(world,"toby").meetings'),2);
  assert.equal(b.run('World.memoryFor(world,"toby").matches'),0);
 });
@@ -430,7 +432,7 @@ test('NPC remembers specific lost die only after prize selection and prefers rec
  assert.equal(b.run('World.memoryFor(world,"felix").matches'),1);
  b.run('finishSettlement("player","farmer")');
  assert.equal(b.run('World.memoryFor(world,"felix").matches'),1);
- b.els.get('rollBtn').onclick();b.els.get('restBtn').onclick();b=browser(b.storage);
+ b.els.get('rollBtn').onclick();b.els.get('restBtn').onclick();finishTransition(b);b=browser(b.storage);
  b.run('profile.deck[1]="farmer";save()');meet(b,'felix');
  assert.ok(b.els.get('encounterLine').textContent.includes('농부의 주사위'));
  assert.equal(b.els.get('encounterOffers').children[0].children[0].textContent,'그때의 주사위를 다시 걸지.');
@@ -444,7 +446,7 @@ test('NPC remembers specific lost die only after prize selection and prefers rec
 });
 test('claim for unequipped dice cannot be represented as a legal recovery wager',()=>{
  const b=browser();gear(b);encounter(b,'felix','dice');b.run('finishSettlement("player","farmer")');
- b.els.get('rollBtn').onclick();b.els.get('restBtn').onclick();meet(b,'felix');
+ b.els.get('rollBtn').onclick();b.els.get('restBtn').onclick();finishTransition(b);meet(b,'felix');
  assert.ok(b.els.get('encounterLine').textContent.includes('농부의 주사위'));
  assert.equal(b.run('Dialogue.recoverable(world,"felix",profile,availableOffers("felix"))'),null);
  assert.equal(b.run('Dialogue.reply(world,"felix",profile,{mode:"dice",stake:0},availableOffers("felix"))'),null);
@@ -454,7 +456,7 @@ test('claim for unequipped dice cannot be represented as a legal recovery wager'
 test('general badge claim is restored by the normal badge wager and cleared after recovery',()=>{
  const b=browser();gear(b);encounter(b,'felix','badge');b.run('finishSettlement("player")');
  assert.equal(b.run('World.memoryFor(world,"felix").claims[0].id'),'luck');
- b.els.get('rollBtn').onclick();b.els.get('restBtn').onclick();b.run('profile.token="luck"');meet(b,'felix');
+ b.els.get('rollBtn').onclick();b.els.get('restBtn').onclick();finishTransition(b);b.run('profile.token="luck"');meet(b,'felix');
  assert.ok(b.els.get('encounterLine').textContent.includes('소박한 행운의 징표'));
  assert.equal(b.els.get('encounterOffers').children[0].children[0].textContent,'지난번 징표를 다시 걸어보자.');
  b.run('selectEncounterOffer("badge",0);openEncounter();endMatch("ai")');
@@ -561,7 +563,7 @@ test('full-screen tavern uses each wide scene and keeps the shared footer action
  for(let i=0;i<2;i++){b.run('spendTime(()=>0)');b.els.get('declineBtn').click()}
  assert.equal(b.els.get('worldIllustration').getAttribute('data-scene'),'assets/scenes/tavern-wide-night.webp');
  assert.equal(b.els.get('restBtn').hidden,false);assert.equal(b.els.get('meetBtn').hidden,true);
- b.els.get('restBtn').click();assert.equal(b.els.get('worldView').getAttribute('data-place'),'village');
+ b.els.get('restBtn').click();finishTransition(b);assert.equal(b.els.get('worldView').getAttribute('data-place'),'village');
 });
 test('clean tavern dialogue hides empty equipment slots, retains actual gear and keeps all wager terms',()=>{
  const b=browser();meet(b,'oswin');
@@ -719,7 +721,7 @@ test('shop closes when Marta goes to the tavern and at night, and opens on the n
  b.run('goWorld("tavern")');b.els.get('declineBtn').click();b.run('goWorld("shop")');
  assert.equal(b.els.get('worldIllustration').getAttribute('data-scene'),'assets/scenes/shop-wide-night.webp');
  assert.match(b.els.get('shopClosedLine').textContent,/닫혀/);
- b.els.get('restBtn').click();b.els.get('shopNav').click();assert.equal(b.els.get('worldPortrait').hidden,false);
+ b.els.get('restBtn').click();finishTransition(b);b.els.get('shopNav').click();assert.equal(b.els.get('worldPortrait').hidden,false);
  b.run('world.slot=4;renderWorld()');assert.equal(b.run('World.shopOpen(world)'),true);assert.equal(b.els.get('shopMerchant').hidden,false);
 });
 test('a shop challenge consumes one encounter, survives reload, uses shop backdrop and returns to shop after settlement',()=>{
@@ -776,16 +778,16 @@ test('table metrics retain complete score and remaining dice values without nume
 test('work button stops after two paid shifts, survives reload and resets next day',()=>{
  let b=browser();const coins=b.run('profile.coins');
  assert.equal(b.els.get('workBtn').disabled,false);
- b.els.get('workBtn').click();assert.equal(b.run('world.workCount'),1);
- b.els.get('workBtn').click();assert.equal(b.run('world.workCount'),2);
+ b.els.get('workBtn').click();finishTransition(b);assert.equal(b.run('world.workCount'),1);
+ b.els.get('workBtn').click();finishTransition(b);assert.equal(b.run('world.workCount'),2);
  assert.equal(b.run('world.slot'),2);assert.equal(b.run('profile.coins'),coins+10);
  assert.equal(b.els.get('workBtn').disabled,true);
  assert.equal(b.els.get('workStatus').textContent,'오늘의 일거리는 모두 끝났다.');
- b.els.get('workBtn').click();assert.equal(b.run('profile.coins'),coins+10);
+ b.els.get('workBtn').click();finishTransition(b);assert.equal(b.run('profile.coins'),coins+10);
  b=browser(b.storage);assert.equal(b.els.get('workBtn').disabled,true);assert.equal(b.run('world.workCount'),2);
  b.run('goWorld("tavern")');assert.equal(b.els.get('meetBtn').disabled,false);b.run('goWorld("village")');
- b.els.get('restBtn').click();assert.equal(b.run('world.workCount'),0);assert.equal(b.els.get('workBtn').disabled,false);
- b.els.get('workBtn').click();assert.equal(b.run('profile.coins'),coins+15);
+ b.els.get('restBtn').click();finishTransition(b);assert.equal(b.run('world.workCount'),0);assert.equal(b.els.get('workBtn').disabled,false);
+ b.els.get('workBtn').click();finishTransition(b);assert.equal(b.run('profile.coins'),coins+15);
 });
 test('legacy save infers completed shifts independently of NPC encounters',()=>{
  let b=browser();b.run('World.work(world,profile);World.work(world,profile);goWorld("tavern");spendTime(()=>0);World.decline(world);goWorld("village")');
@@ -914,18 +916,18 @@ function meetSalt(b,id){
 }
 test('Saltvik browser travel, fixed fish-shop, existing save, and return stay consistent',()=>{
  let b=browser();b.run('profile.coins=180;profile.tokens=["oak"];profile.token="oak";world.accounts.edmund.tokens=[];world.accounts.edmund.token=null;renderWorld()');
- b.els.get('travelBtn').click();assert.equal(b.run('world.region'),'saltvik');assert.equal(b.run('world.day'),2);assert.equal(b.run('profile.coins'),165);
+ b.els.get('travelBtn').click();finishTransition(b);assert.equal(b.run('world.region'),'saltvik');assert.equal(b.run('world.day'),2);assert.equal(b.run('profile.coins'),165);
  assert.equal(b.els.get('worldTitle').textContent,'살트비크');assert.equal(b.els.get('workStatus').textContent,'시간 1칸 · +7크렌');
  assert.match(b.els.get('worldIllustration').getAttribute('data-scene'),/saltvik-village-dawn/);
  b.els.get('visitShop').click();assert.equal(b.els.get('shopMerchantName').textContent,'헤스터');assert.equal(b.els.get('worldPortrait').getAttribute('src'),'assets/characters/hester.webp');
  b.els.get('shopBrowseBtn').click();assert.equal(b.els.get('shopItems').children.length,6);
  b.run('purchase("shell")');assert.equal(b.run('profile.coins'),110);assert.equal(b.run('world.stock.shell'),1);assert.equal(b.run('profile.owned.shell'),1);
  b=browser(b.storage);assert.equal(b.run('world.region'),'saltvik');assert.equal(b.run('world.stock.shell'),1);assert.equal(b.run('profile.token'),'oak');
- b.run('goWorld("village")');b.els.get('travelBtn').click();assert.equal(b.run('world.region'),'bramfield');assert.equal(b.run('profile.coins'),95);
+ b.run('goWorld("village")');b.els.get('travelBtn').click();finishTransition(b);assert.equal(b.run('world.region'),'bramfield');assert.equal(b.run('profile.coins'),95);
  assert.equal(b.run('world.accounts.edmund.tokens.includes("oak")'),false);assert.equal(b.run('world.stocks.saltvik.shell'),1);
 });
 test('Saltvik unique fish and compass challenges cost fifty and survive acquisition plus region travel',()=>{
- let b=browser();b.run('profile.coins=220;renderWorld()');b.els.get('travelBtn').click();
+ let b=browser();b.run('profile.coins=220;renderWorld()');b.els.get('travelBtn').click();finishTransition(b);
  for(const [id,badge] of [['bart','fish'],['howell','compass']]){
   meetSalt(b,id);assert.equal(b.run('selectEncounterOffer("special-badge",30)'),false);
   assert.equal(b.run('selectEncounterOffer("special-badge",50)'),true);
@@ -942,7 +944,7 @@ test('Saltvik unique fish and compass challenges cost fifty and survive acquisit
  for(const id of ['bart','howell'])assert.equal(b.run('availableOffers('+JSON.stringify(id)+').some(o=>o.mode==="special-badge")'),false);
 });
 test('traveller browsing does not consume extra time and stocks cannot be bought outside his encounter',()=>{
- const b=browser();b.run('profile.coins=400;renderWorld()');b.els.get('travelBtn').click();
+ const b=browser();b.run('profile.coins=400;renderWorld()');b.els.get('travelBtn').click();finishTransition(b);
  b.run('while(world.day<4)World.rest(world,()=>.5);goWorld("village")');meetSalt(b,'felix');
  b.els.get('tradeBrowseBtn').click();assert.equal(b.els.get('tradeCatalog').hidden,false);assert.equal(b.els.get('encounterOffers').hidden,true);
  assert.equal(b.run('world.slot'),1);assert.ok(b.els.get('tradeItems').children.length<=3);
@@ -957,4 +959,37 @@ test('compass flips one selected die to opposite face once without modifying the
  assert.equal(b.run('JSON.stringify(state.dice.map(d=>d.value))'),'[1,5,4,6]');
  assert.equal(b.run('state.tokenUsed.player'),true);assert.equal(b.run('state.phase'),'choosing');
  b.key('4');b.key('q');assert.equal(b.run('JSON.stringify(state.dice.map(d=>d.value))'),'[1,5,4,6]');
+});
+
+
+test('work transition locks navigation and repeat presses, commits only once and releases controls after 720ms',()=>{
+ const b=browser(),overlay=b.els.get('worldTransition'),app=b.els.get('app');
+ b.els.get('workBtn').click();
+ assert.equal(overlay.hidden,false);assert.equal(overlay.getAttribute('data-kind'),'work');assert.equal(app.inert,true);
+ assert.equal(b.els.get('transitionLine').textContent,'마을에 일손을 보탠다.');assert.equal(b.run('profile.coins'),55);assert.equal(b.run('world.slot'),1);
+ assert.equal(b.timers[0].delay,720);
+ b.els.get('workBtn').click();b.els.get('restBtn').click();b.els.get('travelBtn').click();b.els.get('tableNav').click();
+ assert.equal(b.run('profile.coins'),55);assert.equal(b.run('world.day'),1);assert.equal(b.run('world.place'),'village');assert.equal(b.timers.length,1);
+ assert.equal(b.key(' '),true);
+ b.timers.shift()();assert.equal(overlay.hidden,true);assert.equal(app.inert,false);assert.equal(app.getAttribute('aria-busy'),'false');
+ b.els.get('workBtn').click();assert.equal(b.run('profile.coins'),60);assert.equal(b.run('world.workCount'),2);finishTransition(b);
+});
+
+test('rest and journey show distinct text, preserve duration and resume from exactly one committed action after refresh',()=>{
+ let b=browser();b.els.get('restBtn').click();
+ assert.equal(b.els.get('worldTransition').getAttribute('data-kind'),'rest');assert.equal(b.timers[0].delay,1150);
+ assert.equal(b.els.get('transitionLine').textContent,'밤이 깊어간다.');assert.equal(b.run('world.day'),2);
+ b=browser(b.storage);assert.equal(b.run('world.day'),2);assert.equal(b.run('worldTransitionActive'),false);
+ b.els.get('travelBtn').click();assert.equal(b.els.get('worldTransition').getAttribute('data-kind'),'travel');assert.equal(b.timers[0].delay,1550);
+ assert.equal(b.els.get('transitionLine').textContent,'살트비크로 향하는 길.');assert.equal(b.run('world.region'),'saltvik');assert.equal(b.run('profile.coins'),35);assert.equal(b.run('world.day'),3);
+ b.els.get('travelBtn').click();assert.equal(b.run('profile.coins'),35);
+ b=browser(b.storage);assert.equal(b.run('world.region'),'saltvik');assert.equal(b.run('profile.coins'),35);assert.equal(b.run('world.day'),3);
+ assert.equal(b.run('worldTransitionActive'),false);
+});
+test('reduced motion uses short static transition and invalid work/travel do not show one',()=>{
+ const b=browser();b.run('window.matchMedia=()=>({matches:true})');
+ b.els.get('workBtn').click();assert.equal(b.timers[0].delay,180);finishTransition(b);
+ b.run('profile.coins=0;world.workCount=2;renderWorld()');
+ b.els.get('travelBtn').onclick();b.els.get('workBtn').onclick();
+ assert.equal(b.run('worldTransitionActive'),false);assert.equal(b.els.get('worldTransition').hidden,true);
 });
