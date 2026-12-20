@@ -101,3 +101,8 @@ test('fish AI spends the badge on a valuable risk and does not activate it twice
   assert.equal(g.timeout,false);assert.equal(g.turns.player,g.turns.ai);assert.ok(g.metrics.every(m=>m.badgeUses<=1));
  }
 });
+test('compass AI finds a useful deterministic face flip, only once',()=>{
+ const c=context([1,1,6,3,4,2],{badge:'compass'});
+ const d=AI.decide(npc(4),c);assert.equal(d.action,'flip');assert.equal(d.index,2);
+ assert.notEqual(AI.decide(npc(4),{...c,used:true}).action,'flip');
+});

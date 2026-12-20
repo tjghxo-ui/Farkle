@@ -561,3 +561,17 @@ html:has(#matchView:not([hidden])){scrollbar-gutter:stable}
 @media(max-width:560px){
  .match-view .dice-stage{--dice-slot-width:calc(var(--die) + 5px);--key-gap:8px}
 }
+
+/* Saltvik: the new dice share the same 3D pip geometry with distinct materials. */
+.die-wetwood{--light:#a0a897;--base:#606d60;--shade:#35483e;--pip:#202c25;--piplight:#66756a}
+.die-shell{--light:#fff1ce;--base:#bcd5cf;--shade:#769b99;--pip:#384d4e;--piplight:#6a8b84}
+.die-whalebone{--light:#e8dfb8;--base:#b3a380;--shade:#82735a;--pip:#352e25;--piplight:#88765d}
+.die-sinker{--light:#a7a4a0;--base:#61666a;--shade:#343c43;--pip:#202124;--piplight:#93928a}
+.die-sailor{--light:#91b4c2;--base:#507a91;--shade:#264a65;--pip:#152c3d;--piplight:#8ca5ac}
+.die-coral{--light:#f0b5a0;--base:#b75b4b;--shade:#723b37;--pip:#512721;--piplight:#efb8a1}
+[data-badge="compass"]{--badge-image:url("assets/badges/compass.webp")}
+.world-view[data-region="saltvik"] .world-art,.world-view[data-region="saltvik"] .tavern-foreground{background-size:cover}
+.world-view[data-region="saltvik"][data-place="tavern"] .world-portrait{bottom:15%;height:73%}
+.world-view[data-region="saltvik"][data-place="tavern"] .tavern-foreground{clip-path:inset(82% 0 0)}
+#tradeBrowseBtn{margin-top:6px}
+#tradeCatalog .inventory-grid{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}

@@ -12,9 +12,10 @@
  // The reservation spends one time slot immediately; the scene remains at the
  // hour of that encounter until it is completed or declined.
  function sceneSlot(w){return Number.isInteger(w.encounter?.slot)?w.encounter.slot:w.slot;}
- function sceneFor(place,slot,wide=false){
+ function sceneFor(place,slot,wide=false,region='bramfield'){
   const i=Math.max(0,Math.min(SLOTS,Number.isInteger(slot)?slot:0));
   const location=['village','tavern','shop'].includes(place)?place:'village';
+  if(region==='saltvik')return {slot:i,time:TIMES[i]||'밤',light:LIGHTS[i],image:'assets/scenes/saltvik-'+(location==='tavern'?'outdoor-tavern':location)+'-'+SCENES[i]+'.webp'};
   return {slot:i,time:TIMES[i]||'밤',light:LIGHTS[i],image:'assets/scenes/'+location+(wide&&['tavern','shop'].includes(location)?'-wide':'')+'-'+SCENES[i]+'.webp'};
  }
 
@@ -32,6 +33,64 @@
   wood:{stock:1,price:36},
   luck:{stock:1,price:48,badge:true}
  };
+ const SALT_NPCS={
+  rowan:{name:'로언',role:'선술집 주인',coins:190,min:10,max:25,extra:['wetwood'],badges:['retry'],weight:[5,4,4,4,5],style:'steady',skill:3},
+  bart:{name:'바트',role:'어부',coins:220,min:15,max:30,extra:['sinker','sinker','whalebone'],badges:['fish'],specialBadge:'fish',weight:[1,2,3,5,5],style:'bold',skill:3},
+  mira:{name:'미라',role:'그물 수선공',coins:180,min:10,max:25,extra:['shell','shell'],badges:['luck'],weight:[4,4,3,3,2],style:'cautious',skill:3},
+  ned:{name:'네드',role:'견습 어부',coins:85,min:0,max:10,extra:['wetwood'],badges:[],weight:[3,4,4,5,4],style:'bold',skill:1},
+  hester:{name:'헤스터',role:'잡화점 주인',coins:380,min:15,max:40,extra:['shell','sailor'],badges:['smith'],weight:[1,1,1,2,5],style:'prudent',skill:4},
+  howell:{name:'하웰',role:'은퇴한 선원',coins:250,min:10,max:20,extra:['sailor','sailor','whalebone'],badges:['compass'],specialBadge:'compass',weight:[5,4,3,2,2],style:'calculated',skill:4},
+  marena:{name:'마레나',role:'떠돌이 선원',coins:350,min:20,max:50,extra:['coral','whalebone','whalebone','sailor'],badges:['dawn'],weight:[1,2,2,3,3],style:'bold',skill:4}
+ };
+ for(const [id,n] of Object.entries(SALT_NPCS))n.portrait='assets/characters/'+id+'.webp';
+ const ALL_NPCS={...NPCS,...SALT_NPCS};
+ const SALT_SHOP={bone:{stock:8,price:6},wetwood:{stock:3,price:32},sinker:{stock:2,price:40},shell:{stock:2,price:55},luck:{stock:1,price:48,badge:true},retry:{stock:1,price:30,badge:true}};
+ const TRADER_SHOPS={
+  felix:{farmer:{stock:1,price:24},oldwood:{stock:1,price:40},ember:{stock:1,price:65},jade:{stock:1,price:65},brass:{stock:1,price:95},smith:{stock:1,price:90,badge:true}},
+  marena:{sailor:{stock:1,price:65},whalebone:{stock:1,price:80},coral:{stock:1,price:100},ivory:{stock:1,price:55},dawn:{stock:1,price:110,badge:true}}
+ };
+ const REGIONS={
+  bramfield:{name:'브램필드',tavern:'오스윈의 선술집',shopName:'마르타의 잡화점',merchant:'marta',npcs:Object.keys(NPCS),shop:SHOP,maxStake:30,workPay:5,workName:'마을 일 돕기',tavernDescription:'장작불과 주사위'},
+  saltvik:{name:'살트비크',tavern:'로언의 야외 선술집',shopName:'헤스터의 잡화점',merchant:'hester',npcs:[...Object.keys(SALT_NPCS),'felix'],shop:SALT_SHOP,maxStake:50,workPay:7,workName:'포구 일 돕기',tavernDescription:'바닷바람과 주사위'}
+ };
+ const TRAVEL_FARE=15;
+ function regionInfo(w){return REGIONS[w.region]||REGIONS.bramfield;}
+ function merchantId(w){return regionInfo(w).merchant;}
+ function shopCatalog(w){return regionInfo(w).shop;}
+ function traderCatalog(w,id){return w.region==='saltvik'&&['felix','marena'].includes(id)?Object.fromEntries(Object.entries(TRADER_SHOPS[id]).filter(([item])=>w.traderStock?.[id]?.[item]!==undefined&&(!w.traderDisplay?.[id]||w.traderDisplay[id].includes(item)))):null;}
+ function currentStock(w,source=null){return source?w.traderStock?.[source]:w.stock;}
+ function stockFor(shop){return Object.fromEntries(Object.entries(shop).map(([id,x])=>[id,x.stock]));}
+ function introduceSaltvik(w,player){
+  if(w.visitedSaltvik)return;
+  w.stocks??={bramfield:w.stock};
+  w.stocks.saltvik=stockFor(SALT_SHOP);
+  for(const [id,n] of Object.entries(SALT_NPCS))w.accounts[id]=account(n);
+  for(const [id,badge] of [['bart','fish'],['howell','compass']])if(player.tokens?.includes(badge)){const a=w.accounts[id];a.tokens=a.tokens.filter(t=>t!==badge);if(a.token===badge)a.token=null;}
+  w.uniqueBadgeIntroduced??={};w.uniqueBadgeIntroduced.fish=true;w.uniqueBadgeIntroduced.compass=true;
+  w.traderStock={felix:{farmer:1,oldwood:1,ember:1},marena:{sailor:1,whalebone:1,dawn:1}};w.traderDisplay={felix:Object.keys(w.traderStock.felix),marena:Object.keys(w.traderStock.marena)};
+  w.visitedSaltvik=true;E.ensure(w);
+ }
+ // The same traveller account and daily presence are shared across both regions.
+ function presentHere(w,id,region=w.region){
+  if(!E.isPresent(w,id))return false;
+  if(id==='felix')return (w.visitedSaltvik&&[4,5].includes(w.day%7)?'saltvik':'bramfield')===region;
+  if(id==='marena')return region==='saltvik'&&w.day%5===0;
+  return REGIONS[region]?.npcs.includes(id)||false;
+ }
+ function travelDestination(w){return w.region==='saltvik'?'bramfield':'saltvik';}
+ function canTravel(w,player){return w.place==='village'&&!w.encounter&&player.coins>=TRAVEL_FARE;}
+ function travel(w,player,rng=Math.random){
+  if(!canTravel(w,player))throw Error('지금은 길을 떠날 수 없다.');
+  const dest=travelDestination(w);player.coins-=TRAVEL_FARE;
+  rest(w,rng);if(dest==='saltvik')introduceSaltvik(w,player);
+  w.stocks??={bramfield:w.stock};w.stocks[w.region]=w.stock;w.region=dest;w.stock=w.stocks[dest];w.place='village';return dest;
+ }
+ function ensureRegions(w){
+  if(!w.visitedSaltvik)return;
+  w.stocks??={bramfield:stockFor(SHOP),saltvik:stockFor(SALT_SHOP)};
+  w.stocks[w.region]=w.stock||w.stocks[w.region];w.stock=w.stocks[w.region];
+  w.traderStock??={felix:{farmer:1,oldwood:1,ember:1},marena:{sailor:1,whalebone:1,dawn:1}};w.traderDisplay??={felix:Object.keys(w.traderStock.felix).slice(0,3),marena:Object.keys(w.traderStock.marena).slice(0,3)};
+ }
  function account(n){
   const owned={bone:6};for(const type of n.extra)owned[type]=(owned[type]||0)+1;
   return {coins:n.coins,owned,deck:[...Array(6-n.extra.length).fill('bone'),...n.extra],tokens:[...n.badges],token:n.badges[0]||null};
@@ -53,30 +112,30 @@
  // Preserve an already-reserved encounter, including pre-schedule saves.
  function encounterPlace(e){return e?.place==='shop'?'shop':'tavern';}
  function merchantLocation(w,slot=sceneSlot(w)){
-  if(w.encounter?.npcId==='marta')return encounterPlace(w.encounter);
+  if(w.encounter?.npcId===merchantId(w))return encounterPlace(w.encounter);
   if(slot>=SLOTS)return 'home';
   if(slot<4)return 'shop';
   // On travelling-trader absence days, Marta goes to the tavern too, so
   // five different opponents can still be met if the entire day is spent there.
-  return w.day%2===1||!E.isPresent(w,'felix')?'tavern':'shop';
+  return w.day%2===1||!presentHere(w,'felix')?'tavern':'shop';
  }
  function shopOpen(w){return merchantLocation(w)==='shop';}
  function tavernNpcs(w){
   if(!canSpend(w))return [];
-  return Object.keys(NPCS).filter(id=>!(w.met?.[id]>0)&&E.isPresent(w,id)&&(id!=='marta'||merchantLocation(w,w.slot)==='tavern'));
+  return regionInfo(w).npcs.filter(id=>!(w.met?.[id]>0)&&presentHere(w,id)&&(id!==merchantId(w)||merchantLocation(w,w.slot)==='tavern'));
  }
  function reserveEncounter(w,id,place){
   const slot=w.slot;w.met??={};w.met[id]=1;w.slot++;
   w.encounter={npcId:id,day:w.day,slot,place,started:false,offer:null};w.place=place;return w.encounter;
  }
  function meetMerchant(w){
-  if(!canSpend(w)||w.place!=='shop'||!shopOpen(w)||w.met?.marta>0)throw Error('지금은 마르타와 한 판 할 수 없다.');
-  return reserveEncounter(w,'marta','shop');
+  if(!canSpend(w)||w.place!=='shop'||!shopOpen(w)||w.met?.[merchantId(w)]>0)throw Error('지금은 상인과 한 판 할 수 없다.');
+  return reserveEncounter(w,merchantId(w),'shop');
  }
  function meet(w,rng=Math.random){
   if(!canSpend(w))throw Error('오늘의 시간이 부족하거나 현재 만남을 끝내지 않았습니다.');
   const slot=w.slot;
-  const entries=tavernNpcs(w).map(id=>[id,NPCS[id]]);
+  const entries=tavernNpcs(w).map(id=>[id,ALL_NPCS[id]]);
   if(!entries.length)throw Error('오늘은 더 이상 새로운 손님을 만날 수 없습니다.');
   const weights=entries.map(([id,n])=>n.weight[slot]);
   let pick=rng()*weights.reduce((a,b)=>a+b,0),i=weights.findIndex(weight=>(pick-=weight)<0);
@@ -113,40 +172,48 @@
  function decline(w){if(!w.encounter||w.encounter.started)throw Error('진행 중인 대결은 건너뛸 수 없습니다.');recordMeeting(w,'declined');w.encounter=null;}
  function start(w){if(!w.encounter||w.encounter.started)throw Error('현재 만남에서는 더 이상 대결할 수 없습니다.');w.encounter.started=true;return w.encounter;}
  function finish(w,details=null){if(!w.encounter?.started)throw Error('진행 중인 대결이 없습니다.');const m=recordMeeting(w,'played');recordMatch(w,m,details);w.matches++;w.place=encounterPlace(w.encounter);w.encounter=null;}
- function rest(w,rng=Math.random){if(w.encounter?.started)throw Error('대결을 마친 후 휴식하세요.');if(w.encounter)decline(w);const next=w.day+1;E.advance(w,next,SHOP,rng);w.day=next;w.slot=0;w.met={};w.matches=0;w.workCount=0;w.encounter=null;w.place='village';}
+ function rest(w,rng=Math.random){if(w.encounter?.started)throw Error('대결을 마친 후 휴식하세요.');if(w.encounter)decline(w);const next=w.day+1;
+  if(w.visitedSaltvik){
+   w.stocks[w.region]=w.stock;const current=w.stock;w.stock=w.stocks.bramfield;
+   try{E.advance(w,next,SHOP,rng);E.advanceSalt(w,next,SALT_SHOP,w.stocks.saltvik,TRADER_SHOPS,rng);}finally{w.stock=current;}
+  }else E.advance(w,next,SHOP,rng);
+  w.day=next;w.slot=0;w.met={};w.matches=0;w.workCount=0;w.encounter=null;w.place='village';}
  function work(w,player){
   if(!canSpend(w))throw Error('오늘의 남은 시간이 없습니다.');
   const count=workCount(w);
   if(count>=WORK_LIMIT)throw Error('오늘은 더 이상 일거리가 없다.');
-  w.slot++;w.workCount=count+1;player.coins+=5;return 5;
+  w.slot++;w.workCount=count+1;const pay=regionInfo(w).workPay;player.coins+=pay;return pay;
  }
  // Special prizes are introduced exactly once, including older saves.
  function ensureSpecialBadges(w,player){
   w.uniqueBadgeIntroduced??={};
-  for(const [id,n] of Object.entries(NPCS)){
-   const badge=n.specialBadge;if(!badge||w.uniqueBadgeIntroduced[badge])continue;
+  for(const [id,n] of Object.entries(ALL_NPCS)){
+   const badge=n.specialBadge;if(!badge||!w.accounts[id]||w.uniqueBadgeIntroduced[badge])continue;
    const a=w.accounts[id];
    if(!player.tokens.includes(badge)&&!a.tokens.includes(badge)){a.tokens.push(badge);a.token=badge;}
    w.uniqueBadgeIntroduced[badge]=true;
   }
  }
- function regionMaxStake(){return Math.max(...Object.values(NPCS).map(n=>n.max));}
+ function regionMaxStake(w={region:'bramfield'}){return regionInfo(w).maxStake;}
  function specialOffer(w,id,player){
-  const n=NPCS[id],r=w.accounts[id],badge=n?.specialBadge,stake=regionMaxStake();
-  if(!badge||!r||!r.tokens.includes(badge)||player.tokens.includes(badge)||player.coins<stake)return null;
+  const n=ALL_NPCS[id],r=w.accounts[id],badge=n?.specialBadge,stake=regionMaxStake(w);
+  if(!regionInfo(w).npcs.includes(id)||!badge||!r||!r.tokens.includes(badge)||player.tokens.includes(badge)||player.coins<stake)return null;
   return {mode:'special-badge',stake,badge};
  }
- function stakeOptions(npcId,player,rival){
-  const n=NPCS[npcId];if(!n)return [];
-  return [0,5,10,15,20,25,30].filter(x=>x>=n.min&&x<=n.max&&x<=player.coins&&x<=rival.coins);
+ function stakeOptions(npcId,player,rival,region='bramfield'){
+  const n=ALL_NPCS[npcId];if(!n)return [];
+  const max=npcId==='felix'&&region==='saltvik'?30:n.max;
+  return [0,5,10,15,20,25,30,40,50].filter(x=>x>=n.min&&x<=max&&x<=player.coins&&x<=rival.coins);
  }
- function buy(w,player,id){
-  if(!shopOpen(w)||w.encounter?.started||w.encounter?.npcId==='marta')throw Error('지금은 물건을 살 수 없다.');
-  const item=SHOP[id];if(!item||!w.stock[id])throw Error('판매 재고가 없습니다.');
+ function buy(w,player,id,source=null){
+  const trader=source&&w.encounter?.npcId===source&&!w.encounter.started&&w.place===encounterPlace(w.encounter);
+  if(source?!trader:!shopOpen(w)||w.encounter?.started||w.encounter?.npcId===merchantId(w))throw Error('지금은 물건을 살 수 없다.');
+  const stock=currentStock(w,source),item=(source?traderCatalog(w,source):shopCatalog(w))?.[id];
+  if(!item||!stock?.[id])throw Error('판매 재고가 없습니다.');
   if(player.coins<item.price)throw Error('소지금이 부족합니다.');
-  player.coins-=item.price;w.accounts.marta.coins+=item.price;w.stock[id]--;
+  player.coins-=item.price;w.accounts[source||merchantId(w)].coins+=item.price;stock[id]--;
   if(item.badge)player.tokens.push(id);else player.owned[id]=(player.owned[id]||0)+1;
   return item.price;
  }
- return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,SHOP,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,regionMaxStake,specialOffer,canSpend,workCount,canWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
+ return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,ALL_NPCS,SALT_NPCS,SHOP,SALT_SHOP,REGIONS,TRAVEL_FARE,regionInfo,merchantId,shopCatalog,traderCatalog,currentStock,travelDestination,canTravel,travel,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,regionMaxStake,specialOffer,canSpend,workCount,canWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
 });

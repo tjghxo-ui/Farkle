@@ -668,13 +668,13 @@ test('hot dice pick up all six including previously held ones before shaking',as
  assert.equal(b.run('state.pendingDice.length'),6);
  await nextTimer(b);assert.equal(b.run('rollVisual.stage'),'shake');assert.equal(b.els.get('diceArea').children.length,0);
 });
-test('six distinct badge webp assets exist and the playing surface contains no guide elements',()=>{
+test('seven distinct badge webp assets exist and the playing surface contains no guide elements',()=>{
  const {createHash}=require('node:crypto');const hashes=new Set();
- for(const id of ['retry','dawn','smith','luck','oak','fish']){
+ for(const id of ['retry','dawn','smith','luck','oak','fish','compass']){
   const asset=readFileSync(resolve(root,'assets/badges/'+id+'.webp'));
   assert.equal(asset.subarray(8,12).toString(),'WEBP');hashes.add(createHash('sha256').update(asset).digest('hex'));
  }
- assert.equal(hashes.size,6);
+ assert.equal(hashes.size,7);
  const tray=html.split('<section class="tray"')[1].split('</section>')[0];
  assert.ok(!/tray-engraving|tray-corner|tray-caption|turnPoints|selectionPoints|diceCount|notice/.test(tray));
 });
@@ -905,4 +905,56 @@ test('fish can protect the AI but does not bank a reward from zero or end a matc
  c.run('state.side="ai";armAiBadge("fish");state.scores.ai=1900;state.points=400;state.turns.player=1;state.phase="rolling";state.pendingDice=[2,3].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
  assert.equal(c.run('state.scores.ai'),2100);assert.equal(c.run('state.phase'),'bust');
  c.run('switchTurn()');assert.equal(c.run('state.phase'),'done');assert.equal(c.run('state.winner'),'ai');
+});
+
+
+function meetSalt(b,id){
+ b.run('goWorld("tavern");{const ids=World.tavernNpcs(world),weights=ids.map(id=>World.ALL_NPCS[id].weight[world.slot]),i=ids.indexOf('+JSON.stringify(id)+');if(i<0)throw Error("missing salt npc");spendTime(()=>(weights.slice(0,i).reduce((a,b)=>a+b,0)+weights[i]/2)/weights.reduce((a,b)=>a+b,0))}');
+ assert.equal(b.run('world.encounter.npcId'),id);
+}
+test('Saltvik browser travel, fixed fish-shop, existing save, and return stay consistent',()=>{
+ let b=browser();b.run('profile.coins=180;profile.tokens=["oak"];profile.token="oak";world.accounts.edmund.tokens=[];world.accounts.edmund.token=null;renderWorld()');
+ b.els.get('travelBtn').click();assert.equal(b.run('world.region'),'saltvik');assert.equal(b.run('world.day'),2);assert.equal(b.run('profile.coins'),165);
+ assert.equal(b.els.get('worldTitle').textContent,'살트비크');assert.equal(b.els.get('workStatus').textContent,'시간 1칸 · +7크렌');
+ assert.match(b.els.get('worldIllustration').getAttribute('data-scene'),/saltvik-village-dawn/);
+ b.els.get('visitShop').click();assert.equal(b.els.get('shopMerchantName').textContent,'헤스터');assert.equal(b.els.get('worldPortrait').getAttribute('src'),'assets/characters/hester.webp');
+ b.els.get('shopBrowseBtn').click();assert.equal(b.els.get('shopItems').children.length,6);
+ b.run('purchase("shell")');assert.equal(b.run('profile.coins'),110);assert.equal(b.run('world.stock.shell'),1);assert.equal(b.run('profile.owned.shell'),1);
+ b=browser(b.storage);assert.equal(b.run('world.region'),'saltvik');assert.equal(b.run('world.stock.shell'),1);assert.equal(b.run('profile.token'),'oak');
+ b.run('goWorld("village")');b.els.get('travelBtn').click();assert.equal(b.run('world.region'),'bramfield');assert.equal(b.run('profile.coins'),95);
+ assert.equal(b.run('world.accounts.edmund.tokens.includes("oak")'),false);assert.equal(b.run('world.stocks.saltvik.shell'),1);
+});
+test('Saltvik unique fish and compass challenges cost fifty and survive acquisition plus region travel',()=>{
+ let b=browser();b.run('profile.coins=220;renderWorld()');b.els.get('travelBtn').click();
+ for(const [id,badge] of [['bart','fish'],['howell','compass']]){
+  meetSalt(b,id);assert.equal(b.run('selectEncounterOffer("special-badge",30)'),false);
+  assert.equal(b.run('selectEncounterOffer("special-badge",50)'),true);
+  assert.equal(b.els.get('offerTarget').textContent,'10,000점');assert.equal(b.run('openEncounter()'),true);
+  assert.equal(b.run('state.terms.specialBadge'),badge);assert.equal(b.els.get('rivalTableBadge').getAttribute('data-badge'),badge);
+  assert.match(b.els.get('matchLocation').textContent,/살트비크/);
+  b.run('state.scores.player=10000;finishSettlement("player")');assert.equal(b.run('profile.tokens.includes('+JSON.stringify(badge)+')'),true);
+  assert.equal(b.run('world.accounts['+JSON.stringify(id)+'].tokens.includes('+JSON.stringify(badge)+')'),false);
+  b.run('goWorld("village");World.rest(world,()=>.5);renderWorld()');
+ }
+ b=browser(b.storage);assert.equal(b.run('profile.coins'),205);
+ b.run('goWorld("village");World.travel(world,profile,()=>.5);World.travel(world,profile,()=>.5);renderWorld()');
+ assert.equal(b.run('profile.tokens.filter(x=>x==="fish"||x==="compass").length'),2);
+ for(const id of ['bart','howell'])assert.equal(b.run('availableOffers('+JSON.stringify(id)+').some(o=>o.mode==="special-badge")'),false);
+});
+test('traveller browsing does not consume extra time and stocks cannot be bought outside his encounter',()=>{
+ const b=browser();b.run('profile.coins=400;renderWorld()');b.els.get('travelBtn').click();
+ b.run('while(world.day<4)World.rest(world,()=>.5);goWorld("village")');meetSalt(b,'felix');
+ b.els.get('tradeBrowseBtn').click();assert.equal(b.els.get('tradeCatalog').hidden,false);assert.equal(b.els.get('encounterOffers').hidden,true);
+ assert.equal(b.run('world.slot'),1);assert.ok(b.els.get('tradeItems').children.length<=3);
+ const item=b.run('Object.keys(World.traderCatalog(world,"felix"))[0]');
+ b.run('purchase('+JSON.stringify(item)+',"felix")');assert.equal(b.run('world.traderStock.felix['+JSON.stringify(item)+']'),0);
+ b.els.get('tradeBackBtn').click();assert.equal(b.els.get('encounterOffers').hidden,false);assert.equal(b.run('world.slot'),1);
+ b.els.get('declineBtn').click();const before=b.run('profile.coins');b.run('purchase('+JSON.stringify(item)+',"felix")');assert.equal(b.run('profile.coins'),before);
+});
+test('compass flips one selected die to opposite face once without modifying the others',()=>{
+ const b=browser();b.run('profile.tokens=["compass"];profile.token="compass"');encounter(b,'oswin');keyboardChoice(b,[1,2,4,6]);
+ b.key('2');assert.equal(b.els.get('tokenBtn').disabled,false);b.key('q');
+ assert.equal(b.run('JSON.stringify(state.dice.map(d=>d.value))'),'[1,5,4,6]');
+ assert.equal(b.run('state.tokenUsed.player'),true);assert.equal(b.run('state.phase'),'choosing');
+ b.key('4');b.key('q');assert.equal(b.run('JSON.stringify(state.dice.map(d=>d.value))'),'[1,5,4,6]');
 });

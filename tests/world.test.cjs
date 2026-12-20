@@ -114,3 +114,56 @@ test('two work shifts are allowed per day and the limit does not consume more ti
  W.rest(w,()=>.5);assert.equal(w.workCount,0);assert.equal(W.canWork(w),true);W.work(w,p);
  assert.equal(w.slot,1);assert.equal(p.coins,15);
 });
+
+test('Saltvik travel costs 15 Kren and one overnight, keeps both towns and the same Felix account',()=>{
+ const w=W.fresh(),p={coins:160,owned:{bone:6},tokens:['oak']};w.accounts.edmund.tokens=[];w.accounts.edmund.token=null;
+ const felix=w.accounts.felix;w.stock.farmer=0;
+ assert.equal(W.travel(w,p,()=>.5),'saltvik');assert.equal(p.coins,145);assert.equal(w.day,2);assert.equal(w.slot,0);
+ assert.equal(w.accounts.felix,felix);assert.equal(w.accounts.bart.owned.sinker,2);assert.equal(w.accounts.bart.token,'fish');assert.equal(w.accounts.howell.token,'compass');
+ assert.deepEqual(w.stock,{bone:8,wetwood:3,sinker:2,shell:2,luck:1,retry:1});
+ assert.equal(W.regionMaxStake(w),50);assert.equal(W.specialOffer(w,'bart',p).stake,50);assert.equal(W.specialOffer(w,'edmund',p),null);
+ assert.equal(W.work(w,p),7);assert.equal(p.coins,152);assert.equal(w.workCount,1);
+ w.place='shop';W.buy(w,p,'shell');assert.equal(w.stock.shell,1);assert.equal(p.owned.shell,1);
+ w.place='village';assert.equal(W.travel(w,p,()=>.5),'bramfield');assert.equal(w.day,3);assert.equal(w.accounts.felix,felix);
+ assert.equal(w.stocks.saltvik.shell,1);assert.equal(w.accounts.edmund.tokens.includes('oak'),false);assert.ok(p.tokens.includes('oak'));
+ assert.equal(W.travel(w,p,()=>.5),'saltvik');assert.equal(w.day,4);assert.equal(w.stock,w.stocks.saltvik);
+ assert.ok(w.accounts.bart.tokens.includes('fish'));
+});
+
+test('Saltvik schedules fixed merchant and shared travelling NPCs without simultaneous presence',()=>{
+ const w=W.fresh(),p={coins:100,tokens:[]};W.travel(w,p,()=>.5);
+ for(let i=0;i<4;i++){w.slot=i;assert.equal(W.merchantLocation(w),'shop');assert.ok(!W.tavernNpcs(w).includes('hester'))}
+ for(let i=0;i<16;i++){
+  W.rest(w,()=>.5);
+  for(const id of ['felix','marena'])assert.ok(!(W.presentHere(w,id,'bramfield')&&W.presentHere(w,id,'saltvik')));
+  assert.equal(w.economy.saltUpdatedDay,w.day);assert.equal(w.economy.updatedDay,w.day);
+  for(const id of Object.keys(W.SALT_NPCS))assert.equal(W.activityFor(w,id).lastWork.day,w.day);
+ }
+ w.place='shop';const e=W.meetMerchant(w);assert.equal(e.npcId,'hester');assert.throws(()=>W.travel(w,p));W.decline(w);
+});
+
+test('mobile trader stock is separate from equipped dice, limited, and only purchasable in the active encounter',()=>{
+ const w=W.fresh(),p={coins:300,owned:{},tokens:[]};
+ W.travel(w,p,()=>.5);while(w.day<4)W.rest(w,()=>.5);
+ assert.ok(W.tavernNpcs(w).includes('felix'));assert.equal(W.presentHere(w,'felix','bramfield'),false);
+ const id='felix',shop=W.traderCatalog(w,id),item=Object.keys(shop)[0];
+ assert.throws(()=>W.buy(w,p,item,id));
+ // The last weighted candidate in Saltvik is Felix on his visit days.
+ const e=W.meet(w,()=>.99999);assert.equal(e.npcId,id);
+ const before=w.accounts[id].coins,deck=[...w.accounts[id].deck];
+ assert.equal(W.buy(w,p,item,id),shop[item].price);assert.equal(w.accounts[id].coins,before+shop[item].price);
+ assert.deepEqual(w.accounts[id].deck,deck);assert.equal(w.traderStock[id][item],0);
+ assert.throws(()=>W.buy(w,p,item,id),/재고/);assert.equal(w.slot,1);
+ W.decline(w);assert.throws(()=>W.buy(w,p,item,id));
+});
+
+test('Saltvik twelve backgrounds and fourteen character portraits exist as independent game assets',()=>{
+ const {readFileSync}=require('node:fs'),{resolve}=require('node:path'),{createHash}=require('node:crypto');
+ const files=new Set(),hashes=new Set();
+ for(const place of ['village','tavern','shop'])for(let i=0;i<=W.SLOTS;i++)files.add(W.sceneFor(place,i,true,'saltvik').image);
+ assert.equal(files.size,12);
+ for(const [id,n] of Object.entries(W.SALT_NPCS)){files.add(n.portrait);files.add('assets/characters/reactions/'+id+'-concerned.webp')}
+ assert.equal(files.size,26);
+ for(const f of files){const a=readFileSync(resolve(__dirname,'../dist',f));assert.equal(a.subarray(8,12).toString(),'WEBP');hashes.add(createHash('sha256').update(a).digest('hex'))}
+ assert.equal(hashes.size,26);
+});

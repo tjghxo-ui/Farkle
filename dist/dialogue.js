@@ -1,9 +1,9 @@
 /* In-world dialogue derived from the actual, settled history of one NPC. */
 (function(root,factory){
  const cjs=typeof module==='object'&&module.exports;
- const api=factory(cjs?require('./world.js'):root.BramfieldWorld,cjs?require('./rules.js'):root.FarkleRules);
+ const api=factory(cjs?require('./world.js'):root.BramfieldWorld,cjs?require('./rules.js'):root.FarkleRules,cjs?require('./saltvik-dialogue.js'):root.SaltvikDialogue);
  if(cjs)module.exports=api;else root.FarkleDialogue=api;
-})(typeof globalThis!=='undefined'?globalThis:this,function(W,R){
+})(typeof globalThis!=='undefined'?globalThis:this,function(W,R,S){
  'use strict';
  const LINES={
   oswin:{
@@ -130,7 +130,18 @@
   return null;
  }
  function greeting(w,id,player,offers){
-  const base=W.NPCS[id],m=W.memoryFor(w,id),lines=LINES[id];
+  const base=W.ALL_NPCS[id],m=W.memoryFor(w,id),lines=LINES[id],salt=S?.npcs?.[id];
+  if(w.region==='saltvik'&&salt){
+   if(id!=='felix'){
+    const claim=recoverable(w,id,player,offers);
+    if(claim)return '지난번에 가져간 '+name(claim)+', 다시 걸겠나?';
+    const activity=W.activityFor(w,id).lastPurchase;
+    if(activity&&activity.day>(m.lastMeeting?.day||0)&&w.day-activity.day<=5)return name(activity)+', 얼마 전에 새로 장만했지.';
+    if(m.lastMatch&&w.day-m.lastMatch.day<=5&&m.lastMeeting?.outcome==='played')return m.lastMatch.winner==='player'?salt.returnWin:salt.returnLoss;
+    return salt.greetings[(w.day+m.meetings-1)%salt.greetings.length];
+   }
+   if(!m.lastMeeting||m.lastMeeting.region!=='saltvik')return salt.greetings[(w.day-1)%salt.greetings.length];
+  }
   if(!lines)return base.line;
   const activity=newActivityLine(w,id,m);
   if(!m.lastMeeting)return activity||base.line;
@@ -172,9 +183,15 @@
  function reply(w,id,player,offer,offers){
   const c=recoverable(w,id,player,offers.filter(o=>o.mode===offer.mode));
   // Both parties still have legal stakes; exact claim applies only to that mode.
-  return c?LINES[id].takeback(name(c)):null;
+  return c?(LINES[id]?.takeback(name(c))||'좋아. '+name(c)+', 되찾아 보지.'):null;
  }
  function shopGreeting(w,player){
+  if(w.region==='saltvik'){
+   const last=W.memoryFor(w,'hester').lastMatch;
+   if(w.economy?.lastSaltDelivery?.day===w.day)return '새 물건이 들어왔어. 필요한 걸 말해.';
+   if(last&&w.day-last.day<=5)return last.winner==='player'?'지난번 돈은 잘 받았겠지. 오늘은 뭘 사러 왔나?':'또 왔나. 필요한 건 뭐야?';
+   return S.npcs.hester.shop.greeting;
+  }
   const memory=W.memoryFor(w,'marta'),last=memory.lastMatch;
   if(w.economy?.lastDelivery?.day===w.day)return '오늘 새 물건이 들어왔어요. 천천히 구경하세요.';
   if(last?.winner==='player'&&w.day-last.day<=5){
@@ -186,5 +203,5 @@
   if(!Object.values(w.stock).some(n=>n>0))return '미안해요. 오늘은 선반이 텅 비었네요.';
   return ['어서 오세요. 주사위라도 새로 장만하시려고요?','어서 와요. 필요한 물건이 있으세요?','오셨네요. 좋은 물건이 몇 가지 있답니다.'][(w.day-1)%3];
  }
- return Object.freeze({greeting,suggestedOffer,offerLine,reply,recoverable,shopGreeting});
+ return Object.freeze({saltvik:S,greeting,suggestedOffer,offerLine,reply,recoverable,shopGreeting});
 });

@@ -22,9 +22,10 @@
     <div id="worldIllustration" class="world-illustration"><div id="worldArt" class="world-art" role="img" aria-label="브램필드 지역 일러스트"></div><img id="worldPortrait" class="character-art world-portrait" alt="" hidden><div id="worldForeground" class="tavern-foreground" aria-hidden="true" hidden></div></div>
     <section class="world-panel">
       <div id="villageActions" class="world-actions">
-        <button id="visitTavern" class="place-button"><strong>오스윈의 선술집</strong><span>장작불과 주사위</span></button>
-        <button id="visitShop" class="place-button"><strong>마르타의 잡화점</strong><span>주사위와 징표</span></button>
-        <button id="workBtn" class="place-button"><strong>마을 일 돕기</strong><span id="workStatus">시간 1칸 · +5크렌</span></button>
+        <button id="visitTavern" class="place-button"><strong id="visitTavernName">오스윈의 선술집</strong><span id="visitTavernDesc">장작불과 주사위</span></button>
+        <button id="visitShop" class="place-button"><strong id="visitShopName">마르타의 잡화점</strong><span>주사위와 징표</span></button>
+        <button id="workBtn" class="place-button"><strong id="workName">마을 일 돕기</strong><span id="workStatus">시간 1칸 · +5크렌</span></button>
+      <button id="travelBtn" class="place-button"><strong id="travelName"></strong><span id="travelCost"></span></button>
       </div>
       <div id="tavernActions" hidden class="world-actions">
         <p id="tavernIntro" class="world-description">오스윈이 장작불을 피워 두었다.</p>
@@ -34,6 +35,8 @@
           <div class="encounter-person"><h3 id="encounterName"></h3><span id="encounterRole"></span><p id="encounterEquipment" class="encounter-info"></p></div>
           <blockquote id="encounterLine"></blockquote>
           <div id="encounterOffers" class="dialogue-choices" aria-label="내기 제안"></div>
+          <button id="tradeBrowseBtn" class="dialogue-choice" hidden>물건 좀 보여줘.</button>
+          <div id="tradeCatalog" hidden><div id="tradeItems" class="inventory-grid"></div><button id="tradeBackBtn" class="dialogue-choice">구경은 이쯤 할게.</button></div>
           <div id="offerReview" class="offer-review" hidden>
             <div class="offer-summary"><strong id="offerTitle"></strong><span id="offerTarget"></span></div>
             <div id="offerAssets" class="offer-assets"></div>
@@ -42,7 +45,7 @@
         </div>
       <div id="shopPanel" hidden>
         <div id="shopMerchant" class="encounter-card" hidden>
-          <div class="encounter-person"><h3>마르타</h3><span>잡화점 상인</span></div>
+          <div class="encounter-person"><h3 id="shopMerchantName">마르타</h3><span id="shopMerchantRole">잡화점 상인</span></div>
           <blockquote id="shopLine"></blockquote>
           <div id="shopChoices" class="dialogue-choices">
             <button id="shopBrowseBtn" class="dialogue-choice"><span>물건 좀 보여줘요.</span></button>
@@ -114,7 +117,7 @@
     <section class="side-card"><div class="sec-head"><h3>점수표</h3><button class="text-button" id="rulesBtn">전체 규칙</button></div><div class="score-list"><div><span><i class="mini-face one">⚀</i> 1</span><strong>100</strong></div><div><span><i class="mini-face">⚄</i> 5</span><strong>50</strong></div><div><span>1 × 3</span><strong>1,000</strong></div><div><span>같은 눈 × 3</span><strong>눈 × 100</strong></div><div><span>같은 눈 × 4 / 5 / 6</span><strong>2 / 4 / 8배</strong></div><div><span>1–6 / 3쌍</span><strong>1,500</strong></div><div><span>트리플 2개</span><strong>2,500</strong></div></div></section>
   </aside></details>
 </main>
-<footer><span>잿불의 주사위</span><span>가상 크렌 · 로컬 저장 · v0.7.8</span></footer>
+<footer><span>잿불의 주사위</span><span>가상 크렌 · 로컬 저장 · v0.8.0</span></footer>
 </div>
 <div id="modalOverlay" class="overlay" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-header"><div><div class="overline" id="modalSub"></div><h2 id="modalTitle"></h2></div><button id="closeModal" class="close" aria-label="닫기">×</button></div><div id="modalBody"></div></section></div>
 <script src="core.js"></script>
@@ -122,6 +125,7 @@
 <script src="economy.js"></script>
 <script src="world.js"></script>
 <script src="ai.js"></script>
+<script src="saltvik-dialogue.js"></script>
 <script src="dialogue.js"></script>
 <script src="game.js"></script>
 </body>

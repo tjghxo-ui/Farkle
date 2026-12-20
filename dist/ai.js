@@ -158,6 +158,16 @@
   const best=choices[0],bestBank=buildBank(c,level,best);
   // Avoid deliberately banking a loss or rolling away a completed winning reply.
   if(won(c,bestBank.total))return bestBank;
+  if(c.badge==='compass'&&!c.used){
+   let index=-1,improvement=level<=2?100:50;
+   for(let i=0;i<c.dice.length;i++){
+    const changed=c.dice.map((d,j)=>j===i?{...d,value:7-d.value}:d);
+    const score=R.legalChoices(changed)[0]?.score||0;
+    const gain=score?score-best.score:-c.points-best.score;
+    if(gain>improvement||(score&&won(c,c.mine+c.points+score))){improvement=gain;index=i;if(won(c,c.mine+c.points+score))break;}
+   }
+   if(index>=0)return {action:'flip',index};
+  }
   const reroll=chooseReroll(n,c,level,choices);
   if(reroll!==null)return reroll.length===1?{action:'reroll',index:reroll[0]}:{action:'reroll',indexes:reroll};
   if(level===1){

@@ -5,7 +5,7 @@
   else root.FarkleCore = core;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const TARGETS = Object.freeze({0:2000,5:2000,10:2500,15:2500,20:3000,25:3000,30:3500,50:4000,100:5000});
+  const TARGETS = Object.freeze({0:2000,5:2000,10:2500,15:2500,20:3000,25:3000,30:3500,40:3500,50:4000,100:5000});
   const other = side => side === 'player' ? 'ai' : 'player';
   const special = deck => deck.filter(t => t !== 'bone');
   const counts = values => values.reduce((acc, x) => { acc[x] = (acc[x] || 0) + 1; return acc; }, {});

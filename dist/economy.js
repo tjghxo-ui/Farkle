@@ -16,6 +16,18 @@
   felix:{income:[11,17],upkeep:7,comfort:360,reserve:64,dice:4,badges:2,period:5,offset:1,prefer:['onyx','ember','brass','ivory','oldwood','farmer','jade','shepherd','wood'],badge:['dawn','retry','smith','luck']}
  };
  const IDS=Object.keys(PEOPLE);
+ const SALT_PEOPLE={
+  rowan:{income:[10,15],upkeep:7,comfort:300,reserve:45,dice:2,badges:1,period:5,offset:2,prefer:['wetwood','shell','sinker'],badge:['retry','luck']},
+  bart:{income:[10,16],upkeep:7,comfort:380,reserve:50,dice:3,badges:0,period:5,offset:0,repeat:true,prefer:['whalebone','sinker','wetwood','shell'],badge:['fish']},
+  mira:{income:[8,13],upkeep:5,comfort:300,reserve:45,dice:3,badges:1,period:6,offset:1,repeat:true,prefer:['shell','wetwood','sinker'],badge:['luck','retry']},
+  ned:{income:[5,9],upkeep:3,comfort:160,reserve:24,dice:2,badges:1,period:6,offset:3,prefer:['wetwood','sinker','shell'],badge:['luck','retry']},
+  hester:{income:[12,17],upkeep:8,comfort:480,reserve:75,dice:3,badges:1,period:6,offset:2,prefer:['shell','sailor','wetwood','sinker'],badge:['smith','luck','retry']},
+  howell:{income:[9,13],upkeep:5,comfort:350,reserve:55,dice:3,badges:0,period:5,offset:4,prefer:['sailor','whalebone','shell','sinker'],badge:['compass']},
+  marena:{income:[14,21],upkeep:9,comfort:520,reserve:85,dice:4,badges:1,period:7,offset:3,prefer:['coral','whalebone','sailor','ivory','shell'],badge:['dawn','retry','smith']}
+ };
+ const SALT_IDS=Object.keys(SALT_PEOPLE);
+ Object.assign(PEOPLE,SALT_PEOPLE);
+
  const TRADER_DICE=['ivory','ember','jade','onyx','brass','oldwood'];
  const TRADER_BADGES=['retry','smith','dawn','luck'];
  const record=()=>({lastWork:null,lastPurchase:null,lastLoadout:null,lastTrip:null});
@@ -24,6 +36,7 @@
   if(!w.economy||!Number.isInteger(w.economy.updatedDay))w.economy=fresh(w.day);
   w.economy.people??={};
   for(const id of IDS)w.economy.people[id]??=record();
+  if(w.visitedSaltvik)for(const id of SALT_IDS)w.economy.people[id]??=record();
   return w.economy;
  }
  function activityFor(w,id){return w.economy?.people?.[id]||record();}
@@ -62,17 +75,17 @@
   }
   if(Object.keys(items).length)w.economy.lastDelivery={day,items,paid};
  }
- function acquire(w,id,item,day,source,price,shop){
+ function acquire(w,id,item,day,source,price,shop,seller='marta',stock=w.stock){
   const a=w.accounts[id],p=PEOPLE[id],kind=shop?shop[item].badge?'badge':'dice':R.TOKENS[item]?'badge':'dice';
   if(!affordable(a,p,source==='ownShop'?0:price))return false;
-  if(shop&&!(w.stock[item]>0))return false;
+  if(shop&&!(stock[item]>0))return false;
   // All money and stock movements are real. The merchant's own shop withdrawal
   // moves stock to her personal bag, rather than paying herself.
   const paid=source==='ownShop'?0:price;
   a.coins-=paid;
   if(shop){
-   w.stock[item]--;
-   if(id!=='marta')w.accounts.marta.coins+=paid;
+   stock[item]--;
+   if(id!==seller)w.accounts[seller].coins+=paid;
   }
   if(kind==='badge')a.tokens.push(item);
   else a.owned[item]=(a.owned[item]||0)+1;
@@ -147,7 +160,7 @@
    const offset=day%IDS.length,order=[...IDS.slice(offset),...IDS.slice(0,offset)];
    for(const id of order){
     const p=PEOPLE[id],r=activityFor(w,id);
-    if(day%p.period!==p.offset||r.lastPurchase?.day===day||(id==='felix'&&traveler.lastTrip?.departDay===day))continue;
+    if(day%p.period!==p.offset||r.lastPurchase?.day===day||(id==='felix'&&(traveler.lastTrip?.departDay===day||(w.visitedSaltvik&&[4,5].includes(day%7)))))continue;
     const choice=localCandidate(w,id,shop);
     if(choice&&acquire(w,id,choice,day,id==='marta'?'ownShop':'shop',shop[choice].price,shop))break;
    }
@@ -155,5 +168,47 @@
   for(const id of IDS)equip(w,id,day,trip);
   e.updatedDay=day;return true;
  }
- return Object.freeze({PEOPLE,fresh,ensure,activityFor,isPresent,advance});
+ // Independent Saltvik shops and residents advance once on every world day.
+ function advanceSalt(w,day,shop,stock,traderShops,rng=Math.random){
+  const e=ensure(w);
+  if(!w.visitedSaltvik||e.saltUpdatedDay>=day)return false;
+  for(const id of SALT_IDS)income(w,id,day,rng);
+  if(day%4===0){
+   const a=w.accounts.hester,items={};let paid=0;
+   for(const [id,item] of Object.entries(shop)){
+    const unit=Math.max(1,Math.ceil(item.price*.6)),n=Math.min(Math.max(0,item.stock-(stock[id]||0)),id==='bone'?3:1,Math.max(0,Math.floor((a.coins-PEOPLE.hester.reserve)/unit)));
+    if(n){a.coins-=n*unit;paid+=n*unit;stock[id]=(stock[id]||0)+n;items[id]=n;}
+   }
+   if(Object.keys(items).length)e.lastSaltDelivery={day,items,paid};
+  }else if(day>=3){
+   const offset=day%SALT_IDS.length,order=[...SALT_IDS.slice(offset),...SALT_IDS.slice(0,offset)];
+   for(const id of order){
+    const p=PEOPLE[id],a=w.accounts[id];
+    if(day%p.period!==p.offset)continue;
+    const can=t=>shop[t]&&stock[t]>0&&affordable(a,p,id==='hester'?0:shop[t].price);
+    const candidates=[];
+    if(countBadges(a)<p.badges)candidates.push(...p.badge.filter(t=>!a.tokens.includes(t)&&can(t)));
+    if(countSpecial(a)<p.dice)candidates.push(...p.prefer.filter(t=>can(t)&&(a.owned[t]||0)<(p.repeat?3:2)));
+    const item=candidates[0];
+    if(item&&acquire(w,id,item,day,id==='hester'?'ownShop':'shop',shop[item].price,shop,'hester',stock))break;
+   }
+  }
+  // Restock travelling merchandise separately from the dice they use to play.
+  for(const id of ['felix','marena']){
+   if(id==='felix'?day%7!==4:day%5!==0)continue;
+   const stock=w.traderStock[id],a=w.accounts[id],catalog=traderShops[id];
+   for(const item of Object.keys(stock))if(stock[item]<=0)delete stock[item];
+   const candidates=Object.keys(catalog).filter(item=>!stock[item]&&affordable(a,PEOPLE[id],Math.ceil(catalog[item].price*.6)));
+   let bought=null;
+   if(Object.keys(stock).length<Object.keys(catalog).length&&candidates.length){
+    bought=candidates[rand(rng,candidates.length)];a.coins-=Math.ceil(catalog[bought].price*.6);stock[bought]=1;
+   }
+   // Rotate the displayed assortment without deleting unsold inventory.
+   const items=Object.keys(stock).filter(t=>t!==bought),offset=items.length?day%items.length:0;
+   w.traderDisplay??={};w.traderDisplay[id]=[...(bought?[bought]:[]),...items.slice(offset),...items.slice(0,offset)].slice(0,3);
+  }
+  for(const id of SALT_IDS)equip(w,id,day,false);
+  e.saltUpdatedDay=day;return true;
+ }
+ return Object.freeze({PEOPLE,fresh,ensure,activityFor,isPresent,advance,advanceSalt});
 });

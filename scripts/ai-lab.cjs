@@ -24,6 +24,7 @@ function battle(a,b,{seed=1,target=2500,decks=null,badges=[null,null]}={}){
      armed[i]=null;m.busts++;ended=true;break;
     }
     const action=AI.decide(n,ctx());
+    if(action.action==='flip'){used[i]=true;m.badgeUses++;dice[action.index]={...dice[action.index],value:7-dice[action.index].value};continue;}
     if(action.action==='reroll'){
      used[i]=true;m.badgeUses++;
      for(const i of action.indexes??[action.index]){const d=dice[i];dice[i]={...d,value:R.rollValue(d.type,rand)};}m.rolls++;continue;

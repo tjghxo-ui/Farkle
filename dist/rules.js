@@ -14,7 +14,13 @@ const TYPES={
  farmer:{name:'농부의 주사위',desc:'1과 5가 조금 더 자주 나온다.',weights:[3,2,2,2,3,2],price:24,material:'거친 나무'},
  wood:{name:'소박한 목제 주사위',desc:'2·3·4가 조금 더 자주 나온다.',weights:[2,3,3,3,2,2],price:36,material:'잘 다듬은 나무'},
  oldwood:{name:'오래된 목제 주사위',desc:'6에 약간 편향된 낡은 주사위.',weights:[2,2,2,2,2,4],price:40,material:'오래된 짙은 목재'},
- shepherd:{name:'양치기의 주사위',desc:'3과 5에 조금 더 편향된 주사위.',weights:[2,2,3,2,3,2],price:32,material:'뿔과 뼈'}
+ shepherd:{name:'양치기의 주사위',desc:'3과 5에 조금 더 편향된 주사위.',weights:[2,2,3,2,3,2],price:32,material:'뿔과 뼈'},
+ wetwood:{name:'물먹은 주사위',desc:'2와 4에 편향된다.',weights:[2,5,2,5,2,2],price:32,material:'물먹은 목재'},
+ shell:{name:'조개껍데기 주사위',desc:'5와 3이 자주 나온다.',weights:[2,2,3,2,5,2],price:55,material:'조개껍데기'},
+ whalebone:{name:'고래뼈 주사위',desc:'6에 크게 편향된다.',weights:[2,1,1,2,1,5],price:80,material:'고래뼈'},
+ sinker:{name:'그물추 주사위',desc:'짝수에 편향된다.',weights:[1,3,1,3,1,3],price:40,material:'무거운 금속'},
+ sailor:{name:'선원의 주사위',desc:'1과 6에 고르게 치우친다.',weights:[4,2,2,2,2,4],price:65,material:'바닷물에 닳은 목재'},
+ coral:{name:'산호 주사위',desc:'3과 5에 크게 편향된다.',weights:[1,1,4,1,4,1],price:100,material:'붉은 산호'}
 };
 const TOKENS={
  retry:{name:'재기의 인장',desc:'활성화 후 다음 파클 1회를 무효화하고 같은 주사위를 다시 던진다.',price:30,kind:'general',icon:'✦'},
@@ -22,7 +28,8 @@ const TOKENS={
  smith:{name:'장인의 인장',desc:'굴린 주사위 중 선택한 1개를 즉시 다시 굴린다.',price:90,kind:'general',reroll:1,icon:'⚒'},
  luck:{name:'소박한 행운의 징표',desc:'한 판에 한 번, 선택한 주사위 1개를 다시 굴린다.',price:48,kind:'general',reroll:1,icon:'✧'},
  oak:{name:'참나무 징표',desc:'한 판에 한 번, 선택한 주사위 2개를 다시 굴린다. 에드먼드가 직접 깎았다.',kind:'unique',reroll:2,icon:'◆'},
- fish:{name:'축축한 생선',desc:'빈 그물 · 활성화한 차례에 파클이 나면 이번 차례에 모은 점수의 절반을 확정한다.',kind:'unique',icon:'◇'}
+ fish:{name:'축축한 생선',desc:'빈 그물 · 활성화한 차례에 파클이 나면 이번 차례에 모은 점수의 절반을 확정한다.',kind:'unique',icon:'◇'},
+ compass:{name:'고장 난 나침반',desc:'한 판에 한 번, 선택한 주사위 하나를 정반대 눈으로 바꾼다. (1↔6, 2↔5, 3↔4)',kind:'unique',flip:1,icon:'✦'}
 };
 function scoring(vals){
  if(!vals.length)return 0;
