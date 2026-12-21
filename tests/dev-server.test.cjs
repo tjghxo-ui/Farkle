@@ -30,6 +30,12 @@ test('development server serves every game script and every WebP asset, with bro
   const asset=await fetch(url+'/assets/'+file.replaceAll('\\','/'),{method:'HEAD'});
   assert.equal(asset.status,200,file);assert.equal(asset.headers.get('content-type'),'image/webp');
  }
+ assert.match(html, /rel="icon" type="image\/png" href="assets\/ui\/krendel-crest\.png"/);
+ assert.match(html, /class="crest" src="assets\/ui\/krendel-crest\.png"/);
+ assert.match(html, /class="coin" src="assets\/ui\/kren-coin\.webp"/);
+ const crest=await fetch(url+'/assets/ui/krendel-crest.png');
+ assert.equal(crest.status,200);assert.equal(crest.headers.get('content-type'),'image/png');
+ assert.equal(Buffer.from(await crest.arrayBuffer()).subarray(0,8).toString('hex'),'89504e470d0a1a0a');
  assert.equal((await fetch(url+'/missing.js')).status,404);
  assert.equal((await fetch(url+'/README.md')).status,404);
 });

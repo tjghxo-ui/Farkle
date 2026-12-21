@@ -26,6 +26,7 @@ async function registerAssets(relative = 'assets/') {
     const name = relative + entry.name;
     if (entry.isDirectory()) await registerAssets(name + '/');
     else if (entry.isFile() && /\.webp$/i.test(entry.name)) files.set('/' + name, [name, 'image/webp']);
+    else if (entry.isFile() && /\.png$/i.test(entry.name)) files.set('/' + name, [name, 'image/png']);
   }
 }
 await registerAssets();
