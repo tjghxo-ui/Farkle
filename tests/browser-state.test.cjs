@@ -1433,3 +1433,18 @@ test('every implemented character shows its own selected wager acceptance throug
  }
  assert.equal(seen.size,25);
 });
+
+test('all traveler reaction events display individual dialogue in the actual match UI',()=>{
+ const W=require('../dist/world.js');const events=['aiReply','playerBust','aiBust','playerBig','aiBig','playerHot','aiHot','playerLead','aiLead','playerWin','aiWin'];
+ for(const id of Object.keys(W.TRAVEL_NPCS)){
+  const b=browser();const q=JSON.stringify(id);
+  b.run('profile.coins=1000;world.day=3;world.slot=1;world.place="tavern";world.encounter={npcId:'+q+',day:3,slot:0,place:"tavern",started:false,offer:null};renderWorld();const first=availableOffers('+q+')[0];selectEncounterOffer(first.mode,first.stake);openEncounter()');
+  for(const event of events){
+   const e=JSON.stringify(event);
+   b.run('react('+e+');renderReaction()');
+   const expected=b.run('Dialogue.travelReaction('+q+','+e+',flavorSeed())');
+   assert.equal(b.els.get('reactionLine').textContent,'“'+expected+'”',id+' '+event);
+   assert.equal(b.els.get('matchReaction').getAttribute('data-event'),event);
+  }
+ }
+});

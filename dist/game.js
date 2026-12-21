@@ -112,16 +112,9 @@ function maybeSmallTalk(){
  state.chatterUsed=state.chatterUsed.filter(index=>index!==talk.index);state.chatterUsed.push(talk.index);state.lastChatterTurn=state.turns.ai;state.reaction={event:'chatter',line:talk.line,mood:'neutral'};return true;
 }
 function react(event){
- const traveler=World.TRAVEL_NPCS[npcId()],dayVariant=Dialogue.flavorUnit(flavorSeed()+'|travel-reaction|'+event);
- let line=(traveler?({aiReply:traveler.reply[Math.floor(dayVariant*traveler.reply.length)],aiBust:traveler.bust,playerWin:traveler.lose,aiWin:traveler.win,playerBig:'제법이군요!',playerHot:'모두 사용하셨군요!',playerLead:'좋은 수였어요.',aiBig:'좋은 눈이 나왔군요.',aiHot:'한 번 더 굴려 보죠.',playerBust:'이런, 아쉽군요.',aiLead:'아직 승부는 끝나지 않았지요.'}[event]):null)||(world.region==='saltvik'?(Dialogue.saltvik.npcs[npcId()]?.reactions?.[event]||Dialogue.saltvik.npcs[npcId()]?.[event]):null)||REACTIONS[npcId()]?.[event];
+ let line=Dialogue.travelReaction(npcId(),event,flavorSeed())||(world.region==='saltvik'?(Dialogue.saltvik.npcs[npcId()]?.reactions?.[event]||Dialogue.saltvik.npcs[npcId()]?.[event]):null)||REACTIONS[npcId()]?.[event];
  if(!line)return;
  const id=npcId(),variant=Dialogue.flavorUnit(flavorSeed()+'|reaction|'+event);
- if(id==='beatrice'){
-  if(variant<.30)line=({aiBust:'오, 잔혹한 세상이여! 한낱 여인의 소망조차 허락하지 않는구나!',aiBig:'무릎을 꿇으라! 이 왕관이 아직 나의 것임을 잊었느냐!',playerBig:'그대의 재능을 시기하는 것이 나의 죄라면, 기꺼이 죄인이 되겠노라.',aiWin:'종을 울리고 궁전의 문을 열어라!',playerWin:'나의 왕관도, 나의 왕국도, 이제는 모두 그대의 것이로다.'})[event]||line;
-  else if(event==='aiBust')line='이런 전개는 대본에 없었는데. 아하하!';
- }
- if(id==='fortunatus'&&event==='playerBig')line='오, 그 선택은 훌륭했군요.';
- if(id==='alonso'&&event==='aiBig')line='보았는가! 용을 사냥하는 자의 실력일세!';
  // Edmund sometimes simply keeps playing instead of narrating his own lead
  // or a hot-dice continuation. Never suppress a bust, reply or settlement.
  if(id==='edmund'&&['aiLead','aiHot'].includes(event)&&variant<.6){state.reaction=null;return;}
@@ -749,7 +742,7 @@ function openModal(type,data={}){
   modalHeader('설정','');
   body.append(div('settings-row','저장 데이터'),button('게임 초기화',()=>openModal('reset'),!unlocked(),'settings-danger'));
   if(!unlocked())body.append(div('item-detail','대결이 끝난 뒤 초기화할 수 있다.'));
-  body.append(div('item-detail','v0.10.2'));
+  body.append(div('item-detail','v0.10.3'));
  }else if(type==='reset'){
   modalHeader('처음부터 시작할까요?','');
   body.append(div('reset-warning','크렌, 주사위, 징표, NPC의 기억을 포함한 모든 진행 상황이 삭제됩니다.'));

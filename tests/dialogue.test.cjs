@@ -204,7 +204,7 @@ test('all 25 implemented NPCs accept wagers in their own voice, independent of t
    if(n.specialBadge){
     const offer={mode:'special-badge',stake:50};
     const special=D.wagerReply(w,id,player,offer,[offer]);
-    assert.notEqual(special,line);assert.match(special,/만 점/);
+    assert.notEqual(special,line);assert.match(special,id==='beggar'?/그 반지가 마음에 드시오/:/만 점/);
    }
   }
   assert.equal(cashReplies.size,Object.keys(W.ALL_NPCS).length);
@@ -224,4 +224,57 @@ test('wager responses rotate by actual visits, preserve prior-item recovery and 
  assert.match(recovery,/허허/);assert.match(recovery,/농부의 주사위/);
  assert.notEqual(recovery,D.wagerReply(w,id,player,dice,[cash]));
  assert.equal(JSON.stringify(w),before);
+});
+
+test('every traveler has character-specific responses for all eleven match events and no shared polite fallback',()=>{
+ const events=['aiReply','playerBust','aiBust','playerBig','aiBig','playerHot','aiHot','playerLead','aiLead','playerWin','aiWin'];
+ const generic=new Set(['제법이군요!','모두 사용하셨군요!','좋은 수였어요.','좋은 눈이 나왔군요.','한 번 더 굴려 보죠.','이런, 아쉽군요.','아직 승부는 끝나지 않았지요.']);
+ const oldRandom=Math.random;Math.random=()=>{throw Error('Dialogue must not consume gameplay RNG');};
+ try{
+  for(const id of Object.keys(W.TRAVEL_NPCS))for(const event of events)for(let i=0;i<40;i++){
+   const seed=id+'|'+i,line=D.travelReaction(id,event,seed);
+   assert.ok(typeof line==='string'&&line.length>1,id+' '+event);
+   assert.ok(!generic.has(line),id+' '+event+' generic fallback');
+   assert.equal(line,D.travelReaction(id,event,seed));
+   if(['alonso','lucian'].includes(id))assert.doesNotMatch(line,/(?:요|습니다|습니까)[.!?…]?(?:$|\s)/,id+' '+event+' unexpected polite register');
+   if(id==='albrecht')assert.doesNotMatch(line,/(?:네요|습니다|습니까|세요|겠어요)[.!?…]?(?:$|\s)/);
+  }
+  assert.equal(D.travelReaction('oswin','aiBig','a'),null);
+  assert.equal(D.travelReaction('alonso','nonexistent','a'),null);
+ }finally{Math.random=oldRandom;}
+});
+test('recovered original traveler lines appear in the correct roles; theatrical and royal variants remain optional',()=>{
+ assert.equal(D.travelReaction('lothar','aiBust','a'),'이런 젠장! 하하하!');
+ assert.equal(D.travelReaction('alonso','aiHot','a'),'전진하세!');
+ assert.equal(D.travelReaction('albrecht','aiBig','a'),'보았소? 이것이 기사의 기백이오!');
+ assert.equal(D.travelReaction('lucian','aiBust','a'),'잠깐, 지금까지 모은 점수가 전부 사라진다고?');
+ assert.equal(D.travelReaction('bruno','aiWin','a'),'제가 이겨버렸군요. 죄송합니다.');
+ const beatrice=new Set(),beggar=new Set();
+ for(let i=0;i<500;i++){beatrice.add(D.travelReaction('beatrice','aiWin','variant|'+i));beggar.add(D.travelReaction('beggar','playerWin','variant|'+i));}
+ assert.equal(beatrice.size,2);assert.equal(beggar.size,2);
+ assert.ok(W.TRAVEL_NPCS.konrad.talk.some(x=>typeof x==='string'&&x.startsWith('♪')));
+ assert.ok(W.TRAVEL_NPCS.adela.talk.includes('1이 잘 나오게 하는 약초 같은 건 어디에도 없다구요.'));
+ assert.ok(W.TRAVEL_NPCS.lucian.talk.includes('옷을 직접 빨아본 건 이번이 처음이야.'));
+ assert.ok(W.TRAVEL_NPCS.clara.talk.includes('마을의 풍경은 완벽하게 기억하는데, 가는 길은 기억이 안 나네요.'));
+ assert.ok(W.TRAVEL_NPCS.albrecht.talk.some(x=>x.text==='실은 술보다 우유가 맛있소.'&&x.rare));
+});
+test('traveler greetings remain personal after drinks and cross-region reunions',()=>{
+ for(const [id,n] of Object.entries(W.TRAVEL_NPCS)){
+  const w=W.fresh();w.region='saltvik';
+  for(const drinkRepeat of [false,true]){
+   w.encounter={npcId:id,drink:n.preferredDrinks[0],drinkRepeat};
+   const line=D.greeting(w,id,player,[]);
+   assert.ok(line);
+   assert.notEqual(line,'한 잔 얻어 마셨으니 한 판 더 하지.');
+   assert.notEqual(line,'좋은 잔이군. 함께 앉아도 되겠나?');
+  }
+  w.encounter=null;
+  w.memories[id]={...W.memoryFor(w,id),meetings:2,lastMeeting:{day:1,region:'bramfield',outcome:'declined'}};
+  const days=Array.from({length:100},(_,i)=>i+2).filter(day=>D.flavorUnit(id+day)<.25&&(id!=='beatrice'||D.flavorUnit(id+day+'|stage')>=.30));
+  assert.ok(days.length);
+  w.day=days[0];const line=D.greeting(w,id,player,[]);
+  assert.ok(line);
+  assert.notEqual(line,'브램필드에서 만났었지요. 또 만나 반갑군요.');assert.match(line,/브램필드/);
+  if(id==='alonso'||id==='lucian')assert.doesNotMatch(line,/(?:요|습니다|습니까)[.!?…]?(?:$|\s)/);
+ }
 });
