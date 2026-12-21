@@ -940,6 +940,9 @@ test('Saltvik unique fish and compass challenges cost fifty and survive acquisit
   assert.match(b.els.get('matchLocation').textContent,/살트비크/);
   b.run('state.scores.player=10000;finishSettlement("player")');assert.equal(b.run('profile.tokens.includes('+JSON.stringify(badge)+')'),true);
   assert.equal(b.run('world.accounts['+JSON.stringify(id)+'].tokens.includes('+JSON.stringify(badge)+')'),false);
+  const line=b.run('state.reaction.line');
+  if(id==='howell')assert.equal(line,'길을 찾는 데는 쓰지 말게.');
+  else assert.ok(b.run('Dialogue.saltvik.npcs.bart.uniquePrizeLines').includes(line));
   b.run('goWorld("village");World.rest(world,()=>.5);renderWorld()');
  }
  b=browser(b.storage);assert.equal(b.run('profile.coins'),205);
@@ -1328,4 +1331,42 @@ test('Marta revised lines and short Edmund wager acceptance appear in actual enc
  assert.equal(b.els.get('encounterLine').textContent,'“좋아요. 봐드리지는 않을 거예요.”');
  b=browser();meet(b,'edmund');b.run('selectEncounterOffer("cash",5)');
  assert.equal(b.els.get('encounterLine').textContent,'“좋네.”');
+});
+
+test('Saltvik unique-badge NPCs never offer general badge matches even with a general badge equipped or after losing their unique badge',()=>{
+ for(const [id,badge] of [['bart','fish'],['howell','compass']]){
+  const b=browser();gear(b);b.run('World.travel(world,profile,()=>.5);renderWorld()');
+  const quoted=JSON.stringify(id);
+  b.run('world.accounts['+quoted+'].tokens.push("luck");world.accounts['+quoted+'].token="luck"');
+  meetSalt(b,id);
+  const options=()=>JSON.parse(b.run('JSON.stringify(availableOffers('+quoted+'))')).map(o=>o.mode);
+  assert.ok(options().includes('cash')&&options().includes('dice')&&options().includes('special-badge'));
+  assert.ok(!options().includes('badge'));
+  assert.equal(b.run('selectEncounterOffer("badge",0)'),false);
+  assert.ok(!b.els.get('encounterOffers').children.some(e=>e.children.some(el=>el.textContent.includes('서로의 징표'))));
+  b.run('world.encounter.offer={mode:"badge",stake:0};renderWorld()');
+  assert.equal(b.run('world.encounter.offer'),null);
+  b.run('world.accounts['+quoted+'].tokens=world.accounts['+quoted+'].tokens.filter(t=>t!=='+JSON.stringify(badge)+');profile.tokens.push('+JSON.stringify(badge)+');renderWorld()');
+  assert.ok(!options().includes('badge')&&!options().includes('special-badge'));
+  assert.ok(options().includes('cash')&&options().includes('dice'));
+  assert.equal(b.run('selectEncounterOffer("badge",0)'),false);
+  assert.equal(b.run('availableOffers("mira").some(o=>o.mode==="badge")'),true);
+ }
+});
+
+test('Saltvik chatter is visible on the first AI roll, persists across reload and gives way to reply or meaningful reactions',()=>{
+ let b=browser();gear(b);b.run('World.travel(world,profile,()=>.5);renderWorld()');meetSalt(b,'rowan');
+ assert.equal(b.run('selectEncounterOffer("cash",10)'),true);
+ assert.equal(b.els.get('encounterLine').textContent,'“좋네. 손님이 오기 전에 끝내지.”');
+ assert.equal(b.run('openEncounter()'),true);
+ b.run('beginSide("ai");for(let i=0;i<100&&!Dialogue.smallTalk(npcId(),state.chatterUsed,flavorSeed(),{region:world.region});i++){state.turns.ai++;state.turns.player++;}');
+ b.run('roll([...getDeck("ai")])');
+ assert.equal(b.run('state.reaction.event'),'chatter');
+ assert.equal(b.els.get('matchReaction').getAttribute('data-event'),'chatter');
+ const line=b.run('state.reaction.line'),used=b.run('JSON.stringify(state.chatterUsed)');
+ assert.ok(b.run('Dialogue.saltvik.npcs.rowan.chatter').includes(line));
+ b=browser(b.storage);assert.equal(b.run('state.reaction.line'),line);assert.equal(b.run('JSON.stringify(state.chatterUsed)'),used);
+ b.run('state.scores.player=state.terms.target;state.turns.player=state.turns.ai+1;beginSide("ai");maybeSmallTalk()');
+ assert.equal(b.run('state.reaction.event'),'aiReply');
+ assert.equal(b.run('state.reaction.line'),'허, 바람이 아직 내 쪽으로 불 수도 있지.');
 });

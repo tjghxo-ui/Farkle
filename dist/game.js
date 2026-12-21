@@ -106,7 +106,7 @@ const CONCERNED_EVENTS=new Set(['aiBust','playerBig','playerHot','playerLead','p
 function flavorSeed(){return [world.region,state.sceneDay,state.sceneSlot,npcId(),state.turns.player,state.turns.ai,state.round].join('|');}
 function maybeSmallTalk(){
  if(state.side!=='ai'||state.phase!=='ai-ready'||state.reaction)return false;
- const talk=Dialogue.smallTalk(npcId(),state.chatterUsed,flavorSeed());if(!talk)return false;
+ const talk=Dialogue.smallTalk(npcId(),state.chatterUsed,flavorSeed(),{region:world.region,badge:equippedBadge('ai')});if(!talk)return false;
  state.chatterUsed.push(talk.index);state.reaction={event:'chatter',line:talk.line,mood:'neutral'};return true;
 }
 function react(event){
@@ -150,7 +150,7 @@ function availableOffers(id){
  const n=World.ALL_NPCS[id],r=world.accounts[id];if(!n||!r)return [];
  const offers=World.stakeOptions(id,profile,r,world.region).map(stake=>({mode:'cash',stake}));
  if(!n.cashOnly&&Core.special(profile.deck).length&&Core.special(r.deck).length)offers.push({mode:'dice',stake:0});
- if(!n.cashOnly&&profile.token&&r.token&&TOKENS[profile.token]?.kind==='general'&&TOKENS[r.token]?.kind==='general')offers.push({mode:'badge',stake:0});
+ if(!n.cashOnly&&!n.specialBadge&&profile.token&&r.token&&TOKENS[profile.token]?.kind==='general'&&TOKENS[r.token]?.kind==='general')offers.push({mode:'badge',stake:0});
  const special=World.specialOffer(world,id,profile);if(special)offers.push(special);
  return offers;
 }
@@ -167,7 +167,7 @@ function replyFor(id,offer){
  if(offer.mode==='special-badge'&&id==='bart')return '뭐, 이 생선이 탐난다고? 좋아! 자네는 '+amount+'크렌, 만 점까지 가 보자고.';
  if(offer.mode==='special-badge'&&id==='howell')return '고장 난 나침반을 원하나. 좋네. '+amount+'크렌을 걸고 만 점까지.';
  if(world.region==='saltvik'&&id!=='felix'){
-  const reply={rowan:'좋지. 바람이 멎기 전에 끝내 보세.',bart:'하하! 그럼 제대로 굴려 보자고.',mira:'좋아요. 그렇게 하죠.',ned:'좋아! 이번엔 내가 이긴다!',hester:'좋아. 판돈은 똑똑히 세어 둬.',howell:'좋네. 굴려 보게.',marena:'좋아. 어디 실력을 볼까.'};
+  const reply={rowan:'좋네. 손님이 오기 전에 끝내지.',bart:'하하! 그럼 제대로 굴려 보자고.',mira:'좋아요. 그렇게 하죠.',ned:'좋아! 이번엔 내가 이긴다!',hester:'좋아. 판돈은 똑똑히 세어 둬.',howell:'좋네. 굴려 보게.',marena:'좋아. 어디 실력을 볼까.'};
   return reply[id]||'좋아, 한 판 하지.';
  }
  if(offer.mode==='cash'&&amount===0)return '부담 없는 판이라면 좋아요. 즐겁게 굴려봐요!';
@@ -552,7 +552,10 @@ function finishSettlement(side,choice=null){
  let result;
  try{result=Core.settle(profile,profile.rival,state.terms,side,choice)}catch(e){notice(e.message,'bad');return;}
  state.phase='done';react(side+'Win');
- if(state.terms.mode==='special-badge'&&npcId()==='edmund'&&win)state.reaction.line='별거 아니지만, 가져가게.';
+ if(state.terms.mode==='special-badge'&&win&&result.badges.includes(state.terms.specialBadge)){
+  const line=Dialogue.uniquePrizeLine(npcId(),state.terms.specialBadge,flavorSeed());
+  if(line&&state.reaction)state.reaction.line=line;
+ }
  if(win&&npcId()==='toby'&&state.terms.mode==='cash'&&state.terms.stake>0){
   if(profile.rival.coins<=20)state.reaction.line='오늘은 여기까지만 해야겠다. 아버지한테 씨앗 살 돈까지 잃었다고 할 순 없잖아.';
   else if(Dialogue.flavorUnit(flavorSeed()+'|honor')<.4)state.reaction.line='졌으니까 돈을 내야지. 아쉽긴 하지만 약속은 약속이잖아.';
@@ -745,7 +748,7 @@ function openModal(type,data={}){
   modalHeader('설정','');
   body.append(div('settings-row','저장 데이터'),button('게임 초기화',()=>openModal('reset'),!unlocked(),'settings-danger'));
   if(!unlocked())body.append(div('item-detail','대결이 끝난 뒤 초기화할 수 있다.'));
-  body.append(div('item-detail','v0.8.9'));
+  body.append(div('item-detail','v0.9.0'));
  }else if(type==='reset'){
   modalHeader('처음부터 시작할까요?','');
   body.append(div('reset-warning','크렌, 주사위, 징표, NPC의 기억을 포함한 모든 진행 상황이 삭제됩니다.'));

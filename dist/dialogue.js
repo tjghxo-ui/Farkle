@@ -179,13 +179,14 @@
    '어느 여관에서 주사위 하나로 숙박비를 치른 적도 있지.',
    '이 주사위가 어디서 났느냐고? 팔고 나면 알려주지.',
    '좋은 물건을 싸게 사는 것과 싸구려 물건을 비싸게 파는 건 전혀 다른 기술이야.',
-   '토비 녀석에게 왕도 이야기를 너무 많이 해줬나 봐. 만날 때마다 왕도 이야기뿐이야.',
-   '마르타는 물건 보는 눈이 좋지. 덕분에 내가 벌 돈이 줄어들지만 말이야.',
-   '에드먼드? 그 양반은 내가 아는 사람 중 가장 말이 없는 도박꾼이지.',
-   '엘시가 돌보는 양 중에 프리드리히라는 녀석이 있는데, 내 상품을 하나 먹어 치웠지.'
+   '어느 시골 청년에게 왕도 이야기를 너무 많이 해줬나 봐. 만날 때마다 왕도 이야기뿐이야.',
+   '물건 보는 눈이 좋은 상인을 만나면 내가 벌 돈이 줄어들더군.',
+   '어느 마을에서 말수가 영 적은 주사위꾼을 만났지. 손은 어찌나 빠르던지.',
+   '어떤 양이 내 보따리에 머리를 들이밀더니 상품을 하나 먹어 치웠지.'
   ]
  };
- const TALK_CONFIG={oswin:{chance:.48,limit:2},toby:{chance:.56,limit:2},edmund:{chance:.14,limit:1},marta:{chance:.45,limit:2},elsie:{chance:.55,limit:2},felix:{chance:.55,limit:2}};
+ const TALK_CONFIG={oswin:{chance:.48,limit:2},toby:{chance:.56,limit:2},edmund:{chance:.14,limit:1},marta:{chance:.45,limit:2},elsie:{chance:.55,limit:2},felix:{chance:.55,limit:2},
+  rowan:{chance:.48,limit:2},bart:{chance:.58,limit:2},mira:{chance:.38,limit:2},ned:{chance:.58,limit:2},hester:{chance:.42,limit:2},howell:{chance:.30,limit:1},marena:{chance:.55,limit:2}};
  // Independent, reproducible flavor randomness. Never consume the dice or AI
  // random stream, including when a match is refreshed before an NPC roll.
  function flavorUnit(seed){
@@ -193,15 +194,29 @@
   h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;
   return (h>>>0)/4294967296;
  }
- function smallTalk(id,used,seed){
-  const lines=SMALL_TALK[id],cfg=TALK_CONFIG[id];if(!lines||!cfg)return null;
+ function smallTalk(id,used,seed,{region='bramfield',badge=null}={}){
+  const shared=SMALL_TALK[id]||[],local=region==='saltvik'?(S?.npcs?.[id]?.chatter||[]):[];
+  // Keep original common indexes stable; Saltvik-specific lines are appended.
+  const lines=[...shared,...local],cfg=TALK_CONFIG[id];if(!lines.length||!cfg)return null;
   const seen=new Set(used||[]);if(seen.size>=cfg.limit||flavorUnit(seed+'|speak')>=cfg.chance)return null;
-  const available=lines.map((line,index)=>({line,index})).filter(x=>!seen.has(x.index));
-  if(!available.length)return null;
-  const {line,index}=available[Math.floor(flavorUnit(seed+'|line')*available.length)];
+  const available=lines.map((line,index)=>({line,index})).filter(x=>!seen.has(x.index)&&(!x.line.requiresBadge||x.line.requiresBadge===badge));
+  const ordinary=available.filter(x=>!x.line.rare);
+  const rare=available.filter(x=>x.line.rare&&flavorUnit(seed+'|rare|'+x.index)<x.line.rare);
+  const pool=rare.length?rare:ordinary;
+  if(!pool.length)return null;
+  const {line,index}=pool[Math.floor(flavorUnit(seed+'|line')*pool.length)];
   if(typeof line==='string')return {index,line};
+  if(!line.sheep)return {index,line:line.text};
   const reveal=flavorUnit(seed+'|sheep')<.1;
   return {index,line:line.text+(reveal?' 참, '+line.sheep+'는 양 이름이에요!':'')};
+ }
+ // Only use prize dialogue for the actual transfer of a designated unique badge.
+ function uniquePrizeLine(id,badge,seed){
+  if(W.ALL_NPCS[id]?.specialBadge!==badge)return null;
+  if(id==='edmund')return '별거 아니지만, 가져가게.';
+  const lines=S?.npcs?.[id]?.uniquePrizeLines;if(!lines?.length)return null;
+  const r=flavorUnit(seed+'|unique-prize');
+  return lines.length===1||r<.65?lines[0]:lines[1+Math.min(lines.length-2,Math.floor((r-.65)/.35*(lines.length-1)))];
  }
  function name(c){return (c.kind==='dice'?R.TYPES[c.id]:R.TOKENS[c.id])?.name||'내 물건';}
  function recoverable(w,id,player,offers){
@@ -347,5 +362,5 @@
   };
   return S.npcs[id]?.shop;
  }
- return Object.freeze({saltvik:S,smallTalk,flavorUnit,greeting,suggestedOffer,offerLine,reply,recoverable,shopGreeting,traderShop});
+ return Object.freeze({saltvik:S,smallTalk,uniquePrizeLine,flavorUnit,greeting,suggestedOffer,offerLine,reply,recoverable,shopGreeting,traderShop});
 });
