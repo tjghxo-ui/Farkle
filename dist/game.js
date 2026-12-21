@@ -53,11 +53,11 @@ let profile=loaded.profile,world=loaded.world;
 function save(){try{const match=state.phase==='lobby'||state.phase==='done'?null:{...state,selection:[...state.selection]};localStorage.setItem(STORAGE,JSON.stringify({profile,world,match}));}catch{}}
 
 function newState(match=0){
- return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,scenePlace:'tavern',logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,reaction:null,chatterUsed:[],receipt:null};
+ return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,scenePlace:'tavern',logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,reaction:null,chatterUsed:[],lastChatterTurn:null,receipt:null};
 }
 function restoreMatch(data){
  if(!data||!data.terms||!World.ALL_NPCS[data.opponentId]||!['ready','rolling','choosing','ai-ready','ai-choice','banked','bust','prize'].includes(data.phase)||!['player','ai'].includes(data.side))return newState();
- return {...newState(data.match),...data,message:(data.message||'').replaceAll('동전','크렌'),logs:(data.logs||[]).map(l=>({...l,msg:l.msg?.replaceAll('동전','크렌')})),selection:new Set(data.selection||[]),chatterUsed:Array.isArray(data.chatterUsed)?[...new Set(data.chatterUsed.filter(Number.isInteger))].slice(0,2):[]};
+ return {...newState(data.match),...data,message:(data.message||'').replaceAll('동전','크렌'),logs:(data.logs||[]).map(l=>({...l,msg:l.msg?.replaceAll('동전','크렌')})),selection:new Set(data.selection||[]),chatterUsed:Array.isArray(data.chatterUsed)?[...new Set(data.chatterUsed.filter(x=>Number.isInteger(x)&&x>=0).reverse())].reverse():[],lastChatterTurn:Number.isInteger(data.lastChatterTurn)&&data.lastChatterTurn>=0&&data.lastChatterTurn<=data.turns?.ai?data.lastChatterTurn:data.reaction?.event==='chatter'?data.turns?.ai??null:null};
 }
 let state=restoreMatch(loaded.match);
 let inMatchView=state.phase!=='lobby';
@@ -108,8 +108,8 @@ const CONCERNED_EVENTS=new Set(['aiBust','playerBig','playerHot','playerLead','p
 function flavorSeed(){return [world.region,state.sceneDay,state.sceneSlot,npcId(),state.turns.player,state.turns.ai,state.round].join('|');}
 function maybeSmallTalk(){
  if(state.side!=='ai'||state.phase!=='ai-ready'||state.reaction)return false;
- const talk=Dialogue.smallTalk(npcId(),state.chatterUsed,flavorSeed(),{region:world.region,badge:equippedBadge('ai')});if(!talk)return false;
- state.chatterUsed.push(talk.index);state.reaction={event:'chatter',line:talk.line,mood:'neutral'};return true;
+ const talk=Dialogue.smallTalk(npcId(),state.chatterUsed,flavorSeed(),{region:world.region,badge:equippedBadge('ai'),turn:state.turns.ai,lastTurn:state.lastChatterTurn});if(!talk)return false;
+ state.chatterUsed=state.chatterUsed.filter(index=>index!==talk.index);state.chatterUsed.push(talk.index);state.lastChatterTurn=state.turns.ai;state.reaction={event:'chatter',line:talk.line,mood:'neutral'};return true;
 }
 function react(event){
  const traveler=World.TRAVEL_NPCS[npcId()],dayVariant=Dialogue.flavorUnit(flavorSeed()+'|travel-reaction|'+event);
@@ -769,7 +769,7 @@ function openModal(type,data={}){
   modalHeader('설정','');
   body.append(div('settings-row','저장 데이터'),button('게임 초기화',()=>openModal('reset'),!unlocked(),'settings-danger'));
   if(!unlocked())body.append(div('item-detail','대결이 끝난 뒤 초기화할 수 있다.'));
-  body.append(div('item-detail','v0.10.0'));
+  body.append(div('item-detail','v0.10.1'));
  }else if(type==='reset'){
   modalHeader('처음부터 시작할까요?','');
   body.append(div('reset-warning','크렌, 주사위, 징표, NPC의 기억을 포함한 모든 진행 상황이 삭제됩니다.'));

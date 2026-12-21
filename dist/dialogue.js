@@ -185,8 +185,9 @@
    '어떤 양이 내 보따리에 머리를 들이밀더니 상품을 하나 먹어 치웠지.'
   ]
  };
- const TALK_CONFIG={oswin:{chance:.48,limit:2},toby:{chance:.56,limit:2},edmund:{chance:.14,limit:1},marta:{chance:.45,limit:2},elsie:{chance:.55,limit:2},felix:{chance:.55,limit:2},
-  rowan:{chance:.48,limit:2},bart:{chance:.58,limit:2},mira:{chance:.38,limit:2},ned:{chance:.58,limit:2},hester:{chance:.42,limit:2},howell:{chance:.30,limit:1},marena:{chance:.55,limit:2}};
+ const TALK_CONFIG={oswin:{chance:.48},toby:{chance:.56},edmund:{chance:.14,gap:4,maxSilence:10},marta:{chance:.45},elsie:{chance:.55},felix:{chance:.55},
+  rowan:{chance:.48},bart:{chance:.58},mira:{chance:.38},ned:{chance:.58},hester:{chance:.42},howell:{chance:.30,gap:3,maxSilence:7},marena:{chance:.55},
+  alonso:{chance:.90,gap:1,maxSilence:3},beatrice:{chance:.66,gap:2,maxSilence:4}};
  // Independent, reproducible flavor randomness. Never consume the dice or AI
  // random stream, including when a match is refreshed before an NPC roll.
  function flavorUnit(seed){
@@ -194,15 +195,24 @@
   h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;
   return (h>>>0)/4294967296;
  }
- function smallTalk(id,used,seed,{region='bramfield',badge=null}={}){
+ function smallTalk(id,used,seed,{region='bramfield',badge=null,turn=null,lastTurn=null}={}){
   const shared=SMALL_TALK[id]||W.TRAVEL_NPCS[id]?.talk||[],local=region==='saltvik'?(S?.npcs?.[id]?.chatter||[]):[];
   // Keep original common indexes stable; Saltvik-specific lines are appended.
-  const lines=[...shared,...local],cfg=TALK_CONFIG[id]||(W.TRAVEL_NPCS[id]?{chance:id==='alonso'?.90:id==='beatrice'?.66:.5,limit:id==='alonso'?8:id==='beatrice'?4:3}:null);if(!lines.length||!cfg)return null;
-  const seen=new Set(used||[]);if(seen.size>=cfg.limit||flavorUnit(seed+'|speak')>=cfg.chance)return null;
-  const available=lines.map((line,index)=>({line,index})).filter(x=>!seen.has(x.index)&&(!x.line.requiresBadge||x.line.requiresBadge===badge));
+  const lines=[...shared,...local],cfg=TALK_CONFIG[id]||(W.TRAVEL_NPCS[id]?{chance:.5}:null);if(!lines.length||!cfg)return null;
+  // Pace dialogue by completed AI turns, not by the total number of lines spoken.
+  const elapsed=Number.isInteger(turn)?turn-(Number.isInteger(lastTurn)?lastTurn:-1):null;
+  if(Number.isInteger(lastTurn)&&elapsed!==null&&elapsed<(cfg.gap??2))return null;
+  if((elapsed===null||elapsed<(cfg.maxSilence??5))&&flavorUnit(seed+'|speak')>=cfg.chance)return null;
+  // History is an ordered set (oldest heard first). Prefer new lines, then
+  // rotate through ordinary lines from the least recently heard. Rare lines
+  // remain optional and occur at most once per match.
+  const history=used||[],seen=new Set(history);
+  const available=lines.map((line,index)=>({line,index})).filter(x=>!x.line.requiresBadge||x.line.requiresBadge===badge);
   const ordinary=available.filter(x=>!x.line.rare);
-  const rare=available.filter(x=>x.line.rare&&flavorUnit(seed+'|rare|'+x.index)<x.line.rare);
-  const pool=rare.length?rare:ordinary;
+  const fresh=ordinary.filter(x=>!seen.has(x.index));
+  const rare=available.filter(x=>x.line.rare&&!seen.has(x.index)&&flavorUnit(seed+'|rare|'+x.index)<x.line.rare);
+  const oldest=ordinary.filter(x=>seen.has(x.index)).sort((a,b)=>history.indexOf(a.index)-history.indexOf(b.index));
+  const pool=rare.length?rare:fresh.length?fresh:oldest.slice(0,Math.max(1,Math.floor(oldest.length/3)));
   if(!pool.length)return null;
   const {line,index}=pool[Math.floor(flavorUnit(seed+'|line')*pool.length)];
   if(typeof line==='string')return {index,line};

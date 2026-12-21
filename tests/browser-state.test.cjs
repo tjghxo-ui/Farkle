@@ -1310,18 +1310,30 @@ test('optional NPC chatter starts with AI roll and survives reload until meaning
  assert.equal(b.run('JSON.stringify(state.chatterUsed)'),used);
 });
 
-test('chatter limits and priority are enforced across turns, including reply and old saves',()=>{
+test('chatter pacing, late-match repetition and priority survive old and new saves',()=>{
  let b=browser();encounter(b,'edmund','cash',5);
- b.run('delete state.chatterUsed;save()');b=browser(b.storage);
+ b.run('delete state.chatterUsed;delete state.lastChatterTurn;save()');b=browser(b.storage);
  assert.equal(b.run('state.chatterUsed.length'),0);
- b.run('for(let i=0;i<100;i++){state.turns.ai=i;state.turns.player=i+1;beginSide("ai");maybeSmallTalk()}');
- assert.equal(b.run('state.chatterUsed.length'),1);
+ assert.equal(b.run('state.lastChatterTurn'),null);
+ const quiet=JSON.parse(b.run('JSON.stringify((()=>{let spoken=[];for(let i=0;i<100;i++){state.turns.ai=i;state.turns.player=i+1;beginSide("ai");if(maybeSmallTalk())spoken.push(i)}return spoken})())'));
+ assert.ok(quiet.length>2);assert.ok(quiet.at(-1)>=90);
+ for(let i=1;i<quiet.length;i++)assert.ok(quiet[i]-quiet[i-1]>=4);
+ b.run('save()');const turn=b.run('state.lastChatterTurn'),history=b.run('JSON.stringify(state.chatterUsed)');
+ b=browser(b.storage);
+ assert.equal(b.run('state.lastChatterTurn'),turn);assert.equal(b.run('JSON.stringify(state.chatterUsed)'),history);
+ b.run('state.turns.ai=state.lastChatterTurn+1;state.turns.player=state.turns.ai+1;beginSide("ai");maybeSmallTalk()');
+ assert.equal(b.run('state.reaction'),null);
  b.run('state.scores.player=state.terms.target;beginSide("ai");maybeSmallTalk()');
  assert.equal(b.run('state.reaction.event'),'aiReply');
  assert.equal(b.run('state.reaction.line'),'아직 끝나지 않았네.');
  b=browser();encounter(b,'oswin');
- const seen=b.run('JSON.stringify((()=>{for(let i=0;i<100;i++){state.turns.ai=i;state.turns.player=i+1;beginSide("ai");maybeSmallTalk()}return state.chatterUsed})())');
- assert.equal(JSON.parse(seen).length,2);assert.equal(new Set(JSON.parse(seen)).size,2);
+ const spoken=JSON.parse(b.run('JSON.stringify((()=>{state.terms.target=10000;const lines=[];for(let i=0;i<40;i++){state.turns.ai=i;state.turns.player=i+1;state.scores.player=i*220;state.scores.ai=i*210;beginSide("ai");if(maybeSmallTalk())lines.push({turn:i,index:state.chatterUsed.at(-1)})}return lines})())'));
+ assert.ok(spoken.length>quiet.filter(t=>t<40).length);
+ assert.ok(spoken.some(x=>x.turn>=30));
+ for(let i=1;i<spoken.length;i++)assert.notEqual(spoken[i].index,spoken[i-1].index);
+ b.run('save()');const recent=b.run('JSON.stringify(state.chatterUsed)');
+ b=browser(b.storage);
+ assert.equal(b.run('JSON.stringify(state.chatterUsed)'),recent);
 });
 
 test('Marta revised lines and short Edmund wager acceptance appear in actual encounter dialogue',()=>{

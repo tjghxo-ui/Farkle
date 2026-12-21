@@ -42,25 +42,55 @@ test('recovery suggestion and response select only actually eligible modes and d
  assert.equal(JSON.stringify({w,player,offers}),before);
 });
 
-test('all six Bramfield characters have deterministic independent small talk, no repeats and reserved limits',()=>{
- const oldRandom=Math.random;
- Math.random=()=>{throw Error('Dialogue must not consume the gameplay RNG');};
+function simulateChatter(id,count,opts={}){
+ const used=[],spoken=[];let lastTurn=null;
+ for(let turn=0;turn<count;turn++){
+  const seed=id+'|'+turn;
+  const options={...opts,turn,lastTurn};
+  const a=D.smallTalk(id,used,seed,options),b=D.smallTalk(id,used,seed,options);
+  assert.deepEqual(a,b);
+  if(!a)continue;
+  assert.ok(a.line.length>3);
+  if(spoken.length)assert.notEqual(a.index,spoken.at(-1).index,'avoid immediate repetition');
+  const previous=used.indexOf(a.index);
+  if(previous!==-1)used.splice(previous,1);
+  used.push(a.index);spoken.push({...a,turn});lastTurn=turn;
+ }
+ return spoken;
+}
+test('Bramfield chatter continues throughout long matches without consuming gameplay RNG',()=>{
+ const oldRandom=Math.random;Math.random=()=>{throw Error('Dialogue must not consume the gameplay RNG');};
  try{
   for(const id of Object.keys(W.NPCS)){
-   const used=[],spoken=[];
-   for(let turn=0;turn<500;turn++){
-    const seed=id+'|'+turn;
-    const a=D.smallTalk(id,used,seed),b=D.smallTalk(id,used,seed);
-    assert.deepEqual(a,b);
-    if(!a)continue;
-    assert.ok(!used.includes(a.index));assert.ok(a.line.length>3);
-    used.push(a.index);spoken.push(a.line);
+   const spoken=simulateChatter(id,100);
+   assert.ok(spoken.length>2);
+   assert.ok(spoken.at(-1).turn>=90,'late-match chatter');
+   const gap=id==='edmund'?4:2,maxSilence=id==='edmund'?10:5;
+   for(let i=1;i<spoken.length;i++){
+    const interval=spoken[i].turn-spoken[i-1].turn;
+    assert.ok(interval>=gap&&interval<=maxSilence);
    }
-   assert.equal(used.length,id==='edmund'?1:2);
-   assert.equal(new Set(spoken).size,spoken.length);
   }
   assert.equal(D.smallTalk('bart',[],'test'),null);
  }finally{Math.random=oldRandom;}
+});
+test('longer matches support more chatter while quiet and talkative traits remain distinct',()=>{
+ for(const [id,opts] of [['edmund',{}],['oswin',{}],['howell',{region:'saltvik'}],['alonso',{}],['beatrice',{}]]){
+  const short=simulateChatter(id,6,opts),long=simulateChatter(id,40,opts);
+  assert.deepEqual(long.filter(s=>s.turn<6),short);
+  assert.ok(long.length>short.length+2);
+  assert.ok(long.at(-1).turn>=30);
+ }
+ const counts=['edmund','oswin','beatrice','alonso'].map(id=>simulateChatter(id,500).length);
+ assert.ok(counts[0]<counts[1]&&counts[1]<counts[2]&&counts[2]<counts[3]);
+});
+test('ordinary lines rotate only after fresh ordinary lines are exhausted; rare lines never force repetition',()=>{
+ const lines=W.TRAVEL_NPCS.alonso.talk;
+ const spoken=simulateChatter('alonso',200),ordinary=spoken.filter(x=>!lines[x.index].rare);
+ assert.equal(new Set(ordinary.slice(0,lines.filter(x=>!x.rare).length).map(x=>x.index)).size,lines.filter(x=>!x.rare).length);
+ const rare=spoken.filter(x=>lines[x.index].rare);
+ assert.equal(new Set(rare.map(x=>x.index)).size,rare.length);
+ assert.ok(rare.length>0);
 });
 test('Elsie named sheep have a separate ten percent optional reveal and all six names occur',()=>{
  const names=['알트하르트','프리드리히','엘레오노라','지크문트','발데마르','테오도르'];
@@ -94,23 +124,17 @@ test('Edmund is notably less talkative; Felix includes future-world rumours and 
  assert.ok(edmund<oswin/2);assert.ok(felixDragon&&tobyCapital);assert.equal(martaCapital,false);
 });
 
-test('all seven coastal residents have regional, reproducible chatter with character-specific limits',()=>{
+test('all seven coastal residents have regional, reproducible and ongoing chatter',()=>{
  const oldRandom=Math.random;Math.random=()=>{throw Error('Dialogue must not consume gameplay RNG');};
  try{
   for(const id of Object.keys(W.SALT_NPCS)){
-   const used=[],expected=id==='howell'?1:2;
-   for(let turn=0;turn<500;turn++){
-    const seed='salt|'+id+'|'+turn,opts={region:'saltvik',badge:W.ALL_NPCS[id].specialBadge};
-    const talk=D.smallTalk(id,used,seed,opts);
-    assert.deepEqual(talk,D.smallTalk(id,used,seed,opts));
-    if(talk){assert.ok(!used.includes(talk.index));assert.ok(talk.line.length>3);used.push(talk.index);}
-   }
-   assert.equal(used.length,expected);
+   const spoken=simulateChatter(id,100,{region:'saltvik',badge:W.ALL_NPCS[id].specialBadge});
+   assert.ok(spoken.length>3);
+   assert.ok(spoken.at(-1).turn>=90);
    assert.equal(D.smallTalk(id,[],'test',{region:'bramfield'}),null);
   }
  }finally{Math.random=oldRandom;}
 });
-
 test('Felix has exactly five Saltvik-only lines, retains shared indexes and avoids named residents',()=>{
  const local=D.saltvik.npcs.felix.chatter;
  assert.equal(local.length,5);
