@@ -59,8 +59,8 @@
   moonshine:{name:'밀주',price:4}
  });
  const REGIONS={
-  bramfield:{name:'브램필드',tavern:'오스윈의 선술집',shopName:'마르타의 잡화점',merchant:'marta',tavernKeeper:'oswin',drinks:['beer','cider','mead','wine'],npcs:Object.keys(NPCS),shop:SHOP,maxStake:30,workPay:5,workName:'마을 일 돕기',tavernDescription:'장작불과 주사위'},
-  saltvik:{name:'살트비크',tavern:'로언의 야외 선술집',shopName:'헤스터의 잡화점',merchant:'hester',tavernKeeper:'rowan',drinks:['beer','cider','mead','wine','moonshine'],npcs:[...Object.keys(SALT_NPCS),'felix'],shop:SALT_SHOP,maxStake:50,workPay:7,workName:'포구 일 돕기',tavernDescription:'바닷바람과 주사위'}
+  bramfield:{name:'브램필드',tavern:'오스윈의 선술집',shopName:'마르타의 잡화점',merchant:'marta',tavernKeeper:'oswin',drinks:['beer','cider','mead','wine'],npcs:Object.keys(NPCS),shop:SHOP,maxStake:30,workPay:5,workName:'밀 수확하기',tavernDescription:'장작불과 주사위'},
+  saltvik:{name:'살트비크',tavern:'로언의 야외 선술집',shopName:'헤스터의 잡화점',merchant:'hester',tavernKeeper:'rowan',drinks:['beer','cider','mead','wine','moonshine'],npcs:[...Object.keys(SALT_NPCS),'felix'],shop:SALT_SHOP,maxStake:50,workPay:7,workName:'생선 분류하기',tavernDescription:'바닷바람과 주사위'}
  };
  const TRAVEL_FARE=15;
  function regionInfo(w){return REGIONS[w.region]||REGIONS.bramfield;}
@@ -100,7 +100,7 @@
   return REGIONS[region]?.npcs.includes(id)||false;
  }
  function travelDestination(w){return w.region==='saltvik'?'bramfield':'saltvik';}
- function canTravel(w,player){return w.place==='village'&&!w.encounter&&player.coins>=TRAVEL_FARE;}
+ function canTravel(w,player){return w.place==='village'&&!w.activeWork&&!w.encounter&&player.coins>=TRAVEL_FARE;}
  function travel(w,player,rng=Math.random){
   if(!canTravel(w,player))throw Error('지금은 길을 떠날 수 없다.');
   const dest=travelDestination(w);player.coins-=TRAVEL_FARE;
@@ -123,7 +123,7 @@
    stock:Object.fromEntries(Object.entries(SHOP).map(([id,x])=>[id,x.stock]))};
   ensureTraders(w);return w;
  }
- function canSpend(w){return w.slot<SLOTS&&!w.encounter;}
+ function canSpend(w){return w.slot<SLOTS&&!w.encounter&&!w.activeWork;}
  // Older saves lack a work counter. Each spent slot was either a work shift
  // or a unique reserved NPC encounter (including declined encounters).
  function workCount(w){
@@ -250,7 +250,7 @@
  function decline(w){if(!w.encounter||w.encounter.started)throw Error('진행 중인 대결은 건너뛸 수 없습니다.');recordMeeting(w,'declined');w.encounter=null;}
  function start(w){if(!w.encounter||w.encounter.started)throw Error('현재 만남에서는 더 이상 대결할 수 없습니다.');w.encounter.started=true;return w.encounter;}
  function finish(w,details=null){if(!w.encounter?.started)throw Error('진행 중인 대결이 없습니다.');const m=recordMeeting(w,'played');recordMatch(w,m,details);w.matches++;w.place=encounterPlace(w.encounter);w.encounter=null;}
- function rest(w,rng=Math.random){if(w.encounter?.started)throw Error('대결을 마친 후 휴식하세요.');if(w.encounter)decline(w);const next=w.day+1;
+ function rest(w,rng=Math.random){if(w.activeWork)throw Error('일을 마친 후 휴식하세요.');if(w.encounter?.started)throw Error('대결을 마친 후 휴식하세요.');if(w.encounter)decline(w);const next=w.day+1;
   ensureTraders(w);
   if(w.visitedSaltvik){
    w.stocks[w.region]=w.stock;const current=w.stock;w.stock=w.stocks.bramfield;
@@ -258,6 +258,52 @@
   }else E.advance(w,next,SHOP,rng);
   E.advanceTraders(w,next,TRADER_SHOPS,rng);
   w.day=next;w.slot=0;w.met={};w.drinkMet={};w.tableDrink=null;w.matches=0;w.workCount=0;w.encounter=null;w.place='village';}
+ // Work dice are fair six-sided dice, independent of the player's equipment.
+ const WORK_JOBS=Object.freeze({
+  bramfield:Object.freeze({count:5,faces:['stone','stone','wheat','wheat','wheat','bundle']}),
+  saltvik:Object.freeze({count:6,faces:['herring','cod','flounder','sardine','mackerel','mullet']})
+ });
+ function workJob(w){return WORK_JOBS[w.region]||WORK_JOBS.bramfield;}
+ function workFace(rng){return Math.min(5,Math.max(0,Math.floor(rng()*6)));}
+ function beginWork(w,rng=Math.random){
+  if(w.place!=='village'||!canWork(w))throw Error('지금은 일할 수 없다.');
+  const job=workJob(w),slot=w.slot,count=workCount(w);
+  const active={region:w.region,day:w.day,slot,dice:Array.from({length:job.count},()=>workFace(rng)),held:[],rerolled:false};
+  w.slot++;w.workCount=count+1;w.activeWork=active;return active;
+ }
+ function ensureWork(w){
+  const a=w.activeWork,job=workJob(w);
+  if(!a||w.encounter||w.place!=='village'||a.region!==w.region||a.day!==w.day||a.slot!==w.slot-1||
+    !Array.isArray(a.dice)||a.dice.length!==job.count||!a.dice.every(n=>Number.isInteger(n)&&n>=0&&n<6)||
+    !Array.isArray(a.held)||!a.held.every(n=>Number.isInteger(n)&&n>=0&&n<job.count)||typeof a.rerolled!=='boolean'){
+   delete w.activeWork;return null;
+  }
+  a.held=[...new Set(a.held)];return a;
+ }
+ function toggleWork(w,i){
+  const a=w.activeWork;if(!a||a.rerolled||!Number.isInteger(i)||i<0||i>=a.dice.length)return false;
+  if(a.held.includes(i))a.held=a.held.filter(n=>n!==i);else a.held.push(i);return true;
+ }
+ function rerollWork(w,rng=Math.random){
+  const a=w.activeWork;if(!a||a.rerolled||a.held.length===a.dice.length)return false;
+  a.dice=a.dice.map((n,i)=>a.held.includes(i)?n:workFace(rng));a.rerolled=true;return true;
+ }
+ function workResult(w){
+  const a=w.activeWork;if(!a)return null;
+  let amount,bonus;
+  if(a.region==='saltvik'){
+   const counts=Array(6).fill(0);for(const n of a.dice)counts[n]++;
+   amount=counts.reduce((sum,n)=>sum+Math.floor(n/2),0);bonus=[0,1,2,4][amount];
+  }else{
+   amount=a.dice.reduce((sum,n)=>sum+(n<2?0:n===5?2:1),0);
+   bonus=Math.min(3,Math.max(0,amount-4));
+  }
+  const base=regionInfo(w).workPay;return {amount,base,bonus,pay:base+bonus};
+ }
+ function finishWork(w,player){
+  const result=workResult(w);if(!result)return null;
+  player.coins+=result.pay;delete w.activeWork;return result;
+ }
  function work(w,player){
   if(!canSpend(w))throw Error('오늘의 남은 시간이 없습니다.');
   const count=workCount(w);
@@ -295,5 +341,5 @@
   if(item.badge)player.tokens.push(id);else player.owned[id]=(player.owned[id]||0)+1;
   return item.price;
  }
- return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,ALL_NPCS,SALT_NPCS,SHOP,SALT_SHOP,REGIONS,DRINKS,TRAVEL_FARE,regionInfo,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelDestination,canTravel,travel,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,regionMaxStake,specialOffer,canSpend,workCount,canWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
+ return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,ALL_NPCS,SALT_NPCS,SHOP,SALT_SHOP,REGIONS,DRINKS,TRAVEL_FARE,regionInfo,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelDestination,canTravel,travel,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,regionMaxStake,specialOffer,canSpend,workCount,canWork,workJob,beginWork,ensureWork,toggleWork,rerollWork,workResult,finishWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
 });

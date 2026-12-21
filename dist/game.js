@@ -41,7 +41,7 @@ function loadGame(){
   // A prepared drink survives a reload at the tavern, but never leaves the
   // tavern's table. It remains the player's property until a guest arrives.
   world.tableDrink=world.place==='tavern'&&World.canSpend(world)&&World.drinkCount(profile,world.tableDrink)?world.tableDrink:null;
-  World.ensureRegions(world);
+  World.ensureRegions(world);World.ensureWork(world);
   World.ensureEconomy(world);World.ensureSpecialBadges(world,profile);
   return {profile,world,match:raw?.match||null};
  }catch{return empty();}
@@ -615,7 +615,7 @@ function handleMatchKey(e){
  const control=$(id);if(!control.disabled)control.onclick();
 }
 function equipCounts(){const counts={};for(let t of profile.deck)counts[t]=(counts[t]||0)+1;return counts}
-function unlocked(){return state.phase==='lobby'||state.phase==='done'}
+function unlocked(){return !world.activeWork&&(state.phase==='lobby'||state.phase==='done')}
 function modalHeader(title,sub){$('modalTitle').textContent=title;$('modalSub').textContent=sub}
 function button(txt,handler,disabled=false,cl=''){let b=document.createElement('button');b.type='button';b.textContent=txt;b.disabled=disabled;b.className=cl;b.addEventListener('click',handler);return b}
 function div(cl,txt=''){let e=document.createElement('div');e.className=cl;e.textContent=txt;return e}
@@ -703,7 +703,7 @@ function tokenCard(id,shop,source=null){
 }
 
 function openModal(type,data={}){
- if(worldTransitionActive)return;
+ if(worldTransitionActive||world.activeWork)return;
  if(state.phase==='prize'&&type!=='prize')return;$('matchDetails').open=false;modalType=type;$('modalOverlay').hidden=false;$('closeModal').hidden=type==='prize';let body=$('modalBody');body.replaceChildren();
  document.querySelectorAll('.header nav .nav').forEach(n=>n.classList.remove('active'));const nav={collection:'collectionNav',shop:'shopNav',rules:'rulesNav'}[type];if(nav)$(nav).classList.add('active');else syncNav();
  if(type==='collection'){
@@ -727,7 +727,7 @@ function openModal(type,data={}){
   modalHeader('설정','');
   body.append(div('settings-row','저장 데이터'),button('게임 초기화',()=>openModal('reset'),!unlocked(),'settings-danger'));
   if(!unlocked())body.append(div('item-detail','대결이 끝난 뒤 초기화할 수 있다.'));
-  body.append(div('item-detail','v0.8.7'));
+  body.append(div('item-detail','v0.8.8'));
  }else if(type==='reset'){
   modalHeader('처음부터 시작할까요?','');
   body.append(div('reset-warning','크렌, 주사위, 징표, NPC의 기억을 포함한 모든 진행 상황이 삭제됩니다.'));
@@ -760,6 +760,7 @@ function syncNav(){
  document.querySelectorAll('.header nav .nav').forEach(n=>n.classList.remove('active'));
  const key=inMatchView?(state.scenePlace==='shop'?'shopNav':'tableNav'):({village:'worldNav',tavern:'tableNav',shop:'shopNav'}[world.place]||'worldNav');
  $(key).classList.add('active');for(const id of ['worldNav','tableNav','shopNav'])$(id).disabled=!unlocked();
+ for(const id of ['collectionNav','rulesNav','settingsBtn'])$(id).disabled=!!world.activeWork;
 }
 function worldMessage(text,kind=''){$('worldMessage').textContent=text;$('worldMessage').hidden=!text;$('worldMessage').className='world-message '+kind;}
 function selectEncounterOffer(mode,stake){
@@ -956,7 +957,8 @@ function finishWorldTransition(ticket=worldTransitionTicket){
  $('worldTransition').hidden=true;
  $('app').inert=false;$('app').setAttribute('aria-busy','false');
  const previous=transitionFocus;transitionFocus=null;
- const focus=previous&&previous.isConnected&&!previous.disabled&&previous.offsetParent!==null?previous:$('worldTitle');
+ if(world.activeWork){sound('clack',world.activeWork.dice.length);renderWork(world.activeWork.dice.map((_,i)=>i));}
+ const focus=world.activeWork?$('workTitle'):previous&&previous.isConnected&&!previous.disabled&&previous.offsetParent!==null?previous:$('worldTitle');
  focus?.focus({preventScroll:true});
 }
 function runWorldTransition(kind,action){
@@ -979,7 +981,7 @@ function goWorld(place,duringTransition=false){
  inMatchView=false;$('matchDetails').open=false;if(place!=='tavern')world.tableDrink=null;world.place=place;shopBrowsing=false;shopReply='';tradeBrowsing=false;tradeReply='';tavernMenu=null;
  window.scrollTo?.(0,0);
  state=newState(state.match);
- $('matchView').hidden=true;$('worldView').hidden=false;
+ $('workView').hidden=true;$('matchView').hidden=true;$('worldView').hidden=false;
  worldMessage('');renderWorld();
 }
 function openEncounter(){return startMatch();}
@@ -997,7 +999,7 @@ function purchase(id,source=null){
  }catch(e){worldMessage(e.message,'bad')}
 
 }
-$('tableNav').onclick=()=>goWorld('tavern');$('worldNav').onclick=()=>goWorld('village');$('collectionNav').onclick=()=>openModal('collection');$('deckBtn').onclick=()=>openModal('collection');$('shopNav').onclick=()=>goWorld('shop');$('rulesNav').onclick=()=>openModal('rules');$('rulesBtn').onclick=()=>openModal('rules');$('settingsBtn').onclick=()=>openModal('settings');$('closeModal').onclick=closeModal;$('modalOverlay').onclick=e=>{if(e.target===$('modalOverlay'))closeModal()};document.addEventListener('keydown',e=>{if(worldTransitionActive){if(!e.ctrlKey&&!e.metaKey&&!e.altKey)e.preventDefault();return;}if(e.key==='Escape'&&modalType){e.preventDefault();closeModal();return}if(e.key==='Escape'&&$('matchDetails').open){e.preventDefault();$('matchDetails').open=false;return}handleMatchKey(e)});
+$('tableNav').onclick=()=>goWorld('tavern');$('worldNav').onclick=()=>goWorld('village');$('collectionNav').onclick=()=>openModal('collection');$('deckBtn').onclick=()=>openModal('collection');$('shopNav').onclick=()=>goWorld('shop');$('rulesNav').onclick=()=>openModal('rules');$('rulesBtn').onclick=()=>openModal('rules');$('settingsBtn').onclick=()=>openModal('settings');$('closeModal').onclick=closeModal;$('modalOverlay').onclick=e=>{if(e.target===$('modalOverlay'))closeModal()};document.addEventListener('keydown',e=>{if(worldTransitionActive){if(!e.ctrlKey&&!e.metaKey&&!e.altKey)e.preventDefault();return;}if(e.key==='Escape'&&modalType){e.preventDefault();closeModal();return}if(e.key==='Escape'&&$('matchDetails').open){e.preventDefault();$('matchDetails').open=false;return}if(world.activeWork){handleWorkKey(e);return;}handleMatchKey(e)});
 $('travelBtn').onclick=()=>{if(!World.canTravel(world,profile))return;return runWorldTransition('travel',()=>{World.travel(world,profile);goWorld('village',true);worldMessage(World.regionInfo(world).name+'에 도착했다.','good');});};
  $('tradeBrowseBtn').onclick=()=>{if(!world.encounter||world.encounter.started||!World.traderCatalog(world,world.encounter.npcId))return;tradeBrowsing=true;tradeReply='';renderWorld();};
  $('tradeBackBtn').onclick=()=>{tradeBrowsing=false;tradeReply='';renderWorld();};
@@ -1015,12 +1017,82 @@ $('tableDrinkBtn').onclick=()=>toggleTavernMenu('table');
 $('clearTableDrinkBtn').onclick=()=>placeTableDrink(null);
 $('meetBtn').onclick=()=>spendTime();$('challengeBtn').onclick=openEncounter;$('changeOfferBtn').onclick=clearEncounterOffer;
 $('declineBtn').onclick=()=>{try{World.decline(world);tradeBrowsing=false;tradeReply='';worldMessage(world.place==='shop'?'':'손님이 자리를 떠났다.');renderWorld()}catch(e){worldMessage(e.message,'bad')}};
-$('workBtn').onclick=()=>{if(world.place!=='village'||!World.canWork(world))return;return runWorldTransition('work',()=>{const pay=World.work(world,profile);worldMessage('일삯으로 '+pay+'크렌을 받았다.','good');renderWorld();});};
+// Painted work dice reuse the match cube geometry without inventory bonuses.
+const WORK_MARKS={
+ stone:{name:'돌',mark:'●',color:'#66635a'},wheat:{name:'밀',mark:'♧',color:'#876014'},bundle:{name:'밀단',mark:'≋',color:'#a47828'},
+ herring:{name:'청어',mark:'➜',color:'#356b77'},cod:{name:'대구',mark:'✦',color:'#815f37'},flounder:{name:'가자미',mark:'◆',color:'#9b6b41'},
+ sardine:{name:'정어리',mark:'◀',color:'#586b82'},mackerel:{name:'고등어',mark:'≋',color:'#446552'},mullet:{name:'숭어',mark:'◉',color:'#825d74'}
+};
+function workCube(value,i,held,animate){
+ const a=world.activeWork,faces=World.workJob(world).faces,face=WORK_MARKS[faces[value]];
+ const el=document.createElement('button');el.type='button';el.className='dice-slot die-bone work-die clickable';
+ el.style.setProperty('--orientation',orientation[value+1]);el.style.setProperty('--rot',((i%3)-1)*5+'deg');
+ el.setAttribute('aria-label',(i+1)+'번 '+face.name+(held?' 보관됨':''));el.setAttribute('aria-pressed',held);
+ el.title=face.name;el.disabled=a.rerolled;el.addEventListener('click',()=>toggleWorkDie(i));
+ el.classList.toggle('selected',held);el.classList.toggle('work-tumble',animate);
+ const cube=div('cube');
+ for(let j=0;j<6;j++){
+  const mark=WORK_MARKS[faces[j]],side=div('face face'+(j+1)+' work-face');
+  side.style.setProperty('--mark-color',mark.color);
+  const glyph=div('work-glyph work-mark-'+faces[j],mark.mark);side.append(glyph,div('work-face-label',mark.name));cube.append(side);
+ }
+ el.append(cube);return el;
+}
+function renderWork(animated=[]){
+ const a=world.activeWork;if(!a)return;
+ const fish=a.region==='saltvik',region=World.regionInfo(world),result=World.workResult(world);
+ inMatchView=false;$('worldView').hidden=true;$('matchView').hidden=true;$('workView').hidden=false;
+ $('workView').setAttribute('data-region',a.region);
+ $('workRegion').textContent=region.name;$('workTitle').textContent=region.workName;$('workDay').textContent=a.day+'일차 · '+World.TIMES[a.slot];
+ $('workAmountLabel').textContent=fish?'생선 상자':'수확량';$('workAmount').textContent=String(result.amount);
+ $('workPay').textContent=result.pay+' 크렌';
+ const dice=$('workDice');dice.replaceChildren();dice.setAttribute('data-count',a.dice.length);
+ a.dice.forEach((v,i)=>{
+  const held=a.held.includes(i),wrap=div('work-die-wrap');
+  wrap.append(workCube(v,i,held,animated.includes(i)),div('work-die-key',String(i+1)));dice.append(wrap);
+ });
+ $('workLegend').textContent=fish?'같은 생선 2개 = 상자 1개':'돌 0 · 밀 1 · 밀단 2';
+ $('workHint').textContent=a.rerolled?'작업을 마칠 수 있다.':'보관할 주사위를 골라 한 번 더 굴릴 수 있다.';
+ $('workRerollBtn').disabled=a.rerolled||a.held.length===a.dice.length;
+ $('workFinishBtn').disabled=false;
+ syncNav();$('wallet').textContent=profile.coins.toLocaleString('ko-KR');save();
+}
+function toggleWorkDie(i){
+ if(worldTransitionActive||!World.toggleWork(world,i))return false;
+ sound(world.activeWork.held.includes(i)?'select':'release');renderWork();return true;
+}
+function rerollLabor(){
+ if(worldTransitionActive||!world.activeWork)return false;
+ const indexes=world.activeWork.dice.map((_,i)=>i).filter(i=>!world.activeWork.held.includes(i));
+ if(!World.rerollWork(world))return false;
+ sound('clack',indexes.length);renderWork(indexes);return true;
+}
+function finishLabor(){
+ if(worldTransitionActive||!world.activeWork)return false;
+ const result=World.finishWork(world,profile);if(!result)return false;
+ goWorld('village');worldMessage('일삯으로 '+result.pay+'크렌을 받았다.','good');sound('ui');return true;
+}
+function handleWorkKey(e){
+ if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
+ const tag=e.target?.tagName?.toUpperCase();
+ if(['INPUT','TEXTAREA','SELECT','OPTION'].includes(tag)||e.target?.isContentEditable)return;
+ if((tag==='BUTTON'||tag==='A')&&!e.target.closest?.('#workView'))return;
+ const key=e.code==='KeyA'?'a':e.key?.toLowerCase();
+ if(e.repeat){if(/^[1-6]$/.test(key)||['a',' ','enter'].includes(key))e.preventDefault();return;}
+ if(/^[1-6]$/.test(key)){e.preventDefault();toggleWorkDie(Number(key)-1);}
+ else if(key==='a'&&!world.activeWork.rerolled){e.preventDefault();world.activeWork.held=[];sound('release');renderWork();}
+ else if(key===' '){e.preventDefault();rerollLabor();}
+ else if(key==='enter'){e.preventDefault();finishLabor();}
+}
+$('workRerollBtn').onclick=rerollLabor;$('workFinishBtn').onclick=finishLabor;
+$('workBtn').onclick=()=>{if(world.place!=='village'||!World.canWork(world))return;return runWorldTransition('work',()=>{World.beginWork(world);worldMessage('');renderWork();});};
 $('restBtn').onclick=()=>runWorldTransition('rest',()=>{World.rest(world);goWorld('village',true);});
 $('leaveMatch').onclick=()=>goWorld(state.scenePlace||'tavern');
 
 function resume(){
  texture();
+ if(world.activeWork){renderUI();renderWork();$('workTitle').focus({preventScroll:true});return;}
+ $('workView').hidden=true;
  if(inMatchView){
   $('worldView').hidden=true;$('matchView').hidden=false;
   renderLoadout();renderMatchScene();notice(state.message,state.messageKind);redraw();syncNav();
@@ -1031,7 +1103,7 @@ function resume(){
   else if(state.phase==='banked'||state.phase==='bust')later(switchTurn,500);
   else if(state.phase==='prize')openModal('prize');
  }else{
-  $('matchView').hidden=true;$('worldView').hidden=false;
+  $('workView').hidden=true;$('matchView').hidden=true;$('worldView').hidden=false;
   renderLoadout();notice(state.message,state.messageKind);renderUI();renderWorld();
  }
 }

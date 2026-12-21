@@ -77,6 +77,17 @@
     </section>
   </div>
 </main>
+<main id="workView" class="work-view" hidden>
+  <section class="work-arena" aria-labelledby="workTitle">
+    <div class="work-heading"><div><span id="workRegion" class="overline"></span><h2 id="workTitle" tabindex="-1"></h2></div><span id="workDay" class="work-day"></span></div>
+    <div id="workBoard" class="work-board">
+      <div class="work-metrics"><div><span id="workAmountLabel"></span><strong id="workAmount" aria-live="polite">0</strong></div><div><span>품삯</span><strong id="workPay" aria-live="polite">0 크렌</strong></div></div>
+      <div id="workDice" class="work-dice" aria-label="일거리 주사위"></div>
+      <div id="workLegend" class="work-legend"></div>
+    </div>
+    <div class="work-actions"><span id="workHint" role="status"></span><button id="workRerollBtn" class="secondary">다시 굴리기</button><button id="workFinishBtn" class="primary">작업 마치기</button></div>
+  </section>
+</main>
 <main id="matchView" class="match-view" hidden>
   <section class="arena">
     <div class="arena-top">
@@ -128,7 +139,7 @@
     <section class="side-card"><div class="sec-head"><h3>점수표</h3><button class="text-button" id="rulesBtn">전체 규칙</button></div><div class="score-list"><div><span><i class="mini-face one">⚀</i> 1</span><strong>100</strong></div><div><span><i class="mini-face">⚄</i> 5</span><strong>50</strong></div><div><span>1 × 3</span><strong>1,000</strong></div><div><span>같은 눈 × 3</span><strong>눈 × 100</strong></div><div><span>같은 눈 × 4 / 5 / 6</span><strong>2 / 4 / 8배</strong></div><div><span>1–6 / 3쌍</span><strong>1,500</strong></div><div><span>트리플 2개</span><strong>2,500</strong></div></div></section>
   </aside></section></div></details>
 </main>
-<footer><span>잿불의 주사위</span><span>가상 크렌 · 로컬 저장 · v0.8.7</span></footer>
+<footer><span>잿불의 주사위</span><span>가상 크렌 · 로컬 저장 · v0.8.8</span></footer>
 </div>
 <div id="worldTransition" class="world-transition" data-kind="work" hidden tabindex="-1" role="status" aria-live="polite">
   <div class="world-transition-inner">

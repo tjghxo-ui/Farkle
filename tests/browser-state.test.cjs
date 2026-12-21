@@ -776,18 +776,22 @@ test('table metrics retain complete score and remaining dice values without nume
 });
 
 test('work button stops after two paid shifts, survives reload and resets next day',()=>{
- let b=browser();const coins=b.run('profile.coins');
+ let b=browser();const coins=b.run('profile.coins');let earned=0;
  assert.equal(b.els.get('workBtn').disabled,false);
- b.els.get('workBtn').click();finishTransition(b);assert.equal(b.run('world.workCount'),1);
- b.els.get('workBtn').click();finishTransition(b);assert.equal(b.run('world.workCount'),2);
- assert.equal(b.run('world.slot'),2);assert.equal(b.run('profile.coins'),coins+10);
- assert.equal(b.els.get('workBtn').disabled,true);
+ for(let i=1;i<=2;i++){
+  b.els.get('workBtn').click();finishTransition(b);assert.equal(b.run('world.workCount'),i);
+  assert.equal(b.run('profile.coins'),coins+earned);
+  earned+=b.run('World.workResult(world).pay');b.els.get('workFinishBtn').click();
+  assert.equal(b.run('profile.coins'),coins+earned);
+ }
+ assert.equal(b.run('world.slot'),2);assert.equal(b.els.get('workBtn').disabled,true);
  assert.equal(b.els.get('workStatus').textContent,'+5크렌');assert.equal(b.els.get('workBtn').title,'오늘의 일거리는 모두 끝났다.');
- b.els.get('workBtn').click();finishTransition(b);assert.equal(b.run('profile.coins'),coins+10);
+ b.els.get('workBtn').click();finishTransition(b);assert.equal(b.run('profile.coins'),coins+earned);
  b=browser(b.storage);assert.equal(b.els.get('workBtn').disabled,true);assert.equal(b.run('world.workCount'),2);
  b.run('goWorld("tavern")');assert.equal(b.els.get('meetBtn').disabled,false);b.run('goWorld("village")');
  b.els.get('restBtn').click();finishTransition(b);assert.equal(b.run('world.workCount'),0);assert.equal(b.els.get('workBtn').disabled,false);
- b.els.get('workBtn').click();finishTransition(b);assert.equal(b.run('profile.coins'),coins+15);
+ b.els.get('workBtn').click();finishTransition(b);earned+=b.run('World.workResult(world).pay');b.els.get('workFinishBtn').click();
+ assert.equal(b.run('profile.coins'),coins+earned);
 });
 test('legacy save infers completed shifts independently of NPC encounters',()=>{
  let b=browser();b.run('World.work(world,profile);World.work(world,profile);goWorld("tavern");spendTime(()=>0);World.decline(world);goWorld("village")');
@@ -962,17 +966,49 @@ test('compass flips one selected die to opposite face once without modifying the
 });
 
 
-test('work transition locks navigation and repeat presses, commits only once and releases controls after 720ms',()=>{
+test('work transition locks navigation, reserves one slot and pays only when the shift ends',()=>{
  const b=browser(),overlay=b.els.get('worldTransition'),app=b.els.get('app');
  b.els.get('workBtn').click();
  assert.equal(overlay.hidden,false);assert.equal(overlay.getAttribute('data-kind'),'work');assert.equal(app.inert,true);
- assert.equal(b.els.get('transitionLine').textContent,'마을에 일손을 보탠다.');assert.equal(b.run('profile.coins'),55);assert.equal(b.run('world.slot'),1);
+ assert.equal(b.els.get('transitionLine').textContent,'마을에 일손을 보탠다.');assert.equal(b.run('profile.coins'),50);assert.equal(b.run('world.slot'),1);
  assert.equal(b.timers[0].delay,720);
- b.els.get('workBtn').click();b.els.get('restBtn').click();b.els.get('travelBtn').click();b.els.get('tableNav').click();
- assert.equal(b.run('profile.coins'),55);assert.equal(b.run('world.day'),1);assert.equal(b.run('world.place'),'village');assert.equal(b.timers.length,1);
+ b.els.get('workBtn').click();b.els.get('restBtn').click();b.els.get('travelBtn').click();b.els.get('tableNav').click();b.els.get('workFinishBtn').click();
+ assert.equal(b.run('profile.coins'),50);assert.equal(b.run('world.day'),1);assert.equal(b.run('world.place'),'village');assert.equal(b.timers.length,1);
  assert.equal(b.key(' '),true);
  b.timers.shift()();assert.equal(overlay.hidden,true);assert.equal(app.inert,false);assert.equal(app.getAttribute('aria-busy'),'false');
- b.els.get('workBtn').click();assert.equal(b.run('profile.coins'),60);assert.equal(b.run('world.workCount'),2);finishTransition(b);
+ assert.equal(b.els.get('workView').hidden,false);assert.equal(b.els.get('worldNav').disabled,true);
+ b.els.get('workBtn').click();assert.equal(b.run('world.workCount'),1);
+ const pay=b.run('World.workResult(world).pay');b.els.get('workFinishBtn').click();
+ assert.equal(b.run('profile.coins'),50+pay);assert.equal(b.els.get('workView').hidden,true);
+ b.els.get('workBtn').click();finishTransition(b);assert.equal(b.run('world.workCount'),2);
+});
+test('active work survives refresh, holds selected cube, permits only one reroll and settles once',()=>{
+ let b=browser();
+ b.els.get('workBtn').click();const dice=b.run('JSON.stringify(world.activeWork.dice)');
+ b=browser(b.storage);assert.equal(b.els.get('workView').hidden,false);assert.equal(b.els.get('worldView').hidden,true);
+ assert.equal(b.run('JSON.stringify(world.activeWork.dice)'),dice);assert.equal(b.run('world.slot'),1);
+ b.key('1');assert.equal(b.run('JSON.stringify(world.activeWork.held)'),'[0]');
+ b.key('a');assert.equal(b.run('world.activeWork.held.length'),0);
+ b.key('2');const held=b.run('world.activeWork.dice[1]');
+ b=browser(b.storage);assert.equal(b.run('JSON.stringify(world.activeWork.held)'),'[1]');
+ b.els.get('workRerollBtn').click();assert.equal(b.run('world.activeWork.dice[1]'),held);
+ const rerolled=b.run('JSON.stringify(world.activeWork.dice)');
+ b=browser(b.storage);assert.equal(b.run('JSON.stringify(world.activeWork.dice)'),rerolled);
+ assert.equal(b.els.get('workRerollBtn').disabled,true);
+ b.key(' ');b.key('1');assert.equal(b.run('JSON.stringify(world.activeWork.dice)'),rerolled);
+ const pay=b.run('World.workResult(world).pay');b.key('Enter');b.els.get('workFinishBtn').click();
+ assert.equal(b.run('profile.coins'),50+pay);assert.equal(b.run('!!world.activeWork'),false);
+ b=browser(b.storage);assert.equal(b.run('profile.coins'),50+pay);assert.equal(b.els.get('workView').hidden,true);
+});
+test('Saltvik work has six fish dice, earns a wage independent of player equipment',()=>{
+ const b=browser();b.run('World.travel(world,profile);renderWorld()');
+ b.els.get('workBtn').click();finishTransition(b);
+ assert.equal(b.els.get('workTitle').textContent,'생선 분류하기');assert.equal(b.els.get('workDice').children.length,6);
+ assert.match(b.els.get('workLegend').textContent,/상자/);
+ b.run('world.activeWork.dice=[0,0,1,1,5,5];renderWork()');
+ assert.equal(b.els.get('workAmount').textContent,'3');assert.equal(b.els.get('workPay').textContent,'11 크렌');
+ b.els.get('workFinishBtn').click();assert.equal(b.run('profile.coins'),46);
+ assert.equal(b.run('profile.deck.every(d=>d==="bone")'),true);
 });
 
 test('rest and journey show distinct text, preserve duration and resume from exactly one committed action after refresh',()=>{
@@ -988,7 +1024,7 @@ test('rest and journey show distinct text, preserve duration and resume from exa
 });
 test('reduced motion uses short static transition and invalid work/travel do not show one',()=>{
  const b=browser();b.run('window.matchMedia=()=>({matches:true})');
- b.els.get('workBtn').click();assert.equal(b.timers[0].delay,180);finishTransition(b);
+ b.els.get('workBtn').click();assert.equal(b.timers[0].delay,180);finishTransition(b);b.els.get('workFinishBtn').click();
  b.run('profile.coins=0;world.workCount=2;renderWorld()');
  b.els.get('travelBtn').onclick();b.els.get('workBtn').onclick();
  assert.equal(b.run('worldTransitionActive'),false);assert.equal(b.els.get('worldTransition').hidden,true);
