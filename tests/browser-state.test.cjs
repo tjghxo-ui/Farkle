@@ -1409,3 +1409,27 @@ test('all twelve travelers can render a real encounter, start and settle a match
   b.run('finishSettlement("player")');assert.equal(b.run('world.encounter'),null);
  }
 });
+
+test('every implemented character shows its own selected wager acceptance through the actual encounter UI',()=>{
+ const W=require('../dist/world.js'),D=require('../dist/dialogue.js'),seen=new Set();
+ for(const [id,n] of Object.entries(W.ALL_NPCS)){
+  let b=browser();gear(b);
+  const quoted=JSON.stringify(id),place=id==='marta'||id==='hester'?'shop':'tavern';
+  if(W.SALT_NPCS[id])b.run('World.travel(world,profile,()=>.5);');
+  b.run('profile.coins=1000;world.day=3;world.slot=1;world.place='+JSON.stringify(place)+';world.encounter={npcId:'+quoted+',day:3,slot:0,place:world.place,started:false,offer:null};renderWorld()');
+  const all=JSON.parse(b.run('JSON.stringify(availableOffers('+quoted+'))'));
+  assert.ok(all.some(o=>o.mode==='cash'),id);
+  const cash=all.find(o=>o.mode==='cash'&&o.stake>0);
+  const chosen=[cash,...all.filter(o=>o.mode!=='cash'||o.stake===0)];
+  for(const offer of chosen){
+   assert.equal(b.run('selectEncounterOffer('+JSON.stringify(offer.mode)+','+offer.stake+')'),true,id);
+   const text=b.els.get('encounterLine').textContent;
+   const expected=b.run('Dialogue.wagerReply(world,'+quoted+',profile,world.encounter.offer,availableOffers('+quoted+'))');
+   assert.equal(text,'“'+expected+'”',id);
+   if(offer===cash){assert.ok(!seen.has(text),id);seen.add(text);}
+   b=browser(b.storage);assert.equal(b.els.get('encounterLine').textContent,text,id+' after reload');
+   b.run('clearEncounterOffer()');
+  }
+ }
+ assert.equal(seen.size,25);
+});

@@ -359,10 +359,51 @@
   if(offer.mode==='cash')return offer.stake?'지난번처럼 '+offer.stake+'크렌을 걸지.':'지난번처럼 가볍게 한 판 하지.';
   return offer.mode==='dice'?'지난번처럼 주사위를 걸자.':'지난번처럼 징표를 걸자.';
  }
+ // All existing NPCs have their own acceptance set, independent of their
+ // current region, shop or journey stop. Keep spoken acceptance distinct
+ // from the player's offer choice and the AI's final response turn.
+ const WAGER_LINES={
+  oswin:{cash:['좋지. 장작불이 꺼지기 전에 한 판 끝내 보세.','허허, 이 판은 내가 좀 이겨 보겠네.'],dice:'자네 주사위도 제법 탐나는군. 좋아, 걸어 보세.',badge:'귀한 물건을 거는군. 약속은 꼭 지키세.'},
+  toby:{cash:(stake)=>stake>=15?'오, 제법 큰 판이네! 이번에는 내가 이길 거야.':'좋아! 오늘은 내 운이 좋을 것 같거든.',dice:'좋아! 나도 멋진 주사위를 갖고 싶었어!',badge:'우와, 징표 내기다! 이번엔 꼭 이길 거야!'},
+  edmund:{cash:'좋네.',dice:'그러지.',badge:'좋네. 걸게.',unique:stake=>'좋네. 내가 직접 깎은 징표를 걸지. 자네는 '+stake+'크렌, 만 점까지 가 보세.'},
+  marta:{cash:['좋아요. 봐드리지는 않을 거예요.','후후, 좋은 거래가 되면 좋겠네요.'],dice:'마침 눈여겨보던 주사위가 있거든요.',badge:'징표까지요? 좋아요.'},
+  elsie:{practice:'부담 없이 굴려요. 이겨도 져도 즐거우면 되죠!',cash:'그 정도라면 괜찮아요. 즐겁게 한 판 해봐요.',dice:'그 주사위라면 걸어볼 만하겠네요. 조심해서 굴려야겠어요.',badge:'소중한 징표인데… 좋아요. 한 판 해봐요!'},
+  felix:{cash:['흥미롭군. 여행길에 크렌이 더 필요한 참이었어.','길 위에서는 한 크렌도 아쉬운 법이지. 좋아.'],dice:'흔치 않은 주사위들이지. 좋아, 손에 넣어 보게.',badge:'징표 내기라니, 오랜만에 제대로 된 승부가 되겠는걸.'},
+  rowan:{cash:['좋네. 손님이 오기 전에 끝내지.','오늘 술값은 자네 돈으로 받아 볼까.'],dice:'손님들이 놓고 간 주사위만 봐선 재미가 없지. 걸게.',badge:'좋네. 진 쪽은 깨끗이 내놓도록 하지.',takeback:item=>'허, 그 '+item+'을 다시 여기 가져왔군. 걸게.'},
+  bart:{cash:['하하! 그럼 제대로 굴려 보자고.','좋네! 오늘은 묵직한 그물을 올려 보자고.'],dice:'주사위도 한 놈 건져 올려야겠구먼!',unique:stake=>'뭐, 이 생선이 탐난다고? 좋아! 자네는 '+stake+'크렌, 만 점까지 가 보자고.',takeback:item=>'하하! 놓친 '+item+', 오늘은 다시 건져 올려야겠구먼.'},
+  mira:{cash:['좋아요. 그렇게 하죠.','한 수씩 천천히 겨뤄 보죠.'],dice:'제 주사위도 좀 탐나시나 봐요? 좋아요.',badge:'좋아요. 잃어도 미련 갖지 않기로 해요.',takeback:item=>'그 '+item+', 이번에는 제가 잘 챙길게요.'},
+  ned:{practice:'좋아! 돈 걱정 없이 실력을 보여 줄게!',cash:['좋아! 이번엔 내가 이긴다!','오늘은 그물보다 주사위를 잘 던질 자신 있어!'],dice:'우와, 그 주사위 내 거 될 수도 있는 거야?',badge:'징표라니! 좋아, 나도 한번 해 볼래!',takeback:item=>'앗, '+item+'! 이번엔 정말 되찾을 거야!'},
+  hester:{cash:['좋아. 판돈은 똑똑히 세어 둬.','좋아. 손해 볼 생각은 없으니 알아 둬.'],dice:'값어치를 알고 거는 거겠지? 좋아.',badge:'좋아. 징표라도 계산은 똑같아.',takeback:item=>'그 '+item+', 아직 제대로 값도 못 치렀어. 다시 걸어.'},
+  howell:{cash:['좋네. 굴려 보게.','서두를 건 없지. 한 판 하지.'],dice:'좋네. 오래 쓴 주사위일수록 주인을 알아보지.',unique:stake=>'고장 난 나침반을 원하나. 좋네. '+stake+'크렌을 걸고 만 점까지.',takeback:item=>'그 '+item+'도 아직 쓸 만하겠군. 다시 걸지.'},
+  marena:{cash:['좋아. 어디 실력을 볼까.','좋아. 오늘 뱃삯은 여기서 마련하지.'],dice:'마음에 드는 주사위인데? 그럼 내가 가져가 볼까.',badge:'진 쪽은 말 바꾸기 없기다. 자, 굴려.',takeback:item=>'이런, 내 '+item+'이잖아? 다시 내 손에 넣어 보지.'},
+  lothar:{cash:['허허! 이렇게 나와야지! 어디 한바탕 굴려 보세!','좋네! 전우와 한 판 하는 기분이로군.'],dice:'허허! 전리품이 걸린 승부라면 더욱 좋지!',badge:'좋아! 패한 쪽은 군말 없이 내놓는 거야.',takeback:item=>'허허! 잃어버린 '+item+'을 다시 만나니 반갑구먼! 되찾아 보세.'},
+  konrad:{cash:['좋소! 이긴 사람에게 노래 한 곡을 바치지.','크렌이 부르는 소리로 노래 한 곡 지어 볼까요?'],dice:'주사위가 구르는 소리도 제법 운율이 있지요. 좋소.',badge:'승부가 끝나면 새 노래가 생길지도 모르겠군요.',takeback:item=>'아, 그 '+item+'! 아직 노래 한 곡이 끝나지 않았지요.'},
+  beggar:{cash:['그렇게 하지. 천천히 굴려 보게.','좋네. 크렌이 어디로 가는지 지켜보지.'],dice:'주사위가 주인을 가리는지 알아볼까.',unique:()=> '좋네. 이 반지를 걸지. 만 점까지 가 보세.',takeback:item=>'오, '+item+'. 아직 자네 곁에 있었군. 다시 걸지.'},
+  adela:{cash:['좋아요. 운까지 약초로 다스릴 순 없으니 말이에요.','후후, 이 판은 약초값 정도는 벌어야겠네요.'],dice:'주사위를 건다면 조금 신중해야겠네요. 좋아요.',badge:'좋아요. 이번에는 어느 쪽이 운이 좋은지 보죠.',takeback:item=>'그 '+item+'은 아직 마음에 걸렸어요. 다시 걸어 봐요.'},
+  albrecht:{cash:['좋습니다! 기사답게 정정당당하게 승부하겠습니다!','좋습니다! 오늘은 제가 승리를 거두겠습니다!'],dice:'기사의 약속입니다! 지더라도 주사위는 내어 드리죠!',badge:'제 명예를 걸고 받아들이겠습니다!',takeback:item=>'그 '+item+'! 반드시 제 손으로 되찾겠습니다!'},
+  matthias:{cash:['좋습니다. 서로 즐거운 승부가 되기를.','순례길에 잠깐의 즐거움도 허락되겠지요.'],dice:'그 주사위도 좋은 주인을 만나기를 바랍니다. 좋습니다.',badge:'좋습니다. 결과는 겸허히 받아들이지요.',takeback:item=>'그 '+item+'도 다시 제게 돌아올 인연인지 모르겠군요.'},
+  bruno:{cash:['아, 예… 좋아요. 그 정도라면 괜찮습니다.','저… 잘 부탁드립니다.'],dice:'잃어도 화내지 않으실 거죠? 그럼… 좋아요.',badge:'귀한 물건인데 정말 괜찮으시겠습니까? 저도 걸겠습니다.',takeback:item=>'저… 그 '+item+', 다시 걸어 주시면 감사하겠습니다.'},
+  lucian:{cash:['좋습니다. 이제야 좀 재미있겠군요.','주머니 사정만 괜찮다면 더 크게 걸고 싶군요.'],dice:'제 주사위가 마음에 드셨나 보군요. 좋습니다.',badge:'물건 하나쯤이야. 좋습니다, 걸지요.',takeback:item=>'그 '+item+'은 원래 제 것이었지요. 좋아요, 되찾아 보죠.'},
+  clara:{cash:['좋아요! 잠깐 쉬어 간다고 생각하죠.','한 판쯤은 괜찮겠죠? 그다음에 길을 찾아야 해서요.'],dice:'예쁜 주사위네요! 좋아요, 이기면 꼭 그려 봐야겠어요.',badge:'흥미로운 문양이네요. 좋아요, 한 판 해봐요!',takeback:item=>'앗, 그 '+item+'! 완성하지 못한 스케치가 있었는데. 다시 걸어요!'},
+  alonso:{cash:['좋네! 이 승부 또한 나의 빛나는 모험이 되리라!','용을 쓰러뜨리기 전에 자네부터 이겨 보겠네!', '좋네! 이 정도 판돈이면 훌륭한 모험이 되겠군!'],dice:'좋네! 용의 뼈를 얻는 것만큼이나 위대한 승부로군!',badge:'명예와 징표를 걸고 진정한 용기를 겨뤄 보세!',takeback:item=>'오, 나의 '+item+'! 영웅은 잃어버린 보물을 되찾는 법일세!'},
+  beatrice:{cash:['좋아요! 오늘은 어떤 결말이 기다리고 있을까요?','자, 막을 올리도록 하죠. 두 주인공의 운명을 걸고!', '후후, 간식값 정도는 벌어야겠어요.'],dice:'좋아요, 무대 위 소품이 하나 늘어날지도 모르겠네요.',badge:'아, 그 징표를 건 승부라! 좋은 이야기 소재가 되겠어요.',takeback:item=>'어머, 지난 공연에서 사라진 '+item+'이네요! 다시 막을 올려 볼까요?'},
+  fortunatus:{cash:['좋습니다. 귀하의 수를 볼 수 있겠군요.','좋습니다. 이번에는 어떤 승부가 될지 기대됩니다.'],dice:'장비를 건 승부라니. 서로의 조합을 살펴볼 기회군요.',badge:'좋습니다. 징표까지 걸면 더욱 흥미로운 승부가 되겠지요.',takeback:item=>'그 '+item+'을 다시 거는군요. 이번에는 다른 수를 써 보겠습니다.'}
+ };
  function reply(w,id,player,offer,offers){
   const c=recoverable(w,id,player,offers.filter(o=>o.mode===offer.mode));
   // Both parties still have legal stakes; exact claim applies only to that mode.
-  return c?(LINES[id]?.takeback(name(c))||'좋아. '+name(c)+', 되찾아 보지.'):null;
+  return c?(LINES[id]?.takeback(name(c))||WAGER_LINES[id]?.takeback?.(name(c))||'좋아. '+name(c)+', 되찾아 보지.'):null;
+ }
+ function wagerReply(w,id,player,offer,offers){
+  const recovery=reply(w,id,player,offer,offers);
+  if(recovery)return recovery;
+  const lines=WAGER_LINES[id];
+  const mode=offer.mode==='special-badge'?'unique':offer.mode==='cash'&&offer.stake===0?'practice':offer.mode;
+  const line=lines?.[mode]??lines?.cash;
+  if(typeof line==='function')return line(offer.stake);
+  // Stable during the encounter and reload; rotate by completed meetings.
+  if(Array.isArray(line)){const visits=W.memoryFor(w,id).meetings+(w.encounter?.drinkRepeat?1:0);return line[visits%line.length];}
+  return line||'좋아. 그 조건으로 한 판 하지.';
  }
  function shopGreeting(w,player){
   if(w.region==='saltvik'){
@@ -389,5 +430,5 @@
   };
   return S.npcs[id]?.shop;
  }
- return Object.freeze({saltvik:S,smallTalk,uniquePrizeLine,flavorUnit,greeting,suggestedOffer,offerLine,reply,recoverable,shopGreeting,traderShop});
+ return Object.freeze({saltvik:S,smallTalk,uniquePrizeLine,flavorUnit,greeting,suggestedOffer,offerLine,reply,wagerReply,recoverable,shopGreeting,traderShop});
 });

@@ -171,26 +171,6 @@ function offerLine(offer){
  if(offer.mode==='special-badge')return '크게 한 판 해보자고.';
  return offer.stake?offer.stake+'크렌을 걸지.':'부담 없이 한 판 해보자.';
 }
-function replyFor(id,offer){
- const amount=offer.stake;
- if(offer.mode==='special-badge'&&id==='beggar')return '좋네. 이 반지를 걸지. 만 점까지 가 보세.';
- if(offer.mode==='special-badge'&&id==='bart')return '뭐, 이 생선이 탐난다고? 좋아! 자네는 '+amount+'크렌, 만 점까지 가 보자고.';
- if(offer.mode==='special-badge'&&id==='howell')return '고장 난 나침반을 원하나. 좋네. '+amount+'크렌을 걸고 만 점까지.';
- if(world.region==='saltvik'&&id!=='felix'){
-  const reply={rowan:'좋네. 손님이 오기 전에 끝내지.',bart:'하하! 그럼 제대로 굴려 보자고.',mira:'좋아요. 그렇게 하죠.',ned:'좋아! 이번엔 내가 이긴다!',hester:'좋아. 판돈은 똑똑히 세어 둬.',howell:'좋네. 굴려 보게.',marena:'좋아. 어디 실력을 볼까.'};
-  return reply[id]||'좋아, 한 판 하지.';
- }
- if(offer.mode==='cash'&&amount===0)return '부담 없는 판이라면 좋아요. 즐겁게 굴려봐요!';
- const replies={
-  oswin:{cash:'좋지. 장작불이 꺼지기 전에 한 판 끝내 보세.'},
-  toby:{cash:amount>=15?'오, 제법 큰 판이네! 이번에는 내가 이길 거야.':'좋아! 오늘은 내 운이 좋을 것 같거든.'},
-  edmund:{cash:'좋네.','special-badge':'좋네. 내가 직접 깎은 이 징표를 걸지. 자네는 '+amount+'크렌, 만 점까지 가 보세.'},
-  marta:{cash:'좋아요. 봐드리지는 않을 거예요.',dice:'마침 눈여겨보던 주사위가 있거든요.',badge:'징표까지요? 좋아요.'},
-  elsie:{cash:'그 정도라면 괜찮아요. 즐겁게 한 판 해봐요.',dice:'그 주사위라면 걸어볼 만하겠네요. 조심해서 굴려야겠어요.'},
-  felix:{cash:'흥미롭군. 여행길에 크렌이 더 필요한 참이었어.',dice:'흔치 않은 주사위들이지. 좋아, 손에 넣어 보게.',badge:'징표 내기라니, 오랜만에 제대로 된 승부가 되겠는걸.'}
- };
- return replies[id]?.[offer.mode]||'좋아. 그 조건으로 한 판 하지.';
-}
 function offerAssets(id,offer){
  const rival=world.accounts[id];
  if(offer.mode==='dice')return '나: '+Core.special(profile.deck).map(t=>TYPES[t].name).join(' · ')+' / '+World.ALL_NPCS[id].name+': '+Core.special(rival.deck).map(t=>TYPES[t].name).join(' · ')+' (승자가 상대 주사위 1개를 선택)';
@@ -769,7 +749,7 @@ function openModal(type,data={}){
   modalHeader('설정','');
   body.append(div('settings-row','저장 데이터'),button('게임 초기화',()=>openModal('reset'),!unlocked(),'settings-danger'));
   if(!unlocked())body.append(div('item-detail','대결이 끝난 뒤 초기화할 수 있다.'));
-  body.append(div('item-detail','v0.10.1'));
+  body.append(div('item-detail','v0.10.2'));
  }else if(type==='reset'){
   modalHeader('처음부터 시작할까요?','');
   body.append(div('reset-warning','크렌, 주사위, 징표, NPC의 기억을 포함한 모든 진행 상황이 삭제됩니다.'));
@@ -819,7 +799,7 @@ function renderEncounter(e){
  if(!validOffer(e.npcId,e.offer))e.offer=null;
  const selected=e.offer,trader=World.traderCatalog(world,e.npcId);if(!trader)tradeBrowsing=false;
  setPortrait($('worldPortrait'),e.npcId);$('encounterName').textContent=n.name;$('encounterRole').textContent=n.role;
- $('encounterLine').textContent='“'+(tradeBrowsing?(tradeReply||Dialogue.traderShop(world,e.npcId).greeting):selected?(Dialogue.reply(world,e.npcId,profile,selected,choices)||replyFor(e.npcId,selected)):Dialogue.greeting(world,e.npcId,profile,choices))+'”';
+ $('encounterLine').textContent='“'+(tradeBrowsing?(tradeReply||Dialogue.traderShop(world,e.npcId).greeting):selected?Dialogue.wagerReply(world,e.npcId,profile,selected,choices):Dialogue.greeting(world,e.npcId,profile,choices))+'”';
  const gear=[];
  const specials=Core.special(account.deck).map(t=>TYPES[t].name);
  if(specials.length)gear.push('특수 주사위: '+specials.join(' · '));

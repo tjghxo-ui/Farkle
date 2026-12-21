@@ -180,3 +180,48 @@ test('unique prize lines match actual badge owners and Bart representative line 
  assert.equal(counts.size,4);
  assert.ok(counts.get('쳇, 한 놈 또 잡아야겠구먼.')>600);
 });
+
+test('all 25 implemented NPCs accept wagers in their own voice, independent of the region and gameplay RNG',()=>{
+ const w=W.fresh(),cashReplies=new Set(),diceReplies=new Set(),badgeReplies=new Set();
+ const oldRandom=Math.random;Math.random=()=>{throw Error('Wager dialogue must not consume the gameplay RNG');};
+ try{
+  for(const [id,n] of Object.entries(W.ALL_NPCS)){
+   const cash={mode:'cash',stake:Math.max(5,n.min)},all=[cash,...offers.slice(1)];
+   const line=D.wagerReply(w,id,player,cash,all);
+   assert.ok(line.length>2,id);assert.notEqual(line,'좋아. 그 조건으로 한 판 하지.',id);
+   cashReplies.add(line);
+   if(!n.cashOnly){
+    const dice=D.wagerReply(w,id,player,all[1],all);
+    assert.notEqual(dice,line,id+' dice');diceReplies.add(dice);
+    if(!n.specialBadge){
+     const badge=D.wagerReply(w,id,player,all[2],all);
+     assert.notEqual(badge,line,id+' badge');assert.notEqual(badge,dice);badgeReplies.add(badge);
+    }
+   }
+   const later={...w,region:'saltvik',journey:{stop:'inn'}};
+   assert.equal(D.wagerReply(later,id,player,cash,all),line);
+   if(n.min===0)assert.notEqual(D.wagerReply(w,id,player,{mode:'cash',stake:0},all),line);
+   if(n.specialBadge){
+    const offer={mode:'special-badge',stake:50};
+    const special=D.wagerReply(w,id,player,offer,[offer]);
+    assert.notEqual(special,line);assert.match(special,/만 점/);
+   }
+  }
+  assert.equal(cashReplies.size,Object.keys(W.ALL_NPCS).length);
+  assert.equal(diceReplies.size,Object.values(W.ALL_NPCS).filter(n=>!n.cashOnly).length);
+  assert.equal(badgeReplies.size,Object.values(W.ALL_NPCS).filter(n=>!n.cashOnly&&!n.specialBadge).length);
+ }finally{Math.random=oldRandom;}
+});
+test('wager responses rotate by actual visits, preserve prior-item recovery and stay deterministic',()=>{
+ const w=W.fresh(),id='lothar';
+ const cash=offers[0],dice=offers[1],first=D.wagerReply(w,id,player,cash,offers);
+ w.memories[id]={...W.memoryFor(w,id),meetings:1,claims:[{kind:'dice',id:'farmer',count:1,day:1}]};
+ const before=JSON.stringify(w);
+ const next=D.wagerReply(w,id,player,cash,offers);
+ assert.notEqual(first,next);
+ assert.equal(D.wagerReply(w,id,player,cash,offers),next);
+ const recovery=D.wagerReply(w,id,player,dice,offers);
+ assert.match(recovery,/허허/);assert.match(recovery,/농부의 주사위/);
+ assert.notEqual(recovery,D.wagerReply(w,id,player,dice,[cash]));
+ assert.equal(JSON.stringify(w),before);
+});
