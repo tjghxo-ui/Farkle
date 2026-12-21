@@ -826,7 +826,7 @@ test('special badge challenge shows exact regional maximum, locks terms, and tra
  b.run('state.scores.player=10050;state.scores.ai=9900;state.turns={player:8,ai:7};state.side="ai";state.phase="banked";switchTurn()');
  assert.equal(b.run('state.phase'),'done');assert.equal(b.run('profile.coins'),50);
  assert.equal(b.run('JSON.stringify(profile.tokens)'),'["oak"]');assert.equal(b.run('world.accounts.edmund.tokens.length'),0);
- assert.equal(b.run('state.receipt.reward'),'참나무 징표 획득');assert.equal(b.run('world.memories.edmund.lastMatch.mode'),'special-badge');
+ assert.equal(b.run('state.receipt.reward'),'참나무 징표 획득');assert.equal(b.run('state.reaction.line'),'별거 아니지만, 가져가게.');assert.equal(b.run('world.memories.edmund.lastMatch.mode'),'special-badge');
  b=browser(b.storage);assert.equal(b.run('profile.tokens.filter(t=>t==="oak").length'),1);
  b.run('World.rest(world);goWorld("tavern");spendTime(()=>.50)');
  assert.equal(b.run('world.encounter.npcId'),'edmund');assert.equal(b.run('availableOffers("edmund").some(o=>o.mode==="special-badge")'),false);
@@ -1062,7 +1062,7 @@ test('all NPCs use distinct regional dialogue and concerned art when the actual 
  assert.equal(lines.size,14);
 });
 
-test('ordinary turns stay silent and response dialogue survives reload and the first ordinary roll',async()=>{
+test('ordinary turn starts silently and priority response dialogue survives reload and rolling',async()=>{
  let b=browser();encounter(b,'oswin','cash',10);
  b.run('state.scores.player=state.terms.target-50;state.phase="banked";switchTurn()');
  assert.equal(b.run('state.reaction'),null);
@@ -1162,7 +1162,7 @@ test('drinks allow a same-day special prize rematch after loss but never a third
  assert.equal(b.run('purchaseDrink("beer");placeTableDrink("beer");spendTime(()=>.999)'),true);
  assert.equal(b.run('world.encounter.npcId'),'edmund');
  assert.equal(b.run('world.encounter.drinkRepeat'),true);
- assert.match(b.els.get('encounterLine').textContent,/한 판 더/);
+ assert.match(b.els.get('encounterLine').textContent,/한 판만 더/);
  assert.equal(b.run('world.met.edmund'),2);assert.equal(b.run('world.slot'),2);
  b=browser(b.storage);
  assert.equal(b.run('world.met.edmund'),2);assert.equal(b.run('world.drinkMet.edmund'),1);
@@ -1281,4 +1281,51 @@ test('match reference panel does not consume gameplay keyboard shortcuts',()=>{
  b.els.get('closeMatchDetails').click();
  assert.equal(b.els.get('matchDetails').open,false);
  assert.equal(b.key(' '),true);assert.equal(b.run('state.phase'),'rolling');
+});
+
+test('optional NPC chatter starts with AI roll and survives reload until meaningful reaction',()=>{
+ let b=browser();encounter(b,'elsie');
+ b.run('beginSide("ai");for(let i=0;i<100&&!Dialogue.smallTalk(npcId(),state.chatterUsed,flavorSeed());i++){state.turns.ai++;state.turns.player++;}');
+ assert.equal(b.run('state.reaction'),null);
+ b.run('roll([...getDeck("ai")])');
+ assert.equal(b.run('state.phase'),'rolling');
+ assert.equal(b.run('state.reaction.event'),'chatter');
+ assert.equal(b.els.get('matchReaction').getAttribute('data-event'),'chatter');
+ assert.equal(b.run('state.chatterUsed.length'),1);
+ const line=b.run('state.reaction.line'),pending=b.run('JSON.stringify(state.pendingDice)'),used=b.run('JSON.stringify(state.chatterUsed)');
+ b=browser(b.storage);
+ assert.equal(b.run('state.reaction.line'),line);
+ assert.equal(b.run('JSON.stringify(state.pendingDice)'),pending);
+ assert.equal(b.run('JSON.stringify(state.chatterUsed)'),used);
+ b.run('state.pendingDice=[1,2,2,3,4,6].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+ assert.equal(b.run('state.phase'),'ai-choice');assert.equal(b.run('state.reaction.line'),line);
+ b.run('state.phase="rolling";state.pendingDice=[1,1,1,2,3,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+ assert.equal(b.run('state.reaction.event'),'aiBig');
+ assert.notEqual(b.run('state.reaction.line'),line);
+ b.run('beginSide("player");roll([...getDeck("player")])');
+ assert.equal(b.run('state.reaction'),null);
+ assert.equal(b.run('JSON.stringify(state.chatterUsed)'),used);
+});
+
+test('chatter limits and priority are enforced across turns, including reply and old saves',()=>{
+ let b=browser();encounter(b,'edmund','cash',5);
+ b.run('delete state.chatterUsed;save()');b=browser(b.storage);
+ assert.equal(b.run('state.chatterUsed.length'),0);
+ b.run('for(let i=0;i<100;i++){state.turns.ai=i;state.turns.player=i+1;beginSide("ai");maybeSmallTalk()}');
+ assert.equal(b.run('state.chatterUsed.length'),1);
+ b.run('state.scores.player=state.terms.target;beginSide("ai");maybeSmallTalk()');
+ assert.equal(b.run('state.reaction.event'),'aiReply');
+ assert.equal(b.run('state.reaction.line'),'아직 끝나지 않았네.');
+ b=browser();encounter(b,'oswin');
+ const seen=b.run('JSON.stringify((()=>{for(let i=0;i<100;i++){state.turns.ai=i;state.turns.player=i+1;beginSide("ai");maybeSmallTalk()}return state.chatterUsed})())');
+ assert.equal(JSON.parse(seen).length,2);assert.equal(new Set(JSON.parse(seen)).size,2);
+});
+
+test('Marta revised lines and short Edmund wager acceptance appear in actual encounter dialogue',()=>{
+ let b=browser();meet(b,'marta');
+ assert.match(b.els.get('encounterLine').textContent,/저도 주사위라면 꽤 자신/);
+ b.run('selectEncounterOffer("cash",10)');
+ assert.equal(b.els.get('encounterLine').textContent,'“좋아요. 봐드리지는 않을 거예요.”');
+ b=browser();meet(b,'edmund');b.run('selectEncounterOffer("cash",5)');
+ assert.equal(b.els.get('encounterLine').textContent,'“좋네.”');
 });

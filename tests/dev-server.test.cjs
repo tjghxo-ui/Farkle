@@ -20,7 +20,7 @@ test('development server serves every game script and every WebP asset, with bro
  const ctx=vm.createContext({});
  for(const script of scripts){
   const r=await fetch(url+'/'+script);assert.equal(r.status,200,script);assert.match(r.headers.get('content-type'),/javascript/);
-  const source=await r.text();if(script!=='game.js')vm.runInContext(source,ctx,{filename:script});
+  const source=await r.text();if(script.split('?')[0]!=='game.js')vm.runInContext(source,ctx,{filename:script});
  }
  assert.equal(vm.runInContext('FarkleDialogue.saltvik.atmosphere.village.length',ctx),6);
  assert.equal(vm.runInContext('FarkleDialogue.saltvik.npcs.bart.name',ctx),'바트');

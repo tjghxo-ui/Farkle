@@ -23,7 +23,7 @@
   oswin:{name:'오스윈',role:'선술집 주인',coins:150,min:5,max:15,extra:[],badges:[],portrait:'assets/characters/oswin.webp',preferredDrinks:["beer"],weight:[5,4,2,4,6],line:'어서 오게. 한 판쯤 굴리고 갈 텐가?',style:'steady',skill:3},
   toby:{name:'토비',role:'농부의 아들',coins:80,min:5,max:20,extra:[],badges:[],portrait:'assets/characters/toby.webp',preferredDrinks:["cider"],weight:[2,3,5,5,4],line:'오늘은 운이 좋을 것 같아! 주사위 한 판 할래?',style:'bold',skill:1},
   edmund:{name:'에드먼드',role:'브램필드의 실력자',coins:200,min:5,max:10,extra:['oldwood'],badges:['oak'],specialBadge:'oak',portrait:'assets/characters/edmund.webp',preferredDrinks:["beer"],weight:[1,2,3,5,5],line:'운만 믿어서는 오래 버티기 어렵지. 자, 한 판 하지.',style:'calculated',skill:4,cashOnly:true},
-  marta:{name:'마르타',role:'잡화점 상인',coins:350,min:10,max:30,extra:['farmer','wood'],badges:['luck'],portrait:'assets/characters/marta.webp',preferredDrinks:["wine"],weight:[1,1,2,3,5],line:'장사도 주사위도 결국 선택이 중요하지.',style:'prudent',skill:3},
+  marta:{name:'마르타',role:'잡화점 상인',coins:350,min:10,max:30,extra:['farmer','wood'],badges:['luck'],portrait:'assets/characters/marta.webp',preferredDrinks:["wine"],weight:[1,1,2,3,5],line:'한 판 어떠세요? 저도 주사위라면 꽤 자신 있답니다.',style:'prudent',skill:3},
   elsie:{name:'엘시',role:'양치기',coins:100,min:0,max:5,extra:['shepherd'],badges:[],portrait:'assets/characters/elsie.webp',preferredDrinks:["mead"],weight:[5,4,4,2,1],line:'커다란 판돈은 부담스러워. 가볍게 한 판 어때?',style:'cautious',skill:2},
   felix:{name:'펠릭스',role:'떠돌이 행상',coins:250,min:10,max:25,extra:['farmer','wood','shepherd'],badges:['luck','retry'],portrait:'assets/characters/felix.webp',preferredDrinks:["mead"],weight:[1,2,2,4,5],line:'여행길에는 흥미로운 주사위가 참 많더군. 보여주지.',style:'bold',skill:4}
  };

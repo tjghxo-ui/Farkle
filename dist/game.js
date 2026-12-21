@@ -51,11 +51,11 @@ let profile=loaded.profile,world=loaded.world;
 function save(){try{const match=state.phase==='lobby'||state.phase==='done'?null:{...state,selection:[...state.selection]};localStorage.setItem(STORAGE,JSON.stringify({profile,world,match}));}catch{}}
 
 function newState(match=0){
- return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,scenePlace:'tavern',logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,reaction:null,receipt:null};
+ return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,scenePlace:'tavern',logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,reaction:null,chatterUsed:[],receipt:null};
 }
 function restoreMatch(data){
  if(!data||!data.terms||!World.ALL_NPCS[data.opponentId]||!['ready','rolling','choosing','ai-ready','ai-choice','banked','bust','prize'].includes(data.phase)||!['player','ai'].includes(data.side))return newState();
- return {...newState(data.match),...data,message:(data.message||'').replaceAll('동전','크렌'),logs:(data.logs||[]).map(l=>({...l,msg:l.msg?.replaceAll('동전','크렌')})),selection:new Set(data.selection||[])};
+ return {...newState(data.match),...data,message:(data.message||'').replaceAll('동전','크렌'),logs:(data.logs||[]).map(l=>({...l,msg:l.msg?.replaceAll('동전','크렌')})),selection:new Set(data.selection||[]),chatterUsed:Array.isArray(data.chatterUsed)?[...new Set(data.chatterUsed.filter(Number.isInteger))].slice(0,2):[]};
 }
 let state=restoreMatch(loaded.match);
 let inMatchView=state.phase!=='lobby';
@@ -97,15 +97,29 @@ $('worldPortrait').onanimationend=e=>{if(e.animationName==='npc-arrival')$('worl
 const REACTIONS={
  oswin:{aiReply:'허허, 아직 내 주사위가 남아 있지 않은가.',playerBust:'허허, 욕심이 화를 부르는 법이지.',aiBust:'이런, 오늘은 주사위가 말을 안 듣는군.',playerBig:'오호, 멋지게 굴렸구먼!',aiBig:'아직 늙지는 않았나 보군!',playerHot:'주사위를 전부 썼군. 제법이야.',aiHot:'한 번 더 굴려 볼까?',playerLead:'허허, 이번엔 땀 좀 흘리겠는걸.',aiLead:'자, 다시 앞섰군.',playerWin:'잘했네. 약속대로 가져가게.',aiWin:'이번 판은 내 차지군. 다음엔 자네 차례일지도.'},
  toby:{aiReply:'잠깐! 나 이번엔 진짜 잘 굴릴 거야!',playerBust:'앗, 파클이다! 이제 내 차례네!',aiBust:'아니, 하나도 없다고?',playerBig:'우와, 어떻게 그렇게 굴렸어?',aiBig:'봤지? 내가 운이 좋다고 했잖아!',playerHot:'전부 점수야? 대단한데!',aiHot:'신난다! 다시 여섯 개!',playerLead:'으, 아직 따라잡을 수 있어!',aiLead:'좋았어, 내가 앞섰다!',playerWin:'졌네… 다음엔 꼭 이길 거야!',aiWin:'이겼다! 오늘은 진짜 내 날인가 봐!'},
- edmund:{aiReply:'훌륭하군. 이제 내가 답할 차례네.',playerBust:'그럴 때는 멈추는 법도 알아야 하지.',aiBust:'흠. 판단을 잘못했군.',playerBig:'훌륭한 조합이군.',aiBig:'나쁘지 않은 결과야.',playerHot:'기회를 잘 살려 보게.',aiHot:'기회가 왔군. 계속하지.',playerLead:'흠, 이제 승부가 진지해졌군.',aiLead:'아직 끝난 건 아니지만 앞섰네.',playerWin:'좋은 승부였네. 약속은 지키지.',aiWin:'이번에는 내가 이겼군. 수고했네.'},
- marta:{aiReply:'잠깐만요. 셈은 제 차례가 끝나고 하죠.',playerBust:'과한 욕심은 손해를 부른답니다.',aiBust:'아이참, 계산이 어긋났네요.',playerBig:'그 점수라면 손해가 크겠는데요?',aiBig:'오, 아주 수지맞는 굴림이네요.',playerHot:'여섯 개를 모두 쓰다니, 솜씨가 좋군요.',aiHot:'좋아요. 한 번 더 굴려 보죠.',playerLead:'방심하면 안 되겠군요.',aiLead:'이번에는 제가 조금 앞서네요.',playerWin:'정정당당한 승리예요. 가져가세요.',aiWin:'오늘은 제가 이익을 봤네요. 좋은 판이었어요.'},
+ edmund:{aiReply:'아직 끝나지 않았네.',playerBust:'그럴 때는 멈추는 법도 알아야 하지.',aiBust:'···이런.',playerBig:'제법이군.',aiBig:'흠.',playerHot:'기회를 잘 살려 보게.',aiHot:'기회가 왔군. 계속하지.',playerLead:'···호오.',aiLead:'아직 끝난 건 아니지만 앞섰네.',playerWin:'내 패배군.',aiWin:'좋은 판이었네.'},
+ marta:{aiReply:'잠깐만요. 셈은 제 차례가 끝나고 하죠.',playerBust:'과한 욕심은 손해를 부른답니다.',aiBust:'아이참, 계산이 어긋났네요.',playerBig:'어머, 제법이신데요?',aiBig:'오늘은 운이 따라주네요.',playerHot:'여섯 개를 모두 쓰다니, 솜씨가 좋군요.',aiHot:'좋아요. 한 번 더 굴려 보죠.',playerLead:'방심하면 안 되겠군요.',aiLead:'이번에는 제가 조금 앞서네요.',playerWin:'제가 졌네요. 자, 받으세요.',aiWin:'후후, 즐거운 판이었어요.'},
  elsie:{aiReply:'저도 마지막으로 한 번 해 볼게요!',playerBust:'어머, 아쉬워라… 다음엔 잘 될 거예요.',aiBust:'아… 너무 많이 굴렸나 봐요.',playerBig:'와, 정말 잘하시는군요!',aiBig:'어머! 이런 점수는 처음이에요.',playerHot:'모두 점수라니 신기하네요!',aiHot:'이번에는 운이 따랐네요!',playerLead:'저도 조금 더 힘내야겠어요.',aiLead:'어머, 제가 앞서고 있네요.',playerWin:'축하해요! 즐거운 판이었어요.',aiWin:'제가 이겼어요? 정말 즐거웠어요.'},
  felix:{aiReply:'마지막 주사위까지 봐야 하는 법이지.',playerBust:'운명은 욕심 많은 사람을 좋아하지 않지.',aiBust:'이런, 오늘 주사위 녀석들이 날 배신하는군.',playerBig:'흥미롭군. 운인지 실력인지 더 보겠네.',aiBig:'후후, 여행길에서 배운 솜씨지.',playerHot:'전부 썼군. 계속 해보게.',aiHot:'이런 기회는 놓칠 수 없지.',playerLead:'제법이군. 긴장을 놓을 수 없겠어.',aiLead:'슬슬 행운이 내 쪽으로 오는군.',playerWin:'제법이군. 여행길에 또 만나도록 하지.',aiWin:'이번 판은 내 차지야. 다음 기회를 노려보게.'}
 };
 const CONCERNED_EVENTS=new Set(['aiBust','playerBig','playerHot','playerLead','playerWin','aiReply']);
+function flavorSeed(){return [world.region,state.sceneDay,state.sceneSlot,npcId(),state.turns.player,state.turns.ai,state.round].join('|');}
+function maybeSmallTalk(){
+ if(state.side!=='ai'||state.phase!=='ai-ready'||state.reaction)return false;
+ const talk=Dialogue.smallTalk(npcId(),state.chatterUsed,flavorSeed());if(!talk)return false;
+ state.chatterUsed.push(talk.index);state.reaction={event:'chatter',line:talk.line,mood:'neutral'};return true;
+}
 function react(event){
- const line=(world.region==='saltvik'?(Dialogue.saltvik.npcs[npcId()]?.reactions?.[event]||Dialogue.saltvik.npcs[npcId()]?.[event]):null)||REACTIONS[npcId()]?.[event];
+ let line=(world.region==='saltvik'?(Dialogue.saltvik.npcs[npcId()]?.reactions?.[event]||Dialogue.saltvik.npcs[npcId()]?.[event]):null)||REACTIONS[npcId()]?.[event];
  if(!line)return;
+ const id=npcId(),variant=Dialogue.flavorUnit(flavorSeed()+'|reaction|'+event);
+ // Edmund sometimes simply keeps playing instead of narrating his own lead
+ // or a hot-dice continuation. Never suppress a bust, reply or settlement.
+ if(id==='edmund'&&['aiLead','aiHot'].includes(event)&&variant<.6){state.reaction=null;return;}
+ if(id==='elsie'&&variant<.5){
+  if(event==='playerBust')line='양들도 한꺼번에 너무 많이 몰면 도망가 버려요.';
+  if(event==='aiWin')line='후후, 오늘은 양들한테도 자랑해야겠어요.';
+ }
  state.reaction={event,line,mood:CONCERNED_EVENTS.has(event)?'concerned':'pleased'};
 }
 function renderReaction(){
@@ -116,7 +130,7 @@ function renderReaction(){
  portrait.setAttribute('alt',npc().name+' 일러스트');
  portrait.setAttribute('data-mood',mood);
  $('matchReaction').hidden=!reaction;
- $('matchReaction').setAttribute('data-mood',mood);
+ $('matchReaction').setAttribute('data-mood',mood);$('matchReaction').setAttribute('data-event',reaction?.event||'');
  if($('reactionLine').textContent!==(reaction?'“'+reaction.line+'”':''))$('reactionLine').textContent=reaction?'“'+reaction.line+'”':'';
 }
 function paintScene(element,place,slot,wide=false){
@@ -160,8 +174,8 @@ function replyFor(id,offer){
  const replies={
   oswin:{cash:'좋지. 장작불이 꺼지기 전에 한 판 끝내 보세.'},
   toby:{cash:amount>=15?'오, 제법 큰 판이네! 이번에는 내가 이길 거야.':'좋아! 오늘은 내 운이 좋을 것 같거든.'},
-  edmund:{cash:'그 정도면 적당하군. 자, 실력을 보여주게.','special-badge':'좋네. 내가 직접 깎은 이 징표를 걸지. 자네는 '+amount+'크렌, 만 점까지 가 보세.'},
-  marta:{cash:'좋아요. 손해 볼 생각은 없으니까 각오해요.',dice:'좋아요. 이기는 사람이 상대의 주사위를 하나 고르는 거죠?',badge:'좋아요. 징표까지 거는 판이라니 제법 흥미롭겠네요.'},
+  edmund:{cash:'좋네.','special-badge':'좋네. 내가 직접 깎은 이 징표를 걸지. 자네는 '+amount+'크렌, 만 점까지 가 보세.'},
+  marta:{cash:'좋아요. 봐드리지는 않을 거예요.',dice:'마침 눈여겨보던 주사위가 있거든요.',badge:'징표까지요? 좋아요.'},
   elsie:{cash:'그 정도라면 괜찮아요. 즐겁게 한 판 해봐요.',dice:'그 주사위라면 걸어볼 만하겠네요. 조심해서 굴려야겠어요.'},
   felix:{cash:'흥미롭군. 여행길에 크렌이 더 필요한 참이었어.',dice:'흔치 않은 주사위들이지. 좋아, 손에 넣어 보게.',badge:'징표 내기라니, 오랜만에 제대로 된 승부가 되겠는걸.'}
  };
@@ -398,7 +412,7 @@ function commitSelection(){
 }
 async function roll(types,only=null,gather=null){
  if(only!==null&&!Array.isArray(only))only=[only];
- const match=state.match;if(!state.reaction?.event.endsWith('Hot')&&state.reaction?.event!=='aiReply')state.reaction=null;state.phase='rolling';state.rollCount=only===null?types.length:state.dice.length;state.selection.clear();
+ const match=state.match;if(!state.reaction?.event.endsWith('Hot')&&state.reaction?.event!=='aiReply')state.reaction=null;maybeSmallTalk();state.phase='rolling';state.rollCount=only===null?types.length:state.dice.length;state.selection.clear();
  // Persist the outcome before any pickup or shaking animation.
  state.pendingDice=only===null?diceFor(types):state.dice.map((d,i)=>only.includes(i)?{...d,value:rollValue(d.type),rot:Math.round((Math.random()-.5)*24)}:d);
  const onTable=gather??state.dice,collectCount=only===null?onTable.length:only.length;
@@ -456,7 +470,7 @@ function resolveRoll(){
   log((side==='player'?'나':rivalName())+' · 파클 ('+state.points+'점 소멸)','bad');state.points=0;redraw();later(switchTurn,1450);return;
  }
  // Keep the reply line visible until a meaningful roll event or the end of the turn.
- if(state.reaction?.event!=='aiReply')state.reaction=null;
+ if(!['aiReply','chatter'].includes(state.reaction?.event))state.reaction=null;
  if(choices[0].score>=1000)react(side+'Big');
  state.phase=side==='player'?'choosing':'ai-choice';notice(side==='player'?'점수가 되는 눈을 고르자.':rivalName()+'의 선택…');redraw();
  if(side==='ai')later(()=>aiChoose(choices),830);
@@ -538,7 +552,11 @@ function finishSettlement(side,choice=null){
  let result;
  try{result=Core.settle(profile,profile.rival,state.terms,side,choice)}catch(e){notice(e.message,'bad');return;}
  state.phase='done';react(side+'Win');
- if(state.terms.mode==='special-badge'&&npcId()==='edmund'&&win)state.reaction.line='훌륭한 승부였네. 이건 자네가 간직하게.';
+ if(state.terms.mode==='special-badge'&&npcId()==='edmund'&&win)state.reaction.line='별거 아니지만, 가져가게.';
+ if(win&&npcId()==='toby'&&state.terms.mode==='cash'&&state.terms.stake>0){
+  if(profile.rival.coins<=20)state.reaction.line='오늘은 여기까지만 해야겠다. 아버지한테 씨앗 살 돈까지 잃었다고 할 순 없잖아.';
+  else if(Dialogue.flavorUnit(flavorSeed()+'|honor')<.4)state.reaction.line='졌으니까 돈을 내야지. 아쉽긴 하지만 약속은 약속이잖아.';
+ }
  World.finish(world,{winner:side,mode:state.terms.mode,stake:state.terms.stake,result,scores:state.scores});
  if(win)profile.wins++;else profile.losses++;
  if(!profile.rival.token&&profile.rival.tokens.length)profile.rival.token=profile.rival.tokens[0];
@@ -727,7 +745,7 @@ function openModal(type,data={}){
   modalHeader('설정','');
   body.append(div('settings-row','저장 데이터'),button('게임 초기화',()=>openModal('reset'),!unlocked(),'settings-danger'));
   if(!unlocked())body.append(div('item-detail','대결이 끝난 뒤 초기화할 수 있다.'));
-  body.append(div('item-detail','v0.8.8'));
+  body.append(div('item-detail','v0.8.9'));
  }else if(type==='reset'){
   modalHeader('처음부터 시작할까요?','');
   body.append(div('reset-warning','크렌, 주사위, 징표, NPC의 기억을 포함한 모든 진행 상황이 삭제됩니다.'));

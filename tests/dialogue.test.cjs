@@ -41,3 +41,55 @@ test('recovery suggestion and response select only actually eligible modes and d
  assert.equal(D.reply(w,'felix',player,offers[0],offers),null);
  assert.equal(JSON.stringify({w,player,offers}),before);
 });
+
+test('all six Bramfield characters have deterministic independent small talk, no repeats and reserved limits',()=>{
+ const oldRandom=Math.random;
+ Math.random=()=>{throw Error('Dialogue must not consume the gameplay RNG');};
+ try{
+  for(const id of Object.keys(W.NPCS)){
+   const used=[],spoken=[];
+   for(let turn=0;turn<500;turn++){
+    const seed=id+'|'+turn;
+    const a=D.smallTalk(id,used,seed),b=D.smallTalk(id,used,seed);
+    assert.deepEqual(a,b);
+    if(!a)continue;
+    assert.ok(!used.includes(a.index));assert.ok(a.line.length>3);
+    used.push(a.index);spoken.push(a.line);
+   }
+   assert.equal(used.length,id==='edmund'?1:2);
+   assert.equal(new Set(spoken).size,spoken.length);
+  }
+  assert.equal(D.smallTalk('bart',[],'test'),null);
+ }finally{Math.random=oldRandom;}
+});
+test('Elsie named sheep have a separate ten percent optional reveal and all six names occur',()=>{
+ const names=['알트하르트','프리드리히','엘레오노라','지크문트','발데마르','테오도르'];
+ const counts=new Map(names.map(n=>[n,{total:0,reveal:0}]));
+ let plainFriedrich=false,rareFriedrich=false;
+ for(let i=0;i<60000;i++){
+  const talk=D.smallTalk('elsie',[],'sheep-test|'+i);if(!talk)continue;
+  const name=names.find(n=>talk.line.includes(n));if(!name)continue;
+  const record=counts.get(name);record.total++;
+  if(talk.line.includes('는 양 이름이에요!'))record.reveal++;
+  if(name==='프리드리히'){
+   if(talk.line==='프리드리히가 새로 산 주사위를 먹어버렸어요...')plainFriedrich=true;
+   if(talk.line==='프리드리히가 새로 산 주사위를 먹어버렸어요... 참, 프리드리히는 양 이름이에요!')rareFriedrich=true;
+  }
+ }
+ for(const {total,reveal} of counts.values()){
+  assert.ok(total>1000);assert.ok(reveal/total>.075&&reveal/total<.125,'independent approximately ten percent reveal');
+ }
+ assert.ok(plainFriedrich&&rareFriedrich);
+});
+test('Edmund is notably less talkative; Felix includes future-world rumours and Marta has no royal ambitions',()=>{
+ let edmund=0,oswin=0,felixDragon=false,martaCapital=false,tobyCapital=false;
+ for(let i=0;i<3000;i++){
+  const seed='character|'+i;
+  if(D.smallTalk('edmund',[],seed))edmund++;
+  if(D.smallTalk('oswin',[],seed))oswin++;
+  if(D.smallTalk('felix',[],seed)?.line.includes('용의 뼈'))felixDragon=true;
+  if(D.smallTalk('marta',[],seed)?.line.includes('왕도'))martaCapital=true;
+  if(D.smallTalk('toby',[],seed)?.line.includes('왕도'))tobyCapital=true;
+ }
+ assert.ok(edmund<oswin/2);assert.ok(felixDragon&&tobyCapital);assert.equal(martaCapital,false);
+});
