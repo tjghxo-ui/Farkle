@@ -1028,9 +1028,9 @@ function workCube(value,i,held,animate){
  const el=document.createElement('button');el.type='button';el.className='dice-slot die-bone work-die clickable';
  el.style.setProperty('--orientation',orientation[value+1]);el.style.setProperty('--rot',((i%3)-1)*5+'deg');
  el.setAttribute('aria-label',(i+1)+'번 '+face.name+(held?' 보관됨':''));el.setAttribute('aria-pressed',held);
- el.title=face.name;el.disabled=a.rerolled;el.addEventListener('click',()=>toggleWorkDie(i));
+ el.setAttribute('aria-keyshortcuts',String(i+1));el.title=face.name;el.disabled=a.rerolled;el.addEventListener('click',()=>toggleWorkDie(i));
  el.classList.toggle('selected',held);el.classList.toggle('work-tumble',animate);
- const cube=div('cube');
+ const cube=div('cube');cube.setAttribute('aria-hidden','true');
  for(let j=0;j<6;j++){
   const mark=WORK_MARKS[faces[j]],side=div('face face'+(j+1)+' work-face');
   side.style.setProperty('--mark-color',mark.color);
@@ -1052,7 +1052,7 @@ function renderWork(animated=[]){
   wrap.append(workCube(v,i,held,animated.includes(i)),div('work-die-key',String(i+1)));dice.append(wrap);
  });
  $('workLegend').textContent=fish?'같은 생선 2개 = 상자 1개':'돌 0 · 밀 1 · 밀단 2';
- $('workHint').textContent=a.rerolled?'작업을 마칠 수 있다.':'보관할 주사위를 골라 한 번 더 굴릴 수 있다.';
+ $('workHint').textContent=a.rerolled?'재굴림 완료':'주사위 보관 · 재굴림 1회';
  $('workRerollBtn').disabled=a.rerolled||a.held.length===a.dice.length;
  $('workFinishBtn').disabled=false;
  syncNav();$('wallet').textContent=profile.coins.toLocaleString('ko-KR');save();
