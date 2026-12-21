@@ -219,7 +219,7 @@ test('local taverns sell the agreed drinks without spending time and pay the tav
  assert.equal(w.slot,0);
  w.place='village';W.travel(w,p,()=>.5);
  const rowan=w.accounts.rowan.coins;
- assert.deepEqual(Object.keys(W.drinkCatalog(w)),['beer','cider','mead','wine','moonshine']);
+ assert.deepEqual(Object.keys(W.drinkCatalog(w)),['beer','cider','wine','moonshine']);
  w.place='tavern';assert.equal(W.buyDrink(w,p,'moonshine'),4);
  assert.equal(w.accounts.rowan.coins,rowan+4);
  assert.equal(p.drinks.beer,1);assert.equal(p.drinks.cider,1);assert.equal(p.drinks.moonshine,1);
@@ -267,10 +267,10 @@ test('merchant schedules, regional travellers, and unavailable drink invitations
  W.meetWithDrink(w,p,'wine',()=>0);assert.equal(w.encounter.npcId,'marta');assert.equal(w.encounter.place,'tavern');
  W.decline(w);W.rest(w,()=>.5);
  W.travel(w,p,()=>.5);assert.equal(w.day,3);
- w.place='tavern';assert.deepEqual(W.drinkCandidates(w,'mead'),[]);assert.deepEqual(W.drinkCandidates(w,'moonshine'),['bart','howell']);
- W.rest(w,()=>.5);w.place='tavern';assert.deepEqual(W.drinkCandidates(w,'mead'),['felix']);
- W.rest(w,()=>.5);w.place='tavern';assert.deepEqual(W.drinkCandidates(w,'moonshine'),['bart','howell','marena']);assert.deepEqual(W.drinkCandidates(w,'wine'),['marena']);
- W.meetWithDrink(w,p,'moonshine',()=>.999);assert.equal(w.encounter.npcId,'marena');W.decline(w);assert.deepEqual(W.drinkCandidates(w,'wine'),[]);
+ w.place='tavern';assert.deepEqual(W.drinkCandidates(w,'mead').filter(id=>!W.TRAVEL_NPCS[id]),[]);assert.deepEqual(W.drinkCandidates(w,'moonshine'),['bart','howell']);
+ W.rest(w,()=>.5);w.place='tavern';assert.deepEqual(W.drinkCandidates(w,'mead').filter(id=>!W.TRAVEL_NPCS[id]),['felix']);
+ W.rest(w,()=>.5);w.place='tavern';assert.deepEqual(W.drinkCandidates(w,'moonshine'),['bart','howell','marena']);assert.deepEqual(W.drinkCandidates(w,'wine').filter(id=>!W.TRAVEL_NPCS[id]),['marena']);
+ W.meetWithDrink(w,p,'moonshine',()=>.999);assert.equal(w.encounter.npcId,'marena');W.decline(w);assert.deepEqual(W.drinkCandidates(w,'wine').filter(id=>!W.TRAVEL_NPCS[id]),[]);
 });
 
 test('future drink-only characters never enter normal encounters, still respect schedules and require a preferred drink',()=>{

@@ -20,7 +20,17 @@ const TYPES={
  whalebone:{name:'고래뼈 주사위',desc:'6에 크게 편향된다.',weights:[2,1,1,2,1,5],price:80,material:'고래뼈'},
  sinker:{name:'그물추 주사위',desc:'짝수에 편향된다.',weights:[1,3,1,3,1,3],price:40,material:'무거운 금속'},
  sailor:{name:'선원의 주사위',desc:'1과 6에 고르게 치우친다.',weights:[4,2,2,2,2,4],price:65,material:'바닷물에 닳은 목재'},
- coral:{name:'산호 주사위',desc:'3과 5에 크게 편향된다.',weights:[1,1,4,1,4,1],price:100,material:'붉은 산호'}
+ coral:{name:'산호 주사위',desc:'3과 5에 크게 편향된다.',weights:[1,1,4,1,4,1],price:100,material:'붉은 산호'},
+ mercenary:{name:'용병의 주사위',desc:'가중치 '+ '3/2/2/2/5/6',weights:[3, 2, 2, 2, 5, 6],price:85,material:'낡은 뼈',image:'assets/dice/mercenary.webp'},
+ bard:{name:'악사의 주사위',desc:'가중치 '+ '2/2/5/2/2/5',weights:[2, 2, 5, 2, 2, 5],price:90,material:'어두운 목재',image:'assets/dice/bard.webp'},
+ hawthorn:{name:'산사나무 주사위',desc:'가중치 '+ '5/3/2/3/2/2',weights:[5, 3, 2, 3, 2, 2],price:75,material:'산사나무',image:'assets/dice/hawthorn.webp'},
+ knight:{name:'기사의 주사위',desc:'가중치 '+ '3/2/4/2/3/4',weights:[3, 2, 4, 2, 3, 4],price:85,material:'아이보리 뼈',image:'assets/dice/knight.webp'},
+ pilgrimred:{name:'순례길의 주사위',desc:'가중치 '+ '4/3/3/3/4/3',weights:[4, 3, 3, 3, 4, 3],price:65,material:'붉게 착색한 뼈',image:'assets/dice/pilgrimred.webp'},
+ lion:{name:'사자의 주사위',desc:'가중치 '+ '4/1/2/2/4/5',weights:[4, 1, 2, 2, 4, 5],price:125,material:'검은 뼈',image:'assets/dice/lion.webp'},
+ silver:{name:'백은의 주사위',desc:'가중치 '+ '6/2/2/2/5/3',weights:[6, 2, 2, 2, 5, 3],price:225,material:'은테를 두른 뼈',image:'assets/dice/silver.webp'},
+ painted:{name:'채색 주사위',desc:'가중치 '+ '3/2/3/2/3/2',weights:[3, 2, 3, 2, 3, 2],price:65,material:'천연 안료 목재',image:'assets/dice/painted.webp'},
+ dragonbone:{name:'용골 주사위',desc:'가중치 '+ '2/1/2/1/3/6',weights:[2, 1, 2, 1, 3, 6],price:140,material:'정체불명의 뼈',image:'assets/dice/dragonbone.webp'},
+ mask:{name:'가면의 주사위',desc:'가중치 '+ '4/2/2/2/4/4',weights:[4, 2, 2, 2, 4, 4],price:90,material:'자주색 목재',image:'assets/dice/mask.webp'}
 };
 const TOKENS={
  retry:{name:'재기의 인장',desc:'활성화 후 다음 파클 1회를 무효화하고 같은 주사위를 다시 던진다.',price:30,kind:'general',icon:'✦'},
@@ -29,9 +39,19 @@ const TOKENS={
  luck:{name:'소박한 행운의 징표',desc:'한 판에 한 번, 선택한 주사위 1개를 다시 굴린다.',price:48,kind:'general',reroll:1,icon:'✧'},
  oak:{name:'참나무 징표',desc:'한 판에 한 번, 선택한 주사위 2개를 다시 굴린다. 에드먼드가 직접 깎았다.',kind:'unique',reroll:2,icon:'◆'},
  fish:{name:'축축한 생선',desc:'빈 그물 · 활성화한 차례에 파클이 나면 이번 차례에 모은 점수의 절반을 확정한다.',kind:'unique',icon:'◇'},
- compass:{name:'고장 난 나침반',desc:'한 판에 한 번, 선택한 주사위 하나를 정반대 눈으로 바꾼다. (1↔6, 2↔5, 3↔4)',kind:'unique',flip:1,icon:'✦'}
+ compass:{name:'고장 난 나침반',desc:'한 판에 한 번, 선택한 주사위 하나를 정반대 눈으로 바꾼다. (1↔6, 2↔5, 3↔4)',kind:'unique',flip:1,icon:'✦'},
+ applause:{name:'갈채의 인장',desc:'활성화 후 이번 차례에 모든 주사위를 사용하면 350점을 더한다.',price:120,kind:'general'},
+ royalring:{name:'낡은 인장 반지',desc:'선택한 주사위 하나를 1로 바꾼다.',kind:'unique',set:1},
+ temperance:{name:'절제의 인장',desc:'활성화 후 다음 점수 확정에 남은 주사위당 50점, 최대 250점을 더한다.',price:95,kind:'general'},
+ courage:{name:'용기의 인장',desc:'활성화 후 다음 굴림에서 점수가 되는 눈이 나오면 300점을 더한다.',price:120,kind:'general'},
+ patience:{name:'인내의 인장',desc:'활성화한 차례에 파클이 나면 이번 차례 점수의 절반을 최대 500점까지 확정한다.',price:110,kind:'general'},
+ mercy:{name:'자비의 인장',desc:'선택한 주사위 하나를 5로 바꾼다.',price:135,kind:'general',set:5},
+ abundance:{name:'풍요의 인장',desc:'활성화 후 다음 굴림에 평범한 뼈 주사위 하나를 추가한다.',price:150,kind:'general'},
+ harmony:{name:'조화의 인장',desc:'활성화 후 다음에 보관하는 점수 조합의 점수를 두 배로 한다.',price:150,kind:'general'},
+ deception:{name:'기만의 인장',desc:'선택한 주사위 하나를 6으로 바꾼다.',price:125,kind:'general',set:6},
+ twins:{name:'쌍환의 인장',desc:'서로 다른 두 쌍을 500점 조합으로 인정한다. 장착 중 상시 적용.',price:180,kind:'general',passive:true}
 };
-function scoring(vals){
+function standardScore(vals){
  if(!vals.length)return 0;
  const c=Array(7).fill(0);for(const v of vals)c[v]++;
  const counts=c.slice(1);
@@ -47,10 +67,24 @@ function scoring(vals){
  }
  return score;
 }
-function legalChoices(dice){
+// A selected set must be completely covered; the passive never double-counts dice.
+function scoring(vals,badge=null){
+ const base=standardScore(vals);if(badge!=='twins'&&vals.length<=6)return base;
+ let best=base;const n=vals.length;
+ if(n===7){for(let i=0;i<n;i++){const a=standardScore(vals.filter((_,j)=>j!==i)),b=standardScore([vals[i]]);if(a>0&&b>0)best=Math.max(best,a+b);}}
+ if(badge==='twins'&&n>=4){
+  const counts=Array(7).fill(0);for(const v of vals)counts[v]++;
+  for(let a=1;a<=6;a++)for(let b=a+1;b<=6;b++)if(counts[a]>=2&&counts[b]>=2){
+   const rest=[...vals];for(const v of [a,a,b,b])rest.splice(rest.indexOf(v),1);
+   const extra=standardScore(rest);if(extra>=0)best=Math.max(best,500+extra);
+  }
+ }
+ return best;
+}
+function legalChoices(dice,badge=null){
  let choices=[];for(let mask=1;mask<(1<<dice.length);mask++){
    let indexes=[];for(let i=0;i<dice.length;i++)if(mask&(1<<i))indexes.push(i);
-   const score=scoring(indexes.map(i=>dice[i].value));
+   const score=scoring(indexes.map(i=>dice[i].value),badge);
    if(score>0)choices.push({indexes,score});
  }return choices.sort((a,b)=>b.score-a.score||a.indexes.length-b.indexes.length);
 }

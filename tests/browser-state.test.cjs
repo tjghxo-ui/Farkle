@@ -577,7 +577,7 @@ test('clean tavern dialogue hides empty equipment slots, retains actual gear and
  assert.equal(b.run('world.encounter.npcId'),'edmund');
  assert.equal(equipment.hidden,false);assert.ok(equipment.textContent.startsWith('특수 주사위: '));
  assert.ok(equipment.textContent.includes('징표: 참나무 징표'));assert.ok(!equipment.textContent.includes('없음'));
- b.run('World.rest(world);goWorld("tavern");spendTime(()=>.99)');
+ b.run('World.rest(world);goWorld("tavern");World.meet(world,()=>.99);renderWorld()');
  assert.equal(equipment.hidden,false);assert.ok(equipment.textContent.includes('특수 주사위: '));
  assert.ok(equipment.textContent.includes('징표: '));
  b.run('world.accounts.felix.deck=Array(6).fill("bone");renderWorld()');
@@ -915,7 +915,7 @@ test('fish can protect the AI but does not bank a reward from zero or end a matc
 
 
 function meetSalt(b,id){
- b.run('goWorld("tavern");{const ids=World.tavernNpcs(world),weights=ids.map(id=>World.ALL_NPCS[id].weight[world.slot]),i=ids.indexOf('+JSON.stringify(id)+');if(i<0)throw Error("missing salt npc");spendTime(()=>(weights.slice(0,i).reduce((a,b)=>a+b,0)+weights[i]/2)/weights.reduce((a,b)=>a+b,0))}');
+ b.run('goWorld("tavern");{const ids=World.tavernNpcs(world),weights=ids.map(id=>World.ALL_NPCS[id].weight[world.slot]),i=ids.indexOf('+JSON.stringify(id)+');if(i<0)throw Error("missing salt npc");World.meet(world,()=>(weights.slice(0,i).reduce((a,b)=>a+b,0)+weights[i]/2)/weights.reduce((a,b)=>a+b,0));renderWorld()}');
  assert.equal(b.run('world.encounter.npcId'),id);
 }
 test('Saltvik browser travel, fixed fish-shop, existing save, and return stay consistent',()=>{
@@ -1369,4 +1369,31 @@ test('Saltvik chatter is visible on the first AI roll, persists across reload an
  b.run('state.scores.player=state.terms.target;state.turns.player=state.turns.ai+1;beginSide("ai");maybeSmallTalk()');
  assert.equal(b.run('state.reaction.event'),'aiReply');
  assert.equal(b.run('state.reaction.line'),'허, 바람이 아직 내 쪽으로 불 수도 있지.');
+});
+test('journey stop suppresses camp ordering and auto-advances after last slot is spent',()=>{
+ let b=browser();b.run('World.travel(world,profile,()=>.5,5);goWorld(world.place);renderWorld()');
+ assert.equal(b.els.get('worldTitle').textContent,'야영지');assert.equal(b.els.get('remainingSlots').textContent,'2 / 2');
+ assert.equal(b.els.get('drinkMenuBtn').hidden,true);assert.equal(b.els.get('tableDrinkBtn').hidden,false);
+ assert.equal(b.els.get('worldNav').disabled,true);assert.equal(b.els.get('shopNav').disabled,true);
+ b.run('spendTime(()=>.99);spendTime(()=>.99)');finishTransition(b);
+ assert.equal(b.els.get('worldTitle').textContent,'길목의 여관');assert.equal(b.els.get('remainingSlots').textContent,'3 / 3');
+ b.els.get('drinkMenuBtn').click();assert.equal(b.els.get('drinkItems').children.length,4);
+ const drinks=b.run('JSON.stringify(world.journey.drinks)');b=browser(b.storage);assert.equal(b.run('JSON.stringify(world.journey.drinks)'),drinks);
+ b.els.get('restBtn').click();finishTransition(b);assert.equal(b.run('world.day'),6);assert.equal(b.run('world.region'),'saltvik');
+});
+test('passive scoring applies to player choices, blocks Q, and fixed-value badges modify a selected die',()=>{
+ const b=browser();b.run('profile.token="twins";profile.tokens=["twins"];renderWorld()');encounter(b,'oswin','cash',5);
+ b.run('state.phase="rolling";state.pendingDice=[2,2,6,6].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+ assert.equal(b.run('state.phase'),'choosing');assert.equal(b.els.get('tokenBtn').disabled,true);b.els.get('autoBtn').click();assert.equal(b.run('selectScore()'),500);
+ b.run('state.terms.badges.player="deception";state.selection=new Set([0]);state.tokenUsed.player=false;redraw()');b.els.get('tokenBtn').click();assert.equal(b.run('state.dice[0].value'),6);assert.equal(b.run('state.tokenUsed.player'),true);
+});
+test('all twelve travelers can render a real encounter, start and settle a match with supplied art',()=>{
+ for(const id of Object.keys(require('../dist/world.js').TRAVEL_NPCS)){
+  const b=browser();b.run('profile.coins=1000;world.day=3;world.slot=1;world.place="tavern";world.encounter={npcId:'+JSON.stringify(id)+',day:3,slot:0,place:"tavern",started:false,offer:null};renderWorld()');
+  assert.ok(b.els.get('worldPortrait').getAttribute('src').includes(id));
+  b.run('const o=availableOffers(world.encounter.npcId)[0];selectEncounterOffer(o.mode,o.stake);openEncounter()');
+  assert.equal(b.run('state.opponentId'),id);b.run('state.side="ai";react("aiBust");redraw()');
+  assert.ok(b.els.get('matchPortrait').getAttribute('src').includes('concerned'));
+  b.run('finishSettlement("player")');assert.equal(b.run('world.encounter'),null);
+ }
 });

@@ -27,6 +27,10 @@
  };
  const SALT_IDS=Object.keys(SALT_PEOPLE);
  Object.assign(PEOPLE,SALT_PEOPLE);
+ const TRAVEL_IDS=['lothar','konrad','beggar','adela','albrecht','matthias','bruno','lucian','clara','alonso','beatrice','fortunatus'];
+ const TRAVEL_CAP=[2,2,0,2,3,2,2,4,5,2,2,6];
+ for(const [i,id] of TRAVEL_IDS.entries())PEOPLE[id]={income:[5,10],upkeep:5,comfort:id==='fortunatus'?650:350,reserve:30,dice:TRAVEL_CAP[i],badges:1,prefer:[],badge:[]};
+
 
  const TRADER_DICE=['ivory','ember','jade','onyx','brass','oldwood'];
  const TRADER_BADGES=['retry','smith','dawn','luck'];
@@ -37,6 +41,7 @@
   w.economy.people??={};
   for(const id of IDS)w.economy.people[id]??=record();
   if(w.visitedSaltvik)for(const id of SALT_IDS)w.economy.people[id]??=record();
+  for(const id of TRAVEL_IDS)if(w.accounts?.[id])w.economy.people[id]??=record();
   return w.economy;
  }
  function activityFor(w,id){return w.economy?.people?.[id]||record();}
@@ -223,5 +228,10 @@
   }
   e.tradersUpdatedDay=day;return true;
  }
- return Object.freeze({PEOPLE,fresh,ensure,activityFor,isPresent,advance,advanceSalt,advanceTraders});
+ function advanceTravel(w,day,rng=Math.random){
+  const e=ensure(w);if(e.travelUpdatedDay>=day)return false;
+  for(const id of TRAVEL_IDS)if(w.accounts[id])income(w,id,day,rng);
+  e.travelUpdatedDay=day;return true;
+ }
+ return Object.freeze({PEOPLE,fresh,ensure,activityFor,isPresent,advance,advanceSalt,advanceTraders,advanceTravel});
 });

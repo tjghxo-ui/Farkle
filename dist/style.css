@@ -959,3 +959,34 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavio
 #app>.header .coin{display:block;flex:none;width:27px;height:27px;object-fit:contain;filter:drop-shadow(0 1px 2px #0008)}
 @media(max-width:760px){#app>.header .coin{width:22px;height:22px}}
 @media(max-height:500px) and (orientation:landscape){#app>.header .coin{width:22px;height:22px}}
+/* Itinerant encounters · v0.10 */
+.die-mercenary{--light:#d1bd94;--base:#a18a62;--shade:#645030;--pip:#35281e;--piplight:#9b7041}
+.die-bard{--light:#af8150;--base:#81552e;--shade:#4e2b19;--pip:#25334b;--piplight:#546485}
+.die-hawthorn{--light:#c87759;--base:#99513c;--shade:#5e3025;--pip:#194430;--piplight:#8ba075}
+.die-knight{--light:#f0e4c5;--base:#d1c3a1;--shade:#998261;--pip:#254d83;--piplight:#83a4c9}
+.die-pilgrimred{--light:#bd886f;--base:#9b5147;--shade:#61362e;--pip:#ecd8ab;--piplight:#fff1cc}
+.die-lion{--light:#63605a;--base:#302c28;--shade:#1a1714;--pip:#cdab62;--piplight:#f2d79e}
+.die-silver{--light:#ffefd2;--base:#d8d7cf;--shade:#969da0;--pip:#203b5e;--piplight:#63809d}
+.die-painted{--light:#f2dfb3;--base:#cfb584;--shade:#94784c;--pip:#9c4335;--piplight:#d28662}
+.die-dragonbone{--light:#ddc088;--base:#aa8352;--shade:#5b4230;--pip:#742b27;--piplight:#b05d43}
+.die-mask{--light:#98607d;--base:#713852;--shade:#472433;--pip:#eddebd;--piplight:#fff0cc}
+.die-mask .face1 .pip.on,.die-lion .face1 .pip.on{border-radius:45%}
+.die-painted .face2{--pip:#315f9c}.die-painted .face3{--pip:#47663c}.die-painted .face4{--pip:#9e7631}.die-painted .face5{--pip:#734e89}.die-painted .face6{--pip:#546675}
+.world-view[data-stop="camp"] .tavern-foreground{clip-path:inset(83% 0 0)}
+.world-view[data-stop="inn"] .tavern-foreground{clip-path:inset(79% 0 0)}
+.dice-area:has(>.dice-slot:nth-child(7)){gap:clamp(1px,1vw,12px)}
+.dice-area:has(>.dice-slot:nth-child(7)) .dice-slot{--size:calc(var(--die) * .84)}
+[data-badge="applause"]{--badge-image:url("assets/badges/applause.webp")}
+[data-badge="royalring"]{--badge-image:url("assets/badges/royalring.webp")}
+[data-badge="temperance"]{--badge-image:url("assets/badges/temperance.webp")}
+[data-badge="courage"]{--badge-image:url("assets/badges/courage.webp")}
+[data-badge="patience"]{--badge-image:url("assets/badges/patience.webp")}
+[data-badge="mercy"]{--badge-image:url("assets/badges/mercy.webp")}
+[data-badge="abundance"]{--badge-image:url("assets/badges/abundance.webp")}
+[data-badge="harmony"]{--badge-image:url("assets/badges/harmony.webp")}
+[data-badge="deception"]{--badge-image:url("assets/badges/deception.webp")}
+[data-badge="twins"]{--badge-image:url("assets/badges/twins.webp")}
+.die-catalog-art{width:54px;height:54px;object-fit:contain;flex:none}
+.face .emblem-pip{display:grid;place-items:center;background:none;color:var(--pip);font-size:calc(var(--size)*.31);line-height:1;box-shadow:none}
+.match-view .dice-stage .dice-area[data-count="7"],.match-view .dice-stage .dice-keys[data-count="7"]{--dice-slot-width:calc(var(--die)*.84 + 10px);--dice-gap:clamp(1px,1vw,12px)}
+.match-view .dice-stage .dice-area[data-count="7"] .dice-slot{--size:calc(var(--die)*.84)}

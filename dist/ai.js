@@ -10,7 +10,7 @@
   steady:{threshold:0,risk:0},calculated:{threshold:0,risk:0.02},bold:{threshold:150,risk:-.16}
  });
  const LEVELS=Object.freeze({1:'초보자',2:'애호가',3:'숙련자',4:'실력자',5:'달인'});
- const fair=[1,1,1,1,1,1], powers=[1,7,49,343,2401,16807];
+ const fair=[1,1,1,1,1,1], powers=[1,8,64,512,4096,32768];
  const cache=new Map(),scoreCache=new Map();
  function skill(n){return Math.max(1,Math.min(5,n.skill||1));}
  function probabilities(type,weighted=true){
@@ -19,8 +19,8 @@
  }
  // Exact convolution of face count probabilities. At most C(11,5)=462
  // distinct count states for six dice, even when all six weights differ.
- function distribution(types,weighted=true){
-  const key=(weighted?types.slice().sort().join(','):'fair:'+types.length);
+ function distribution(types,weighted=true,badge=null){
+  const key=(badge==='twins'?'twins:':'')+(weighted?types.slice().sort().join(','):'fair:'+types.length);
   if(cache.has(key))return cache.get(key);
   let states=new Map([[0,1]]);
   for(const type of types){
@@ -32,13 +32,13 @@
   }
   const events=new Map();let bust=0,mean=0;
   for(const [code,p] of states){
-   let best=scoreCache.get(code);
+   const scoreKey=(badge==='twins'?'twins:':'')+code;let best=scoreCache.get(scoreKey);
    if(!best){
     const dice=[];let n=code;
-    for(let i=1;i<=6;i++){const c=n%7;n=Math.floor(n/7);for(let j=0;j<c;j++)dice.push({value:i});}
-    const choices=R.legalChoices(dice);
+    for(let i=1;i<=6;i++){const c=n%8;n=Math.floor(n/8);for(let j=0;j<c;j++)dice.push({value:i});}
+    const choices=R.legalChoices(dice,badge);
     best=choices[0]?{score:choices[0].score,left:types.length-choices[0].indexes.length||6}:{score:0,left:0};
-    scoreCache.set(code,best);
+    scoreCache.set(scoreKey,best);
    }
    if(!best.score)bust+=p;
    else{const k=best.score+':'+best.left,v=events.get(k);if(v)v.p+=p;else events.set(k,{...best,p});}
@@ -54,7 +54,7 @@
  function terminal(c,total){return c.reply&&Math.max(total,c.theirs)>=c.target;}
  function won(c,total){return terminal(c,total)&&total>c.theirs;}
  function threshold(n,c,left){
-  let t=[0,200,350,500,650,800,1000][left]+(STYLES[n.style]||STYLES.steady).threshold;
+  let t=[0,200,350,500,650,800,1000,1050][left]+(STYLES[n.style]||STYLES.steady).threshold;
   if(c.theirs-c.mine>800)t+=100;if(c.theirs>=c.target*.8)t+=100;
   return Math.max(100,t);
  }
@@ -92,7 +92,7 @@
   return {action:'bank',indexes:choice.indexes,score:choice.score,armDawn:extra>0&&c.armed!=='dawn',points,total:scoreAfter(c,points,extra),extra};
  }
  function estimate(n,c,level,types,points,protect=false,salvage=false){
-  const d=distribution(types,level>=3),risk=(STYLES[n.style]||STYLES.steady).risk;
+  const d=distribution(types,level>=3,c.badge),risk=(STYLES[n.style]||STYLES.steady).risk;
   const extra=p=>badgeExtra(c,level,p);
   const saved=p=>salvage?R.fishSalvage(p):0;
   const failed=contextValue(c,level,saved(points),0);
@@ -104,7 +104,7 @@
    // Hot dice reuse the known deck. Other second-step dice use a fair approximation;
    // no search of unseen outcomes or arbitrary runtime RNG is involved.
    if(level>=5&&!won(c,scoreAfter(c,next,extra(next)))){
-    const nextTypes=e.left===6?c.deck:Array(e.left).fill('bone'),dd=distribution(nextTypes,e.left===6);
+    const nextTypes=e.left===6?c.deck:Array(e.left).fill('bone'),dd=distribution(nextTypes,e.left===6,c.badge);
     let v=dd.bust*contextValue(c,level,saved(next),0);
     for(const x of dd.events){const more=next+x.score;v+=x.p*contextValue(c,level,more,extra(more));}
     value+=.30*Math.max(0,v-risk*dd.bust*(next-saved(next))-value);
@@ -135,7 +135,7 @@
    const dice=c.dice.map(d=>({...d}));let ev=0;
    function visit(depth,weight){
     if(depth===indexes.length){
-     const score=R.legalChoices(dice)[0]?.score||0;
+     const score=R.legalChoices(dice,c.badge)[0]?.score||0;
      ev+=weight*(score||-c.points);return;
     }
     const i=indexes[depth];
@@ -153,16 +153,16 @@
   return chosen;
  }
  function decide(n,c){
-  const level=skill(n),choices=R.legalChoices(c.dice);
+  const level=skill(n),choices=R.legalChoices(c.dice,c.badge);
   if(!choices.length)return null;
   const best=choices[0],bestBank=buildBank(c,level,best);
   // Avoid deliberately banking a loss or rolling away a completed winning reply.
   if(won(c,bestBank.total))return bestBank;
-  if(c.badge==='compass'&&!c.used){
+  if((c.badge==='compass'||R.TOKENS[c.badge]?.set)&&!c.used){
    let index=-1,improvement=level<=2?100:50;
    for(let i=0;i<c.dice.length;i++){
-    const changed=c.dice.map((d,j)=>j===i?{...d,value:7-d.value}:d);
-    const score=R.legalChoices(changed)[0]?.score||0;
+    const changed=c.dice.map((d,j)=>j===i?{...d,value:R.TOKENS[c.badge]?.set||7-d.value}:d);
+    const score=R.legalChoices(changed,c.badge)[0]?.score||0;
     const gain=score?score-best.score:-c.points-best.score;
     if(gain>improvement||(score&&won(c,c.mine+c.points+score))){improvement=gain;index=i;if(won(c,c.mine+c.points+score))break;}
    }

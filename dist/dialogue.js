@@ -195,9 +195,9 @@
   return (h>>>0)/4294967296;
  }
  function smallTalk(id,used,seed,{region='bramfield',badge=null}={}){
-  const shared=SMALL_TALK[id]||[],local=region==='saltvik'?(S?.npcs?.[id]?.chatter||[]):[];
+  const shared=SMALL_TALK[id]||W.TRAVEL_NPCS[id]?.talk||[],local=region==='saltvik'?(S?.npcs?.[id]?.chatter||[]):[];
   // Keep original common indexes stable; Saltvik-specific lines are appended.
-  const lines=[...shared,...local],cfg=TALK_CONFIG[id];if(!lines.length||!cfg)return null;
+  const lines=[...shared,...local],cfg=TALK_CONFIG[id]||(W.TRAVEL_NPCS[id]?{chance:id==='alonso'?.90:id==='beatrice'?.66:.5,limit:id==='alonso'?8:id==='beatrice'?4:3}:null);if(!lines.length||!cfg)return null;
   const seen=new Set(used||[]);if(seen.size>=cfg.limit||flavorUnit(seed+'|speak')>=cfg.chance)return null;
   const available=lines.map((line,index)=>({line,index})).filter(x=>!seen.has(x.index)&&(!x.line.requiresBadge||x.line.requiresBadge===badge));
   const ordinary=available.filter(x=>!x.line.rare);
@@ -214,6 +214,7 @@
  function uniquePrizeLine(id,badge,seed){
   if(W.ALL_NPCS[id]?.specialBadge!==badge)return null;
   if(id==='edmund')return '별거 아니지만, 가져가게.';
+  if(id==='beggar')return '자네에게 잘 어울리겠군. 가져가게.';
   const lines=S?.npcs?.[id]?.uniquePrizeLines;if(!lines?.length)return null;
   const r=flavorUnit(seed+'|unique-prize');
   return lines.length===1||r<.65?lines[0]:lines[1+Math.min(lines.length-2,Math.floor((r-.65)/.35*(lines.length-1)))];
@@ -280,6 +281,9 @@
  function greeting(w,id,player,offers){
   const invited=w.encounter;
   if(invited?.npcId===id&&invited.drink){
+   if(id==='albrecht')return '우유네요! 감사합니다. 한 판 하시겠습니까?';
+   if(id==='beatrice')return '포도주까지! 오늘 아주 훌륭한 공연이 되겠는데요?';
+   if(id==='fortunatus')return '좋은 포도주군요. 좋은 승부도 기대하겠습니다.';
    return DRINK_GREETINGS[id]?.[invited.drinkRepeat?1:0]||(invited.drinkRepeat?'한 잔 얻어 마셨으니 한 판 더 하지.':'좋은 잔이군. 함께 앉아도 되겠나?');
   }
   const base=W.ALL_NPCS[id],m=W.memoryFor(w,id),lines=LINES[id],salt=S?.npcs?.[id];
@@ -293,6 +297,19 @@
     return salt.greetings[(w.day+m.meetings-1)%salt.greetings.length];
    }
    if(!m.lastMeeting||m.lastMeeting.region!=='saltvik')return salt.greetings[(w.day-1)%salt.greetings.length];
+  }
+  if(W.TRAVEL_NPCS[id]){
+   if(id==='beatrice'&&flavorUnit(id+w.day+'|stage')<.30)return m.lastMeeting?'돌아오셨군요! 그 오랜 세월, 나는 오직 그대만을 기다렸나이다!':'어서 오세요, 이름 모를 나그네여. 그대의 자리는 오래전부터 비어 있었답니다.';
+   if(m.lastMeeting){
+    if(m.meetings>1&&m.lastMeeting.region!==w.region&&!W.stopKind(w)&&W.REGIONS[m.lastMeeting.region]&&flavorUnit(id+w.day)<.25)return W.REGIONS[m.lastMeeting.region].name+'에서 만났었지요. 또 만나 반갑군요.';
+    if(m.lastMatch?.day===m.lastMeeting.day&&flavorUnit(id+w.day+'|last')<.3){
+     if(id==='fortunatus')return m.lastMatch.winner==='player'?'지난번 당신이 보여준 수를 몇 번 연습해 봤습니다.':'지난번과는 조금 다른 조합도 생각해 봤습니다.';
+     if(id==='alonso')return '지난번 승부 또한 위대한 모험이었지!';
+     if(id==='beatrice')return m.lastMatch.winner==='player'?'지난번 대본은 영 마음에 안 들었어요.':'지난번 결말이 마음에 들었어요.';
+    }
+    return base.familiar;
+   }
+   return base.line;
   }
   if(!lines)return base.line;
   const activity=newActivityLine(w,id,m);
