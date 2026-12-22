@@ -91,7 +91,40 @@ function rivalName(){return npc().name}
 Object.defineProperty(profile,'rival',{enumerable:false,get:()=>world.accounts[npcId()]});
 function rerollBadge(id){return TOKENS[id]?.reroll||0}
 function badgeSelectionCount(id){return TOKENS[id]?.set?1:TOKENS[id]?.flip||rerollBadge(id)}
-function setPortrait(element,id){const n=World.ALL_NPCS[id];if(element.getAttribute('src')!==n.portrait)element.setAttribute('src',n.portrait);element.setAttribute('alt',n.name+' 일러스트')}
+// Portraits authored with seated knees/lap visible need a closer camera.
+ // Legacy village portraits already use a bust composition and stay untouched.
+ // x is the face anchor as a percentage of the unmodified square image.
+const PORTRAIT_FRAMING=Object.freeze({
+ lothar:{x:48,world:127,match:175,journal:175},
+ konrad:{x:44,world:132,match:180,journal:185},
+ beggar:{x:54,world:123,match:170,journal:175},
+ adela:{x:43,world:125,match:180,journal:185},
+ albrecht:{x:48,world:123,match:170,journal:175},
+ matthias:{x:45,world:127,match:175,journal:180},
+ bruno:{x:50,world:118,match:165,journal:160},
+ lucian:{x:37,world:134,match:185,journal:195},
+ clara:{x:46,world:132,match:185,journal:195},
+ alonso:{x:40,world:127,match:175,journal:180},
+ beatrice:{x:43,world:125,match:180,journal:185},
+ fortunatus:{x:52,world:134,match:185,journal:195},
+ hagen:{x:50,world:125,match:175,journal:170},
+ ishmael:{x:47,world:133,match:185,journal:195},
+ nichols:{x:48,world:125,match:175,journal:165},
+ raul:{x:43,world:124,match:170,journal:175},
+ sabina:{x:47,world:135,match:185,journal:195},
+ milo:{x:43,world:129,match:180,journal:185}
+});
+function framePortrait(element,id){
+ const f=PORTRAIT_FRAMING[id];
+ element.setAttribute('data-framing',f?'seated':'bust');
+ element.setAttribute('data-npc',id);
+ // Always reset all values: reused portrait elements may switch NPCs.
+ element.style.setProperty('--portrait-shift',f?'-'+f.x+'%':'-50%');
+ element.style.setProperty('--portrait-world',f?f.world+'%':'78%');
+ element.style.setProperty('--portrait-match',f?f.match+'%':'100%');
+ element.style.setProperty('--portrait-journal',f?f.journal+'%':'100%');
+}
+function setPortrait(element,id){const n=World.ALL_NPCS[id];if(element.getAttribute('src')!==n.portrait)element.setAttribute('src',n.portrait);element.setAttribute('alt',n.name+' 일러스트');framePortrait(element,id)}
 // Presentation only: wait for the new image, then play once per new encounter.
 let arrivalTicket=0;
 function clearArrival(){
@@ -158,7 +191,7 @@ function renderReaction(){
  const mood=reaction?.mood||'neutral',id=npcId();
  const src=mood==='concerned'?'assets/characters/reactions/'+id+'-concerned.webp':npc().portrait;
  if(portrait.getAttribute('src')!==src)portrait.setAttribute('src',src);
- portrait.setAttribute('alt',npc().name+' 일러스트');
+ portrait.setAttribute('alt',npc().name+' 일러스트');framePortrait(portrait,id);
  portrait.setAttribute('data-mood',mood);
  $('matchReaction').hidden=!reaction;
  $('matchReaction').setAttribute('data-mood',mood);$('matchReaction').setAttribute('data-event',reaction?.event||'');
@@ -797,12 +830,20 @@ function renderJournal(body){
  body.append(categoryTabs(groups,journalCategory,id=>{journalCategory=id;openModal('journal')}));
  const grid=div('inventory-grid journal-grid'),filtered=ids.filter(id=>journalCategory==='all'||journalGroup(id)===journalCategory);
  for(const id of filtered){
-  const n=World.ALL_NPCS[id],card=div('journal-card'),img=document.createElement('img');img.src=n.portrait;img.alt=n.name;img.className='journal-portrait';
+  const n=World.ALL_NPCS[id],card=div('journal-card'),img=document.createElement('img');img.src=n.portrait;img.alt=n.name;img.className='journal-portrait';framePortrait(img,id);
+  const preview=button('',()=>openModal('journal-detail',{id}),false,'journal-preview');preview.setAttribute('aria-label',n.name+' 원본 일러스트 보기');preview.append(img);
   const info=div('journal-person');info.append(div('item-name',n.name),div('item-detail',n.role),div('journal-drink',(n.preferredDrinks||[]).map(d=>World.DRINKS[d]?.name).filter(Boolean).join(' · ')||'—'));
-  card.setAttribute('data-npc',id);card.append(img,info);grid.append(card);
+  card.setAttribute('data-npc',id);card.append(preview,info);grid.append(card);
  }
  if(!filtered.length)body.append(div('empty-record','아직 기록한 인물이 없다.'));
  else{body.append(grid);paginateGrid(grid,'journal-'+journalCategory,'journal');}
+}
+function renderJournalDetail(body,id){
+ const n=World.ALL_NPCS[id];if(!n||!(world.journalKnown||[]).includes(id))return renderJournal(body);
+ modalHeader(n.name,n.role);
+ const detail=div('journal-detail'),img=document.createElement('img');img.src=n.portrait;img.alt=n.name+' 원본 일러스트';img.className='journal-full-portrait';
+ detail.append(img);body.append(detail);
+ const actions=div('journal-detail-actions');actions.append(div('journal-drink',(n.preferredDrinks||[]).map(d=>World.DRINKS[d]?.name).filter(Boolean).join(' · ')||'—'),button('일지로 돌아가기',()=>openModal('journal'),false,'page-button'));body.append(actions);
 }
 function renderBadgeAlbum(body){
  modalHeader('징표 도감','');
@@ -837,6 +878,7 @@ function renderTravel(body){
 }
 function openModal(type,data={}){
  if(worldTransitionActive||world.activeWork)return;
+ if(type==='journal-detail'&&!(world.journalKnown||[]).includes(data.id))return;
  if(type==='travel'&&(!unlocked()||inMatchView||world.place!=='village'||world.journey||world.encounter))return;
  if(state.phase==='prize'&&type!=='prize')return;if(!modalType)modalReturnFocus=document.activeElement;$('matchDetails').open=false;modalType=type;$('modalOverlay').hidden=false;$('closeModal').hidden=type==='prize';let body=$('modalBody');body.replaceChildren();
  $('modalOverlay').setAttribute('data-modal',type);$('app').inert=true;syncNav();
@@ -856,6 +898,7 @@ function openModal(type,data={}){
   body.append(items);paginateGrid(items,'collection-'+collectionCategory);
  }else if(type==='map'){renderMap(body);
  }else if(type==='journal'){renderJournal(body);
+ }else if(type==='journal-detail'){renderJournalDetail(body,data.id);
  }else if(type==='badges'){renderBadgeAlbum(body);
  }else if(type==='travel'){renderTravel(body);
  }else if(type==='shop'){closeModal();goWorld('shop');return;
@@ -866,7 +909,7 @@ function openModal(type,data={}){
   modalHeader('설정','');
   body.append(div('settings-row','저장 데이터'),button('게임 초기화',()=>openModal('reset'),!unlocked(),'settings-danger'));
   if(!unlocked())body.append(div('item-detail','대결이 끝난 뒤 초기화할 수 있다.'));
-  body.append(div('item-detail','v0.12.0'));
+  body.append(div('item-detail','v0.12.1'));
  }else if(type==='reset'){
   modalHeader('처음부터 시작할까요?','');
   body.append(div('reset-warning','크렌, 주사위, 징표, NPC의 기억을 포함한 모든 진행 상황이 삭제됩니다.'));

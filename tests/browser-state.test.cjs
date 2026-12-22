@@ -1559,3 +1559,38 @@ test('badge album stores ever-acquired badges after loss and bag lists only owne
  b.run('collectionCategory="drinks";openModal("collection")');const drink=b.els.get('modalBody').children[1].children[0];
  assert.equal(drink.children[0].textContent,'맥주');assert.equal(drink.children[1].textContent,'2잔');
 });
+
+test('v0.12.1 portrait framing leaves the early villages unchanged and applies closer camera settings to all seated NPCs',()=>{
+ const b=browser();
+ b.run('setPortrait($("worldPortrait"),"lothar")');
+ assert.equal(b.els.get('worldPortrait').getAttribute('data-framing'),'seated');
+ assert.equal(b.els.get('worldPortrait').getAttribute('src'),'assets/characters/lothar.webp');
+ assert.equal(b.els.get('worldPortrait').style['--portrait-world'],'127%');
+ for(const id of ['oswin','toby','marta','felix','hester','howell','marena','rowan']){
+  b.run('setPortrait($("worldPortrait"),'+JSON.stringify(id)+')');
+  assert.equal(b.els.get('worldPortrait').getAttribute('data-framing'),'bust');
+  assert.equal(b.els.get('worldPortrait').style['--portrait-shift'],'-50%');
+ }
+ assert.equal(b.run('Object.keys(PORTRAIT_FRAMING).length'),18);
+ assert.ok(b.run('Object.keys(World.TRAVEL_NPCS).every(id=>PORTRAIT_FRAMING[id]) && Object.keys(World.HAAR_NPCS).every(id=>PORTRAIT_FRAMING[id])'));
+});
+test('seated match framing remains identical when the concerned reaction replaces the basic portrait',()=>{
+ const b=browser();b.run('profile.coins=1000;World.travel(world,profile,()=>.5);World.travel(world,profile,()=>.5,1,"haarsternort");world.place="tavern";World.meet(world,()=>0);renderWorld();selectEncounterOffer("cash",10);openEncounter()');
+ const p=b.els.get('matchPortrait');assert.equal(p.getAttribute('data-framing'),'seated');assert.equal(p.getAttribute('data-npc'),'hagen');
+ const size=p.style['--portrait-match'],shift=p.style['--portrait-shift'];
+ b.run('state.reaction={mood:"concerned",line:"...",event:"aiBust"};renderReaction()');
+ assert.equal(p.getAttribute('src'),'assets/characters/reactions/hagen-concerned.webp');
+ assert.equal(p.style['--portrait-match'],size);assert.equal(p.style['--portrait-shift'],shift);
+});
+test('journal portrait click opens unmodified original image and returns to the same category and encounter',()=>{
+ const b=browser();b.run('world.journalKnown=["oswin","lothar"];save();goWorld("tavern");spendTime(()=>0)');
+ const before=b.run('JSON.stringify({day:world.day,slot:world.slot,encounter:world.encounter,coins:profile.coins})');
+ b.els.get('journalNav').click();b.run('journalCategory="travelers";openModal("journal")');
+ const card=b.els.get('modalBody').children[1].children[0],preview=card.children[0],img=preview.children[0];
+ assert.equal(card.getAttribute('data-npc'),'lothar');assert.equal(img.getAttribute('data-framing'),'seated');assert.equal(img.src,'assets/characters/lothar.webp');
+ preview.click();assert.equal(b.run('modalType'),'journal-detail');
+ const original=b.els.get('modalBody').children[0].children[0];assert.equal(original.className,'journal-full-portrait');assert.equal(original.src,img.src);assert.equal(original.getAttribute('data-framing'),null);
+ b.els.get('modalBody').children[1].children[1].click();assert.equal(b.run('modalType'),'journal');assert.equal(b.run('journalCategory'),'travelers');
+ b.run('openModal("journal-detail",{id:"bruno"})');assert.equal(b.run('modalType'),'journal');
+ b.els.get('closeModal').click();assert.equal(b.run('JSON.stringify({day:world.day,slot:world.slot,encounter:world.encounter,coins:profile.coins})'),before);
+});

@@ -1087,3 +1087,45 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavio
  .map-land{padding:4px}
  .world-view:is([data-place="tavern"],[data-place="shop"]) .world-rest>#returnHubBtn{padding:3px 6px;font-size:12px}
 }
+
+/* v0.12.1 — camera framing for seated sprites, without editing the artwork.
+   Keep original bust sprites and their earlier scene placement unchanged. */
+.world-view[data-place="tavern"] .world-portrait[data-framing="seated"]{
+ top:4%;bottom:auto;height:var(--portrait-world,125%);max-height:none;
+ width:auto;max-width:none;aspect-ratio:1;object-fit:contain;
+ transform:translateX(var(--portrait-shift,-50%));
+}
+.match-view .match-portrait[data-framing="seated"]{
+ top:3%;bottom:auto;height:var(--portrait-match,175%);width:auto;max-width:none;
+ aspect-ratio:1;object-fit:contain;transform:translateX(var(--portrait-shift,-50%));
+}
+/* The thumbnail is a clipped camera view, not a cropped replacement asset. */
+.journal-preview{
+ position:relative;display:block;width:100%;padding:0;border:0;border-radius:0;
+ overflow:hidden;background:transparent;height:clamp(80px,24vh,190px);flex:none;
+ cursor:pointer;
+}
+.journal-preview:focus-visible{outline:2px solid #d6b479;outline-offset:-3px}
+.journal-preview .journal-portrait{height:100%;width:100%;object-fit:contain;object-position:center bottom}
+.journal-preview .journal-portrait[data-framing="seated"]{
+ position:absolute;left:50%;top:1%;bottom:auto;height:var(--portrait-journal,195%);width:auto;
+ max-width:none;aspect-ratio:1;transform:translateX(var(--portrait-shift,-50%));object-fit:contain;
+}
+.journal-detail{
+ display:grid;place-items:center;overflow:hidden;
+ background:radial-gradient(ellipse at 50% 25%,#6a5038,#33251a 75%);
+ border:1px solid #745636;border-radius:7px;
+}
+.journal-full-portrait{display:block;max-width:100%;width:auto;height:clamp(135px,61vh,570px);object-fit:contain;object-position:center bottom}
+.journal-detail-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px}
+@media(max-width:760px) and (orientation:portrait){
+ .world-view[data-place="tavern"] .world-portrait[data-framing="seated"]{
+  top:6%;height:calc(var(--portrait-world,125%) * .88);
+ }
+ .journal-preview{height:clamp(75px,16vh,140px)}
+ .journal-full-portrait{height:min(54vh,100vw)}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .journal-preview{height:70px}
+ .journal-full-portrait{height:42vh}
+}
