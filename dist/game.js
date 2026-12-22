@@ -43,8 +43,7 @@ function loadGame(){
   world.tableDrink=world.place==='tavern'&&World.canSpend(world)&&World.drinkCount(profile,world.tableDrink)?world.tableDrink:null;
   World.ensureRegions(world);
   for(const [id,n] of Object.entries(World.HAAR_NPCS))if(world.accounts[id])world.accounts[id]=normalizeAccount(world.accounts[id],{coins:n.coins,owned:{bone:6},deck:Array(6).fill('bone'),tokens:[],token:null});
-  if(world.region==='haarsternort'&&world.place==='shop')world.place='village';
-  for(const id of Object.keys(World.TRAVEL_NPCS))world.accounts[id]=normalizeAccount(world.accounts[id],defaults.accounts[id]);
+   for(const id of Object.keys(World.TRAVEL_NPCS))world.accounts[id]=normalizeAccount(world.accounts[id],defaults.accounts[id]);
   World.ensureWork(world);
   World.ensureEconomy(world);World.ensureSpecialBadges(world,profile);
   return {profile,world,match:raw?.match||null};
@@ -112,7 +111,13 @@ const PORTRAIT_FRAMING=Object.freeze({
  nichols:{x:48,world:125,match:175,journal:165},
  raul:{x:43,world:124,match:170,journal:175},
  sabina:{x:47,world:135,match:185,journal:195},
- milo:{x:43,world:129,match:180,journal:185}
+ milo:{x:43,world:129,match:180,journal:185},
+ katharina:{x:48,world:128,match:180,journal:185},
+ leonora:{x:48,world:126,match:175,journal:180},
+ kaspar:{x:48,world:128,match:180,journal:185},
+ balthazar:{x:48,world:125,match:175,journal:175},
+ zahir:{x:48,world:126,match:175,journal:180},
+ casano:{x:48,world:128,match:180,journal:185}
 });
 function framePortrait(element,id){
  const f=PORTRAIT_FRAMING[id];
@@ -265,7 +270,7 @@ function renderReaction(){
  renderSpeech();
 }
 function paintScene(element,place,slot,wide=false){
- const scene=World.sceneFor(place,slot,wide,world.region,World.stopKind(world));
+ const scene=World.sceneFor(place,slot,wide,world.region,World.stopKind(world),World.venueId(world,place));
  element.style.setProperty('--scene-bg','url("'+scene.image+'")');
  element.setAttribute('data-time',scene.light);
  element.setAttribute('data-scene',scene.image);
@@ -975,7 +980,7 @@ function openModal(type,data={}){
   modalHeader('설정','');
   body.append(div('settings-row','저장 데이터'),button('게임 초기화',()=>openModal('reset'),!unlocked(),'settings-danger'));
   if(!unlocked())body.append(div('item-detail','대결이 끝난 뒤 초기화할 수 있다.'));
-  body.append(div('item-detail','v0.12.2'));
+  body.append(div('item-detail','v0.13.0'));
  }else if(type==='reset'){
   modalHeader('처음부터 시작할까요?','');
   body.append(div('reset-warning','크렌, 주사위, 징표, NPC의 기억을 포함한 모든 진행 상황이 삭제됩니다.'));
@@ -1152,14 +1157,14 @@ function renderShop(show,open){
   return;
  }
  const merchant=World.ALL_NPCS[World.merchantId(world)];$('shopMerchantName').textContent=merchant.name;$('shopMerchantRole').textContent=merchant.role;
- $('shopLine').textContent='“'+(shopReply||(shopBrowsing?(world.region==='saltvik'?Dialogue.saltvik.npcs.hester.shop.browse:'마음에 드는 물건이 있으면 말씀하세요.'):Dialogue.shopGreeting(world,profile)))+'”';
+ $('shopLine').textContent='“'+(shopReply||(shopBrowsing?(Dialogue.shopLine(world,'browse')||'마음에 드는 물건이 있으면 말씀하세요.'):Dialogue.shopGreeting(world,profile)))+'”';
  $('shopChoices').hidden=shopBrowsing;
  $('shopCatalog').hidden=!shopBrowsing;
  $('shopChallengeBtn').hidden=!canChallengeMerchant();
  if(shopBrowsing){
   for(const [id,item] of Object.entries(World.shopCatalog(world)))$('shopItems').append(item.badge?tokenCard(id,true):itemCard(id,true));
  }
- paginateGrid($('shopItems'),'shop-'+world.region);
+ paginateGrid($('shopItems'),'shop-'+world.region+'-'+(World.venueId(world,'shop')||''));
 }
 function renderWorld(animateArrival=false){
  const place=world.place,encounter=world.encounter,slot=World.sceneSlot(world),region=World.regionInfo(world),salt=world.region==='saltvik',haar=world.region==='haarsternort',stop=World.stopKind(world),limit=World.slotsFor(world);
@@ -1172,14 +1177,17 @@ function renderWorld(animateArrival=false){
  for(let i=0;i<limit;i++){const cell=div('hour-dot'+(i<world.slot?' spent':''));cell.title=World.TIMES[i];$('hourSlots').append(cell)}
  $('worldTitle').textContent=place==='tavern'?region.tavern:place==='shop'?region.shopName:region.name;
  $('worldArt').setAttribute('aria-label',region.name+' 지역 일러스트');
- $('visitTavernName').textContent=region.tavern;$('visitShopName').textContent=region.shopName;$('workName').textContent=region.workName;
+ $('visitTavernName').textContent=haar?'비린내':region.tavern;$('visitShopName').textContent=haar?'부두의 교역소':region.shopName;$('workName').textContent=region.workName;
  $('visitShop').hidden=!World.merchantId(world);
  const extras=$('additionalTaverns');extras.replaceChildren();
  for(const t of region.additionalTaverns||[]){
-  const entry=button('',()=>{},true,'place-button');entry.setAttribute('data-tavern',t.id);
-  const name=document.createElement('strong');name.textContent=t.name;entry.append(name,div('place-status','준비 중'));extras.append(entry);
+  const entry=button('',()=>{if(World.selectVenue(world,'tavern',t.id))goWorld('tavern');},!t.available,'place-button');entry.setAttribute('data-tavern',t.id);
+  const name=document.createElement('strong');name.textContent=t.name;entry.append(name);extras.append(entry);
  }
  extras.hidden=!extras.children.length;
+ const extraShops=$('additionalShops');extraShops.replaceChildren();
+ for(const s of region.additionalShops||[]){const entry=button('',()=>{if(World.selectVenue(world,'shop',s.id))goWorld('shop');},false,'place-button');entry.setAttribute('data-shop',s.id);const name=document.createElement('strong');name.textContent=s.name;entry.append(name);extraShops.append(entry);}
+ extraShops.hidden=!extraShops.children.length;
  $('travelBtn').disabled=!unlocked()||!!stop||!!world.encounter||!World.travelRoutes(world).length;
  $('worldSub').hidden=place!=='village';
  $('worldSub').textContent=place==='village'?(haar?['항구에 아침이 밝아온다.','부두가 분주하다.','화물이 쌓여 있다.','바다 위로 빛이 기운다.','도시의 등불이 켜진다.','항구에도 밤이 찾아왔다.']:salt?Dialogue.saltvik.atmosphere.village:VILLAGE_ATMOSPHERE)[scene.slot]:'';
@@ -1194,7 +1202,7 @@ function renderWorld(animateArrival=false){
  const waiting=World.tavernWaitCandidates(world,profile).length>0||!!stop&&!world.tableDrink;
  $('meetBtn').textContent='시간을 보낸다';$('meetBtn').disabled=!World.canSpend(world)||!waiting;$('meetBtn').hidden=meeting||night;
  renderTavernDrinks(place==='tavern'&&!meeting&&!night&&World.canSpend(world));
- $('tavernIntro').textContent=stop?(night?'여정을 이어갈 시간이다.':stop==='camp'?'모닥불 곁에 빈자리가 있다.':'여행자들의 이야기가 들려온다.'):!night&&!waiting&&!encounter?(world.tableDrink?'이 잔을 반길 손님이 보이지 않는다.':'새로운 손님은 보이지 않는다.'):(!night&&scene.slot===0&&!salt&&!haar&&!World.isPresent(world,'felix')&&World.memoryFor(world,'felix').meetings)?'펠릭스의 자리가 비어 있다.':(haar?['하겐이 잔을 닦고 있다.','젖은 나무 냄새가 밴다.','부두에서 소란스러운 소리가 들린다.','노동자들이 하나둘 모여든다.','술잔이 부딪히는 소리가 들린다.','모두가 자리를 떠난 모양이다.']:salt?Dialogue.saltvik.atmosphere.tavern:TAVERN_ATMOSPHERE)[scene.slot];
+ $('tavernIntro').textContent=stop?(night?'여정을 이어갈 시간이다.':stop==='camp'?'모닥불 곁에 빈자리가 있다.':'여행자들의 이야기가 들려온다.'):!night&&!waiting&&!encounter?(world.tableDrink?'이 잔을 반길 손님이 보이지 않는다.':'새로운 손님은 보이지 않는다.'):(!night&&scene.slot===0&&!salt&&!haar&&!World.isPresent(world,'felix')&&World.memoryFor(world,'felix').meetings)?'펠릭스의 자리가 비어 있다.':(haar?(World.venueId(world,'tavern')==='big-tooth'?['창가로 아침 햇살이 들어온다.','상인들이 이야기를 나눈다.','벽에 걸린 거대한 이빨이 눈에 띈다.','등불이 하나둘 켜진다.','카타리나가 손님들을 맞는다.','모두가 자리를 떠난 모양이다.']:['하겐이 잔을 닦고 있다.','젖은 나무 냄새가 밴다.','부두에서 소란스러운 소리가 들린다.','노동자들이 하나둘 모여든다.','술잔이 부딪히는 소리가 들린다.','모두가 자리를 떠난 모양이다.']):salt?Dialogue.saltvik.atmosphere.tavern:TAVERN_ATMOSPHERE)[scene.slot];
  $('tavernIntro').hidden=meeting;
  $('encounterCard').hidden=$('declineBtn').hidden=!meeting;
  $('returnHubBtn').hidden=place==='village'||!!stop||meeting;
@@ -1270,7 +1278,7 @@ function purchase(id,source=null){
  try{
   const price=World.buy(world,profile,id,source);
   if(source){tradeBrowsing=true;tradeReply=Dialogue.traderShop(world,source).purchase;}
-  else{shopBrowsing=true;shopReply=world.region==='saltvik'?Dialogue.saltvik.npcs.hester.shop.purchase:'좋은 거래였어요. 또 필요한 게 있으세요?';}
+  else{shopBrowsing=true;shopReply=Dialogue.shopLine(world,'purchase')||'좋은 거래였어요. 또 필요한 게 있으세요?';}
   worldMessage((TYPES[id]||TOKENS[id]).name+' · −'+price+'크렌','good');renderWorld();renderLoadout();
  }catch(e){worldMessage(e.message,'bad')}
 
@@ -1281,7 +1289,7 @@ function depart(dest=World.travelDestination(world)){if(!World.canTravel(world,p
  $('returnHubBtn').onclick=()=>goWorld('village');
  $('tradeBrowseBtn').onclick=()=>{if(!world.encounter||world.encounter.started||!World.traderCatalog(world,world.encounter.npcId))return;tradeBrowsing=true;tradeReply='';renderWorld();};
  $('tradeBackBtn').onclick=()=>{tradeBrowsing=false;tradeReply='';renderWorld();};
- $('visitTavern').onclick=()=>{if(world.place==='village')goWorld('tavern');};$('visitShop').onclick=()=>{if(world.place==='village')goWorld('shop');};
+ $('visitTavern').onclick=()=>{if(world.place==='village'){if(world.region==='haarsternort')World.selectVenue(world,'tavern','fish-smell');goWorld('tavern');}};$('visitShop').onclick=()=>{if(world.place==='village'){if(world.region==='haarsternort')World.selectVenue(world,'shop','dock-shop');goWorld('shop');}};
 $('shopBrowseBtn').onclick=()=>{if(world.place!=='shop'||!World.shopOpen(world)||world.encounter?.npcId===World.merchantId(world))return;shopBrowsing=true;shopReply='';worldMessage('');renderWorld();};
 $('shopBackBtn').onclick=()=>{shopBrowsing=false;shopReply='';worldMessage('');renderWorld();};
 $('shopLeaveBtn').onclick=$('shopReturnBtn').onclick=()=>goWorld('village');

@@ -5,6 +5,12 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
 const TYPES={
+ amethyst:{"name":"자수정 주사위","desc":"아름다운 물건이 반드시 쓸모없는 것은 아니다.","weights":[4,2,2,2,5,3],"price":150,"material":"자수정","image":"assets/dice/amethyst.webp"},
+ navigator:{"name":"항해사의 주사위","desc":"바람의 방향은 선택할 수 없어도 항로는 선택할 수 있다.","weights":[5,2,2,2,2,6],"price":110,"material":"남색 착색 목재","image":"assets/dice/navigator.webp"},
+ golden:{"name":"황금 주사위","desc":"값이 비싸다고 해서 1이 더 잘 나오는 것은 아니다.","weights":[3,3,3,3,3,3],"price":300,"material":"황금","image":"assets/dice/golden.webp"},
+ ivorytusk:{"name":"상아의 주사위","desc":"먼 남쪽 땅에서 가져온 상아로 만든 주사위. 그곳에는 긴 코를 가진 괴물이 산다고 한다.","weights":[5,2,4,4,5,4],"price":110,"material":"상아","image":"assets/dice/ivorytusk.webp"},
+ rose:{"name":"장미의 주사위","desc":"어떤 여인들은 꽃보다 결과를 더 중요하게 여긴다.","weights":[6,2,2,2,2,2],"price":220,"material":"포도주빛으로 착색한 뼈","image":"assets/dice/rose.webp"},
+
  bone:{name:'뼈 주사위',desc:'기본 주사위 · 모든 눈의 확률이 동일',weights:[1,1,1,1,1,1],price:6,material:'표백된 뼈'},
  ember:{name:'불씨 주사위',desc:'1이 조금 더 자주 나온다.',weights:[2.3,1,1,1,1,1],price:65,material:'붉은 점토'},
  jade:{name:'이끼 주사위',desc:'5가 조금 더 자주 나온다.',weights:[1,1,1,1,2.3,1],price:65,material:'녹색 도자기'},
@@ -35,6 +41,7 @@ const TYPES={
  mask:{name:'가면의 주사위',desc:'가중치 '+ '4/2/2/2/4/4',weights:[4, 2, 2, 2, 4, 4],price:90,material:'자주색 목재',image:'assets/dice/mask.webp'}
 };
 const TOKENS={
+ inspection:{name:"검수의 인장",desc:"2·4·6을 200점 조합으로 인정한다. 한 굴림에 한 번, 다른 족보와 중복되지 않는다.",flavor:"모든 물건은 정해진 절차에 따라 확인되어야 한다.",price:180,kind:"general",passive:true,combinations:[{faces:[2,4,6],points:200}]},
  retry:{name:'재기의 인장',desc:'활성화 후 다음 파클 1회를 무효화하고 같은 주사위를 다시 던진다.',price:30,kind:'general',icon:'✦'},
  dawn:{name:'여명의 인장',desc:'활성화 후 다음 점수 확정에 250점을 더한다. 파클이 발생하면 효과가 사라진다.',price:110,kind:'general',icon:'✺'},
  smith:{name:'장인의 인장',desc:'굴린 주사위 중 선택한 1개를 즉시 다시 굴린다.',price:90,kind:'general',reroll:1,icon:'⚒'},

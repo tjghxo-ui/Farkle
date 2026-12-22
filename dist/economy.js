@@ -27,7 +27,7 @@
  };
  const SALT_IDS=Object.keys(SALT_PEOPLE);
  Object.assign(PEOPLE,SALT_PEOPLE);
- const HAAR_POLICIES={hagen:[[13,19],8,550,5,['wetwood','sailor','sinker']],ishmael:[[10,16],6,400,3,['whalebone']],nichols:[[11,17],6,250,3,['leadweight','sailor']],raul:[[12,19],7,550,6,['sailor','sinker','whalebone']],sabina:[[14,22],9,650,5,['leadweight','shell']],milo:[[6,10],3,170,2,['trickwood']]};
+ const HAAR_POLICIES={katharina:[[16,24],12,900,5,['amethyst','brass','silver']],leonora:[[13,21],9,750,6,['navigator','whalebone','sailor']],kaspar:[[10,15],7,500,5,['sinker','leadweight']],balthazar:[[18,28],12,1500,6,['golden','amethyst','silver']],zahir:[[14,22],9,850,6,['ivorytusk','coral','sailor']],casano:[[5,11],8,1100,6,['rose','silver','brass']],hagen:[[13,19],8,550,5,['wetwood','sailor','sinker']],ishmael:[[10,16],6,400,3,['whalebone']],nichols:[[11,17],6,250,3,['leadweight','sailor']],raul:[[12,19],7,550,6,['sailor','sinker','whalebone']],sabina:[[14,22],9,650,5,['leadweight','shell']],milo:[[6,10],3,170,2,['trickwood']]};
  const HAAR_IDS=Object.keys(HAAR_POLICIES);
  for(const [id,[earn,upkeep,comfort,dice,prefer]] of Object.entries(HAAR_POLICIES))PEOPLE[id]={income:earn,upkeep,comfort,dice,prefer,badges:1,badge:[],reserve:30};
  const TRAVEL_IDS=['lothar','konrad','beggar','adela','albrecht','matthias','bruno','lucian','clara','alonso','beatrice','fortunatus'];
@@ -209,10 +209,10 @@
  // updates even while the player has not visited Saltvik. Never refill on a regional transition.
  function advanceTraders(w,day,traderShops,rng=Math.random){
   const e=ensure(w);if(e.tradersUpdatedDay>=day)return false;
-  for(const id of ['felix','marena']){
+  for(const id of ['felix','marena','zahir']){
    const stock=w.traderStock?.[id],a=w.accounts[id],catalog=traderShops[id];
    if(!stock||!a)continue;
-   const supply=id==='felix'?day%7===4:day%5===0;
+   const supply=id==='felix'?day%7===4:id==='zahir'?day%10===0:day%5===0;
    const returnTrip=id==='felix'&&day%7===0;
    if(!supply&&!returnTrip)continue;
    let bought=null;
@@ -237,9 +237,42 @@
   for(const id of TRAVEL_IDS)if(w.accounts[id])income(w,id,day,rng);
   e.travelUpdatedDay=day;return true;
  }
- function advanceHaar(w,day,rng=Math.random){
+ function advanceHaar(w,day,rng=Math.random,shops={}){
   const e=ensure(w);if(!w.visitedHaarsternort||e.haarUpdatedDay>=day)return false;
-  for(const id of HAAR_IDS){income(w,id,day,rng);equip(w,id,day,false);}e.haarUpdatedDay=day;return true;
+  for(const id of HAAR_IDS)if(w.accounts[id])income(w,id,day,rng);
+  // Real, separate stock ledgers and finite owner funds; no stock reset on visits.
+  if(day%4===0){
+   for(const [sid,entry] of Object.entries(shops)){
+    const stock=w.haarShops?.[sid],owner=w.accounts[entry.merchant];if(!stock||!owner)continue;
+    const missing=Object.keys(entry.shop).filter(t=>(stock[t]||0)<entry.shop[t].stock);
+    const rare=missing.filter(t=>entry.rare.includes(t)),picked=rare.length?rare[rand(rng,rare.length)]:null;
+    let paid=0;const items={};
+    for(const id of missing){
+     if(entry.rare.includes(id)&&id!==picked)continue;
+     const item=entry.shop[id],unit=Math.ceil(item.price*.6);
+     if(owner.coins-unit<PEOPLE[entry.merchant].reserve)continue;
+     const quantity=Math.min(item.stock-(stock[id]||0),id==='bone'?3:1,Math.floor((owner.coins-PEOPLE[entry.merchant].reserve)/unit));
+     if(quantity<=0)continue;
+     stock[id]=(stock[id]||0)+quantity;owner.coins-=quantity*unit;paid+=quantity*unit;items[id]=quantity;
+    }
+    if(paid){e.haarDeliveries??={};e.haarDeliveries[sid]={day,items,paid};}
+   }
+  }else if(day>=3){
+   // At most one local equipment purchase per day, with rotating priority.
+   const offset=day%HAAR_IDS.length,order=[...HAAR_IDS.slice(offset),...HAAR_IDS.slice(0,offset)];
+   let done=false;
+   for(const id of order){
+    const a=w.accounts[id],p=PEOPLE[id];if(!a||countSpecial(a)>=p.dice||id==='zahir'&&day%10>=8)continue;
+    for(const [sid,entry] of Object.entries(shops)){
+     const stock=w.haarShops?.[sid];if(!stock||!w.accounts[entry.merchant])continue;
+     const item=p.prefer.find(t=>entry.shop[t]&&stock[t]>0&&affordable(a,p,id===entry.merchant?0:entry.shop[t].price));
+     if(item&&acquire(w,id,item,day,id===entry.merchant?'ownShop':'shop',entry.shop[item].price,entry.shop,entry.merchant,stock)){done=true;break;}
+    }
+    if(done)break;
+   }
+  }
+  for(const id of HAAR_IDS)if(w.accounts[id])equip(w,id,day,false);
+  e.haarUpdatedDay=day;return true;
  }
  return Object.freeze({PEOPLE,fresh,ensure,activityFor,isPresent,advance,advanceSalt,advanceTraders,advanceTravel,advanceHaar});
 });

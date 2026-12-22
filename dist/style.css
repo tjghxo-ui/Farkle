@@ -1140,3 +1140,21 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavio
  .match-reaction,.parrot-line:not([hidden]){transition:none}
  .match-reaction.speech-enter[data-visible="true"]{animation:none}
 }
+
+/* Haarsternort: game-board colors match the new inventory paintings. */
+.die-amethyst{--light:#c994d2;--base:#78538b;--shade:#3e294e;--pip:#e6c06d;--piplight:#f5da96}
+.die-navigator{--light:#8998b6;--base:#354e6d;--shade:#192b41;--pip:#b59a55;--piplight:#e5ca83}
+.die-golden{--light:#fff1ae;--base:#d5a43d;--shade:#976019;--pip:#39251a;--piplight:#8b612f}
+.die-ivorytusk{--light:#fff1d5;--base:#dfc69c;--shade:#a9926b;--pip:#294d4f;--piplight:#738d87}
+.die-rose{--light:#bc5c72;--base:#813040;--shade:#4d1d2a;--pip:#ecd2ac;--piplight:#fff0d1}
+.die-rose .face1 .pip.on{background:#cda255;clip-path:polygon(50% 0%,61% 15%,79% 9%,88% 29%,100% 42%,86% 56%,91% 78%,71% 82%,50% 100%,32% 84%,11% 78%,14% 58%,0 42%,14% 29%,21% 9%,39% 15%)}
+[data-badge="inspection"]{--badge-image:url("assets/badges/inspection.webp")}
+[data-scene*="haarsternort-dock-shop"][data-time="dawn"],[data-scene*="haarsternort-gold-shop"][data-time="dawn"]{--scene-filter:brightness(.86) saturate(.8)}
+[data-scene*="haarsternort-dock-shop"][data-time="afternoon"],[data-scene*="haarsternort-gold-shop"][data-time="afternoon"]{--scene-filter:brightness(.92) sepia(.14) saturate(1.05)}
+[data-scene*="haarsternort-dock-shop"][data-time="evening"],[data-scene*="haarsternort-gold-shop"][data-time="evening"]{--scene-filter:brightness(.70) sepia(.23) saturate(1.06)}
+[data-scene*="haarsternort-dock-shop"][data-time="night"],[data-scene*="haarsternort-gold-shop"][data-time="night"]{--scene-filter:brightness(.48) saturate(.8)}
+/* Pair the two city venues, then the two shops, without growing the hub vertically. */
+.world-view[data-region="haarsternort"][data-place="village"] #villageActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.world-view[data-region="haarsternort"][data-place="village"] #villageActions .additional-taverns:not([hidden]){display:contents}
+.world-view[data-region="haarsternort"][data-place="village"] #villageActions .place-button{min-width:0}
+@media(max-width:520px){.world-view[data-region="haarsternort"][data-place="village"] #villageActions .place-button{padding-inline:8px;font-size:13px}}

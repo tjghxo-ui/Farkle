@@ -1484,8 +1484,9 @@ test('city travel button opens real camp and inn then loads correct city scene a
  b.run('resumeJourney()');finishTransition(b);assert.equal(b.run('World.stopKind(world)'),'inn');
  b.run('resumeJourney()');finishTransition(b);assert.equal(b.run('world.region'),'haarsternort');
  assert.match(b.els.get('worldIllustration').getAttribute('data-scene'),/haarsternort-city/);
- assert.equal(b.els.get('additionalTaverns').children[0].disabled,true);
- assert.equal(b.els.get('visitShop').hidden,true);
+ assert.equal(b.els.get('additionalTaverns').children[0].disabled,false);
+ assert.equal(b.els.get('visitShop').hidden,false);
+ assert.equal(b.els.get('additionalShops').children.length,1);
  b.els.get('workBtn').click();finishTransition(b);
  assert.equal(b.els.get('workTitle').textContent,'화물 선적하기');assert.equal(b.els.get('workLegend').textContent,'상자 + 나무통 + 자루 = 화물 1묶음');
  assert.equal(b.els.get('workDice').children.length,6);
@@ -1576,7 +1577,7 @@ test('v0.12.1 portrait framing leaves the early villages unchanged and applies c
   assert.equal(b.els.get('worldPortrait').getAttribute('data-framing'),'bust');
   assert.equal(b.els.get('worldPortrait').style['--portrait-shift'],'-50%');
  }
- assert.equal(b.run('Object.keys(PORTRAIT_FRAMING).length'),18);
+ assert.equal(b.run('Object.keys(PORTRAIT_FRAMING).length'),24);
  assert.ok(b.run('Object.keys(World.TRAVEL_NPCS).every(id=>PORTRAIT_FRAMING[id]) && Object.keys(World.HAAR_NPCS).every(id=>PORTRAIT_FRAMING[id])'));
 });
 test('seated match framing remains identical when the concerned reaction replaces the basic portrait',()=>{
@@ -1654,4 +1655,20 @@ test('v0.12.2 Raul and Admiral share a name; unlabelled parrot speech has its ow
  assert.equal(b.speechTimers[0].delay,700);
  assert.ok(b.speechTimers[1].delay>b.run('speechDuration("aiBust",'+JSON.stringify(main)+',"oswin")')+700);
  b.speechTimers.shift()();assert.equal(b.els.get('reactionParrot').getAttribute('data-visible'),'true');
+});
+
+test('v0.13 city hub opens both taverns and shops, Zahir trade survives reload',()=>{
+ let b=browser();b.run('profile.coins=2000;World.travel(world,profile,()=>.5);World.travel(world,profile,()=>.5,1,"haarsternort");world.day=7;renderWorld()');
+ b.els.get('additionalTaverns').children[0].click();assert.equal(b.els.get('worldTitle').textContent,'큰 이빨');
+ assert.match(b.els.get('worldIllustration').getAttribute('data-scene'),/big-tooth/);
+ b.run('world.encounter={npcId:"zahir",day:7,slot:0,place:"tavern",venue:"big-tooth",started:false,offer:null};world.slot=1;renderWorld()');
+ assert.equal(b.els.get('tradeBrowseBtn').hidden,false);b.els.get('tradeBrowseBtn').click();
+ assert.equal(b.els.get('tradeCatalog').hidden,false);assert.equal(b.els.get('tradeItems').children.length,3);
+ b.run('purchase("ivorytusk","zahir")');assert.equal(b.run('world.traderStock.zahir.ivorytusk'),0);
+ b=browser(b.storage);assert.equal(b.els.get('worldTitle').textContent,'큰 이빨');assert.equal(b.run('profile.owned.ivorytusk'),1);
+ b.els.get('declineBtn').click();b.els.get('returnHubBtn').click();
+ b.els.get('additionalShops').children[0].click();assert.equal(b.els.get('worldTitle').textContent,'황금 저울');assert.equal(b.els.get('shopMerchantName').textContent,'카타리나');
+ b.els.get('shopBrowseBtn').click();b.run('purchase("navigator")');assert.equal(b.run('profile.owned.navigator'),1);
+ b=browser(b.storage);assert.equal(b.els.get('worldTitle').textContent,'황금 저울');assert.equal(b.run('world.haarShops["gold-shop"].navigator'),1);
+ b.els.get('shopLeaveBtn').click();b.els.get('visitShop').click();assert.equal(b.els.get('shopMerchantName').textContent,'사비나');assert.match(b.els.get('worldIllustration').getAttribute('data-scene'),/dock-shop/);
 });
