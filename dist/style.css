@@ -997,7 +997,7 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavio
 [data-badge="piratecompass"]{--badge-image:url("assets/badges/piratecompass.webp")}
 .die-leadweight{--light:#9a9995;--base:#6f706e;--shade:#424442;--pip:#262626;--piplight:#b1b0ab}
 .die-trickwood{--light:#c4aa83;--base:#967c57;--shade:#655033;--pip:#3a3024;--piplight:#c3a57c}
-.parrot-line:not([hidden]){display:block;color:#d6ce9b;font-size:.9em;padding-top:2px;opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s}
+.parrot-line:not([hidden]){display:block;color:#a8d28c;font-size:.9em;padding-top:2px;opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s}
 .parrot-line[data-visible="true"]{opacity:1;transform:translateY(0)}
 .compass-turn{animation:compass-turn .35s ease-in-out}
 @keyframes compass-turn{50%{transform:rotateX(90deg);opacity:.55}}
@@ -1128,4 +1128,15 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavio
 @media(max-height:500px) and (orientation:landscape){
  .journal-preview{height:70px}
  .journal-full-portrait{height:42vh}
+}
+
+/* v0.12.2 — independent dialogue lifetime. Use opacity only so the dice
+   board never changes dimensions when the caption fades. */
+.match-reaction{animation:none;opacity:1;transition:opacity .18s ease-out}
+.match-reaction[data-visible="false"]{opacity:0;pointer-events:none}
+.match-reaction.speech-enter[data-visible="true"]{animation:speech-enter .18s ease-out}
+@keyframes speech-enter{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+ .match-reaction,.parrot-line:not([hidden]){transition:none}
+ .match-reaction.speech-enter[data-visible="true"]{animation:none}
 }

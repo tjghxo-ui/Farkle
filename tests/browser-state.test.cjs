@@ -16,7 +16,7 @@ class Element {
 }
 function browser(storage=new Map()){
  const els=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],new Element()]));
- const timers=[],listeners=new Map(),navigation={reloads:0};
+ const timers=[],speechTimers=[],listeners=new Map(),navigation={reloads:0};
  els.get('worldTransition').hidden=true;
  const document={
   getElementById:id=>{assert.ok(els.has(id),'Missing HTML id '+id);return els.get(id)},
@@ -24,11 +24,11 @@ function browser(storage=new Map()){
   querySelectorAll:()=>['mapNav','collectionNav','journalNav','badgeNav','rulesNav'].map(id=>els.get(id)),
   addEventListener(name,fn){const callbacks=listeners.get(name)||[];callbacks.push(fn);listeners.set(name,callbacks)},documentElement:new Element()
  };
- const ctx=vm.createContext({document,window:{location:{reload:()=>navigation.reloads++}},FarkleCore:require('../dist/core.js'),FarkleRules:require('../dist/rules.js'),FarkleAI:require('../dist/ai.js'),FarkleDialogue:require('../dist/dialogue.js'),BramfieldWorld:require('../dist/world.js'),localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},setTimeout:(fn,ms)=>{fn.delay=ms;timers.push(fn);return fn;},clearTimeout:fn=>{const i=timers.indexOf(fn);if(i>=0)timers.splice(i,1);}});
+ const ctx=vm.createContext({document,window:{location:{reload:()=>navigation.reloads++},setTimeout:(fn,ms)=>{fn.delay=ms;speechTimers.push(fn);return fn;},clearTimeout:fn=>{const i=speechTimers.indexOf(fn);if(i>=0)speechTimers.splice(i,1);}},FarkleCore:require('../dist/core.js'),FarkleRules:require('../dist/rules.js'),FarkleAI:require('../dist/ai.js'),FarkleDialogue:require('../dist/dialogue.js'),BramfieldWorld:require('../dist/world.js'),localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},setTimeout:(fn,ms)=>{fn.delay=ms;timers.push(fn);return fn;},clearTimeout:fn=>{const i=timers.indexOf(fn);if(i>=0)timers.splice(i,1);}});
  vm.runInContext(source,ctx);
  const run=code=>vm.runInContext(code,ctx);
  const key=(key,opts={})=>{const event={key,target:{tagName:"BODY"},defaultPrevented:false,preventDefault(){this.defaultPrevented=true},...opts};for(const fn of listeners.get("keydown")||[])fn(event);return event.defaultPrevented};
- return {run,els,storage,timers,key,navigation};
+ return {run,els,storage,timers,speechTimers,key,navigation};
 }
 function finishTransition(b){b.run('finishWorldTransition()');}
 function travelUI(b,to=null){
@@ -301,6 +301,8 @@ test('six NPCs have correctly named reaction art and unique dialogue, without af
   b.run('react("playerBust");renderUI()');
   assert.equal(b.els.get('matchPortrait').getAttribute('src'),'assets/characters/'+id+'.webp');
   b.run('beginSide("player")');
+  assert.equal(b.els.get('matchReaction').hidden,false);
+  while(b.speechTimers.length)b.speechTimers.shift()();
   assert.equal(b.els.get('matchReaction').hidden,true);
  }
  assert.equal(hashes.size,6);assert.equal(lines.size,6);
@@ -1089,6 +1091,9 @@ test('ordinary turn starts silently and priority response dialogue survives relo
  assert.equal(b.els.get('reactionLine').textContent,line);
  b.run('state.phase="rolling";state.pendingDice=[1,1,1,2,3,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
  assert.equal(b.run('state.reaction.event'),'aiBig');
+ assert.equal(b.els.get('reactionLine').textContent,line);
+ while(b.speechTimers.length&&b.speechTimers[0].delay!==180)b.speechTimers.shift()();
+ assert.equal(b.els.get('matchReaction').getAttribute('data-visible'),'false');b.speechTimers.shift()();
  assert.notEqual(b.els.get('reactionLine').textContent,line);
 });
 
@@ -1465,7 +1470,7 @@ test('all traveler reaction events display individual dialogue in the actual mat
   b.run('profile.coins=1000;world.day=3;world.slot=1;world.place="tavern";world.encounter={npcId:'+q+',day:3,slot:0,place:"tavern",started:false,offer:null};renderWorld();const first=availableOffers('+q+')[0];selectEncounterOffer(first.mode,first.stake);openEncounter()');
   for(const event of events){
    const e=JSON.stringify(event);
-   b.run('react('+e+');renderReaction()');
+   b.run('resetReactionSpeech();state.speech=null;state.reaction=null;react('+e+');renderReaction()');
    const expected=b.run('Dialogue.travelReaction('+q+','+e+',flavorSeed())');
    assert.equal(b.els.get('reactionLine').textContent,'“'+expected+'”',id+' '+event);
    assert.equal(b.els.get('matchReaction').getAttribute('data-event'),event);
@@ -1593,4 +1598,60 @@ test('journal portrait click opens unmodified original image and returns to the 
  b.els.get('modalBody').children[1].children[1].click();assert.equal(b.run('modalType'),'journal');assert.equal(b.run('journalCategory'),'travelers');
  b.run('openModal("journal-detail",{id:"bruno"})');assert.equal(b.run('modalType'),'journal');
  b.els.get('closeModal').click();assert.equal(b.run('JSON.stringify({day:world.day,slot:world.slot,encounter:world.encounter,coins:profile.coins})'),before);
+});
+
+test('v0.12.2 dialogue reading times scale with text and preserve game timers',()=>{
+ const b=browser();encounter(b,'oswin');
+ const short=b.run('speechDuration("aiBig","흠.","oswin")');
+ const normal=b.run('speechDuration("aiBig","허허, 그 주사위는 정말 잘 나오는구먼.","oswin")');
+ const long=b.run('speechDuration("aiBig","가".repeat(150),"oswin")');
+ assert.equal(short,2200);assert.ok(normal>short);assert.equal(long,7000);
+ const chatter=b.run('speechDuration("chatter","흠.","oswin")');assert.equal(chatter,4000);
+ const before=b.timers.length;
+ b.run('react("playerBig");redraw()');
+ assert.equal(b.timers.length,before);assert.equal(b.speechTimers.length,1);
+ const first=b.els.get('reactionLine').textContent;
+ b.run('state.reaction=null;redraw()');
+ assert.equal(b.els.get('reactionLine').textContent,first);
+ assert.equal(b.run('state.phase'),'ready');
+ b.run('react("aiBust");redraw()');
+ assert.equal(b.els.get('reactionLine').textContent,first);
+ b.speechTimers.shift()();assert.equal(b.els.get('matchReaction').getAttribute('data-visible'),'false');
+ b.speechTimers.shift()();assert.equal(b.els.get('reactionLine').textContent,'“이런, 오늘은 주사위가 말을 안 듣는군.”');
+ b.speechTimers.shift()();b.speechTimers.shift()();
+ assert.equal(b.els.get('matchReaction').hidden,true);
+});
+
+test('v0.12.2 reload preserves visible and pending dialogue; reply and settlement take precedence',()=>{
+ let b=browser();encounter(b,'oswin');
+ b.run('react("playerBig");redraw();react("aiBust");redraw();state.reaction=null;redraw()');
+ const first=b.els.get('reactionLine').textContent;
+ b=browser(b.storage);
+ assert.equal(b.els.get('reactionLine').textContent,first);
+ assert.equal(b.run('state.speech.pending.event'),'aiBust');
+ b.run('react("aiReply");redraw()');
+ assert.equal(b.els.get('matchReaction').getAttribute('data-event'),'aiReply');
+ assert.equal(b.run('state.speech.pending'),null);
+ b.run('react("playerWin");redraw()');
+ assert.equal(b.els.get('matchReaction').getAttribute('data-event'),'playerWin');
+ assert.equal(b.speechTimers.length,0);
+ assert.equal(b.els.get('matchReaction').hidden,false);
+});
+
+test('v0.12.2 Raul and Admiral share a name; unlabelled parrot speech has its own delayed reading window',()=>{
+ const b=browser(),D=require('../dist/dialogue.js'),W=require('../dist/world.js');
+ assert.equal(W.HAAR_NPCS.raul.name,'라울과 제독');
+ b.run('profile.coins=1000;World.travel(world,profile,()=>.5);World.travel(world,profile,()=>.5,1,"haarsternort");world.day=3;world.slot=1;world.place="tavern";world.encounter={npcId:"raul",day:3,slot:0,place:"tavern",started:false,offer:null};renderWorld()');
+ assert.equal(b.els.get('encounterName').textContent,'라울과 제독');
+ assert.equal(b.run('selectEncounterOffer("cash",20);openEncounter()'),true);
+ assert.equal(b.run('rivalName()'),'라울과 제독');
+ assert.equal(b.els.get('wagerRivalName').textContent,'라울과 제독');
+ b.run('react("aiBust");redraw()');
+ const main=D.portReaction('raul','aiBust'),parrot=D.parrotLine('raul',main);
+ assert.ok(parrot);assert.equal(b.els.get('reactionLine').textContent,'“'+main+'”');
+ assert.equal(b.els.get('reactionParrot').textContent,'“'+parrot+'”');
+ assert.equal(b.els.get('reactionParrot').getAttribute('data-visible'),'false');
+ assert.equal(b.speechTimers[0].delay,700);
+ assert.ok(b.speechTimers[1].delay>b.run('speechDuration("aiBust",'+JSON.stringify(main)+',"oswin")')+700);
+ b.speechTimers.shift()();assert.equal(b.els.get('reactionParrot').getAttribute('data-visible'),'true');
 });

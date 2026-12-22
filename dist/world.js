@@ -64,7 +64,7 @@
   hagen:{name:'하겐',role:'선술집 주인',coins:420,min:10,max:50,extra:['wetwood','wetwood','sailor','sailor','sinker'],badges:['anchor'],preferredDrinks:['darkbeer'],weight:[6,6,5,5,6],style:'prudent',skill:4,line:'처음 보는 얼굴이군. 외상은 안 돼.'},
   ishmael:{name:'이스마엘',role:'고래잡이 선원',coins:300,min:10,max:50,extra:['whalebone','whalebone','whalebone'],badges:[],preferredDrinks:['rum'],weight:[3,2,3,5,5],style:'calculated',skill:4,line:'이스마엘이라고 부르게. 한 판 하겠나?'},
   nichols:{name:'니콜스',role:'부두 노동자',coins:180,min:10,max:50,extra:['leadweight','leadweight','sailor'],badges:['temperance'],preferredDrinks:['darkbeer'],weight:[1,2,3,6,6],style:'steady',skill:3,line:'니콜스라고 하네. 오늘 일은 끝났으니 한 판 어떻겠나?'},
-  raul:{name:'라울',role:'해적',coins:450,min:20,max:100,extra:['sailor','sailor','sinker','sinker','whalebone','whalebone'],badges:['piratecompass'],specialBadge:'piratecompass',preferredDrinks:['rum'],weight:[3,3,4,6,6],style:'bold',skill:4,line:'위대한 해적 라울이라고 하네! 들어봤겠지?'},
+  raul:{name:'라울과 제독',role:'해적',coins:450,min:20,max:100,extra:['sailor','sailor','sinker','sinker','whalebone','whalebone'],badges:['piratecompass'],specialBadge:'piratecompass',preferredDrinks:['rum'],weight:[3,3,4,6,6],style:'bold',skill:4,line:'위대한 해적 라울이라고 하네! 들어봤겠지?'},
   sabina:{name:'사비나',role:'화물 중개인',coins:500,min:20,max:100,extra:['leadweight','leadweight','leadweight','shell','shell'],badges:['pact'],preferredDrinks:['wine'],weight:[2,3,4,6,6],style:'calculated',skill:4,line:'사비나예요. 화물을 취급하고 있죠. 어떤 화물인지는 묻지 마시고요.'},
   milo:{name:'밀로',role:'소매치기',coins:120,min:5,max:40,extra:['trickwood','trickwood'],badges:[],preferredDrinks:['cider'],weight:[2,2,3,5,7],style:'bold',skill:3,line:'쉿! 난 밀로야. 직업은… 비밀이야.'}
  };

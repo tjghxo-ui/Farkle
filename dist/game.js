@@ -70,7 +70,7 @@ function rememberDiscoveries(){
 function save(){try{rememberDiscoveries();const match=state.phase==='lobby'||state.phase==='done'?null:{...state,selection:[...state.selection]};localStorage.setItem(STORAGE,JSON.stringify({profile,world,match}));}catch{}}
 
 function newState(match=0){
- return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,scenePlace:'tavern',logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,reaction:null,chatterUsed:[],lastChatterTurn:null,receipt:null};
+ return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,scenePlace:'tavern',logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,reaction:null,speech:null,chatterUsed:[],lastChatterTurn:null,receipt:null};
 }
 function restoreMatch(data){
  if(!data||!data.terms||!World.ALL_NPCS[data.opponentId]||!['ready','rolling','choosing','ai-ready','ai-choice','banked','bust','prize'].includes(data.phase)||!['player','ai'].includes(data.side))return newState();
@@ -174,17 +174,86 @@ function react(event){
  }
  state.reaction={event,line,mood:CONCERNED_EVENTS.has(event)?'concerned':'pleased'};
 }
-// Companion dialogue is presentation-only. Reserve space and cancel old
-// timeouts whenever the event or scene changes, without blocking gameplay.
+// Presentation-only dialogue clocks. Neither the visible speech nor its
+// pending successor controls roll timing, turn progression or AI.
+const PARROT_DELAY=700, SPEECH_FADE=180;
 const companionTickets={};
 function companion(id,line,key,elId){
  const el=$(elId),text=Dialogue.parrotLine(id,line),signature=text?key+'|'+line:null,prev=companionTickets[elId];
  if(prev?.signature===signature)return;
- if(prev?.timer)clearTimeout(prev.timer);
+ if(prev?.timer)window.clearTimeout(prev.timer);
  el.hidden=true;el.textContent='';companionTickets[elId]={signature};
  if(!text)return;
- el.hidden=false;el.textContent='제독: “'+text+'”';el.setAttribute('data-visible','false');
- companionTickets[elId].timer=setTimeout(()=>{if(companionTickets[elId]?.signature===signature)el.setAttribute('data-visible','true');},700);
+ el.hidden=false;el.textContent='“'+text+'”';el.setAttribute('data-visible','false');
+ companionTickets[elId].timer=window.setTimeout(()=>{if(companionTickets[elId]?.signature===signature)el.setAttribute('data-visible','true');},PARROT_DELAY);
+}
+function speechDuration(event,line,id){
+ const second=Dialogue.parrotLine(id,line),length=Array.from((line||'')+(second||'')).length;
+ const duration=event==='chatter'?Math.min(7000,Math.max(4000,2200+length*70)):Math.min(7000,Math.max(2200,1500+length*65));
+ // The companion arrives later; give the full exchange its reading window
+ // only once the second line has appeared.
+ return duration+(second?PARROT_DELAY:0);
+}
+function urgentSpeech(event){return event==='aiReply'||event==='playerWin'||event==='aiWin';}
+function terminalSpeech(event){return event==='playerWin'||event==='aiWin';}
+let speechOwner=null,speechTimer=null,speechTicket=0;
+function stopSpeechTimer(){
+ speechTicket++;if(speechTimer!==null)window.clearTimeout(speechTimer);speechTimer=null;
+}
+function hideSpeech(){
+ const panel=$('matchReaction');panel.hidden=true;
+ panel.setAttribute('data-visible','false');panel.setAttribute('data-event','');panel.setAttribute('data-mood','neutral');
+ $('reactionLine').textContent='';companion(null,null,'','reactionParrot');
+}
+function resetReactionSpeech(){
+ stopSpeechTimer();speechOwner=null;hideSpeech();
+}
+function validSpeech(entry,id){return entry&&entry.id===id&&typeof entry.key==='string'&&typeof entry.line==='string'&&entry.line.length>0&&typeof entry.event==='string';}
+function ensureSpeech(){
+ if(speechOwner===state)return false;
+ resetReactionSpeech();speechOwner=state;
+ const id=npcId(),old=state.speech;
+ state.speech={active:validSpeech(old?.active,id)?old.active:null,pending:validSpeech(old?.pending,id)?old.pending:null,seen:typeof old?.seen==='string'?old.seen:null};
+ return true;
+}
+function showSpeech(entry){
+ stopSpeechTimer();
+ const owner=state,panel=$('matchReaction');
+ owner.speech.active=entry;
+ if(!entry){hideSpeech();return;}
+ panel.hidden=false;panel.setAttribute('data-event',entry.event);panel.setAttribute('data-mood',entry.mood||'neutral');
+ $('reactionLine').textContent='“'+entry.line+'”';companion(entry.id,entry.line,entry.key,'reactionParrot');
+ // Restart the brief entrance animation on each new line, not every redraw.
+ panel.setAttribute('data-visible','true');panel.classList.remove('speech-enter');void panel.offsetWidth;panel.classList.add('speech-enter');
+ if(terminalSpeech(entry.event))return; // final response stays until leaving the table
+ const ticket=speechTicket;
+ speechTimer=window.setTimeout(()=>{
+  if(state!==owner||speechTicket!==ticket||!inMatchView)return;
+  panel.setAttribute('data-visible','false');
+  speechTimer=window.setTimeout(()=>{
+   if(state!==owner||speechTicket!==ticket||!inMatchView)return;
+   const next=owner.speech.pending;owner.speech.pending=null;
+   showSpeech(next);save();
+  },SPEECH_FADE);
+ },speechDuration(entry.event,entry.line,entry.id));
+}
+function renderSpeech(){
+ if(!inMatchView||state.phase==='lobby'){resetReactionSpeech();return;}
+ const fresh=ensureSpeech(),speech=state.speech,reaction=state.reaction;
+ const id=npcId();
+ if(fresh&&speech.active)showSpeech(speech.active); // a reload allows the line to be read again
+ else if(fresh&&speech.pending){const next=speech.pending;speech.pending=null;showSpeech(next);}
+ if(!reaction?.line)return; // gameplay clearing a reaction does not cut the dialogue short
+ const key=flavorSeed()+'|'+reaction.event+'|'+reaction.line;
+ if(speech.seen===key)return;
+ speech.seen=key;
+ const entry={key,id,event:reaction.event,line:reaction.line,mood:reaction.mood};
+ if(!speech.active||urgentSpeech(entry.event)){
+  speech.pending=null;showSpeech(entry);return;
+ }
+ // Keep at most one successor rather than building a backlog of stale lines.
+ // Optional chatter never displaces a meaningful pending game reaction.
+ if(entry.event!=='chatter'||!speech.pending)speech.pending=entry;
 }
 function renderReaction(){
  const portrait=$('matchPortrait'),reaction=state.reaction;
@@ -193,10 +262,7 @@ function renderReaction(){
  if(portrait.getAttribute('src')!==src)portrait.setAttribute('src',src);
  portrait.setAttribute('alt',npc().name+' 일러스트');framePortrait(portrait,id);
  portrait.setAttribute('data-mood',mood);
- $('matchReaction').hidden=!reaction;
- $('matchReaction').setAttribute('data-mood',mood);$('matchReaction').setAttribute('data-event',reaction?.event||'');
- companion(id,reaction?.line,flavorSeed()+'|'+reaction?.event,'reactionParrot');
- if($('reactionLine').textContent!==(reaction?'“'+reaction.line+'”':''))$('reactionLine').textContent=reaction?'“'+reaction.line+'”':'';
+ renderSpeech();
 }
 function paintScene(element,place,slot,wide=false){
  const scene=World.sceneFor(place,slot,wide,world.region,World.stopKind(world));
@@ -639,7 +705,7 @@ function finishSettlement(side,choice=null){
  // remains at the table and sees the actual transfer once, never re-settles.
  if(modalType==='prize'){modalType=null;modalReturnFocus=null;$('modalOverlay').hidden=true;$('app').inert=false;syncNav();}
  renderLoadout();renderResult();redraw();
- if(World.stopDue(world))later(()=>{if(state.phase==='done'&&World.stopDue(world))resumeJourney();},4500);
+ if(World.stopDue(world))later(()=>{if(state.phase==='done'&&World.stopDue(world))resumeJourney();},Math.max(4500,speechDuration(state.reaction?.event,state.reaction?.line,npcId())+SPEECH_FADE));
  $('rollBtn').focus({preventScroll:true});
 }
 
@@ -909,7 +975,7 @@ function openModal(type,data={}){
   modalHeader('설정','');
   body.append(div('settings-row','저장 데이터'),button('게임 초기화',()=>openModal('reset'),!unlocked(),'settings-danger'));
   if(!unlocked())body.append(div('item-detail','대결이 끝난 뒤 초기화할 수 있다.'));
-  body.append(div('item-detail','v0.12.1'));
+  body.append(div('item-detail','v0.12.2'));
  }else if(type==='reset'){
   modalHeader('처음부터 시작할까요?','');
   body.append(div('reset-warning','크렌, 주사위, 징표, NPC의 기억을 포함한 모든 진행 상황이 삭제됩니다.'));
@@ -1183,7 +1249,7 @@ function goWorld(place,duringTransition=false){
  if(World.stopKind(world))place='tavern';
  if(world.encounter&&place!==World.encounterPlace(world.encounter))return;
  if(place==='shop'&&!World.merchantId(world))return;
- companion(null,null,'','encounterParrot');companion(null,null,'','reactionParrot');
+ companion(null,null,'','encounterParrot');resetReactionSpeech();
  inMatchView=false;$('matchDetails').open=false;if(place!=='tavern')world.tableDrink=null;world.place=place;shopBrowsing=false;shopReply='';tradeBrowsing=false;tradeReply='';tavernMenu=null;
  window.scrollTo?.(0,0);
  state=newState(state.match);
