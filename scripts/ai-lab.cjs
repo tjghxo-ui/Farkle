@@ -20,6 +20,8 @@ function battle(a,b,{seed=1,target=2500,decks=null,badges=[null,null]}={}){
     if(!dice){dice=types.map(type=>({type,value:R.rollValue(type,rand)}));m.rolls++;}
     if(!R.legalChoices(dice).length){
      if(armed[i]==='retry'){armed[i]=null;types=dice.map(d=>d.type);dice=null;continue;}
+     const rescue=R.TOKENS[badge]?.bustRescue&&!used[i]?AI.decide(n,ctx()):null;
+     if(rescue?.action==='reroll'){used[i]=true;m.badgeUses++;const d=dice[rescue.index];dice[rescue.index]={...d,value:R.rollValue(d.type,rand)};m.rolls++;continue;}
      if(armed[i]==='fish'){const saved=R.fishSalvage(points);scores[side]+=saved;m.points+=saved;}
      armed[i]=null;m.busts++;ended=true;break;
     }

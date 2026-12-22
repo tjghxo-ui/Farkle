@@ -72,7 +72,7 @@ function newState(match=0){
  return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,scenePlace:'tavern',logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,reaction:null,speech:null,chatterUsed:[],lastChatterTurn:null,receipt:null};
 }
 function restoreMatch(data){
- if(!data||!data.terms||!World.ALL_NPCS[data.opponentId]||!['ready','rolling','choosing','ai-ready','ai-choice','banked','bust','prize'].includes(data.phase)||!['player','ai'].includes(data.side))return newState();
+ if(!data||!data.terms||!World.ALL_NPCS[data.opponentId]||!['ready','rolling','choosing','ai-ready','ai-choice','banked','bust','bust-choice','prize'].includes(data.phase)||!['player','ai'].includes(data.side))return newState();
  return {...newState(data.match),...data,message:(data.message||'').replaceAll('동전','크렌'),logs:(data.logs||[]).map(l=>({...l,msg:l.msg?.replaceAll('동전','크렌')})),selection:new Set(data.selection||[]),chatterUsed:Array.isArray(data.chatterUsed)?[...new Set(data.chatterUsed.filter(x=>Number.isInteger(x)&&x>=0).reverse())].reverse():[],lastChatterTurn:Number.isInteger(data.lastChatterTurn)&&data.lastChatterTurn>=0&&data.lastChatterTurn<=data.turns?.ai?data.lastChatterTurn:data.reaction?.event==='chatter'?data.turns?.ai??null:null};
 }
 let state=restoreMatch(loaded.match);
@@ -381,10 +381,14 @@ function log(msg,kind=''){state.logs.unshift({msg,kind});state.logs=state.logs.s
 function notice(msg,kind=''){state.message=msg;state.messageKind=kind;let e=$('notice');e.textContent=msg;e.title=msg;e.className='notice '+kind}
 function selectScore(){const score=scoring([...state.selection].map(i=>state.dice[i].value),equippedBadge(state.side));return score>0&&state.armed[state.side]==='harmony'?score*2:score}
 function canSelect(){return state.phase==='choosing'&&state.side==='player'}
+function canRescueBust(side=state.side){return !!TOKENS[equippedBadge(side)]?.bustRescue&&!state.tokenUsed[side]&&state.dice.length>0;}
+function waitingForBustChoice(){return state.phase==='bust-choice'&&state.side==='player'&&canRescueBust('player');}
+function canPickDice(){return canSelect()||waitingForBustChoice();}
+
 function toggleDie(index){
- if(!inMatchView||modalType||!canSelect()||!Number.isInteger(index)||index<0||index>=state.dice.length)return false;
+ if(!inMatchView||modalType||!canPickDice()||!Number.isInteger(index)||index<0||index>=state.dice.length)return false;
  const removing=state.selection.has(index);
- if(removing)state.selection.delete(index);else state.selection.add(index);
+ if(removing)state.selection.delete(index);else{if(waitingForBustChoice())state.selection.clear();state.selection.add(index);}
  sound(removing?'release':'select');redraw();return true;
 }
 // Presentation-only phases; the persisted pendingDice is always the authority.
@@ -395,7 +399,7 @@ function renderDice(rolling=false,only=null){
  const visual=state.phase==='rolling'?rollVisual:null;
  const ds=visual?.stage==='collect'?visual.dice:state.dice.length?state.dice:(state.phase==='lobby'?profile.deck.map((type,i)=>({type,value:[1,2,3,4,5,6][i],rot:[-9,6,-5,10,-10,4][i]})):[]);
  ds.forEach((d,i)=>{
-  const clickable=canSelect(),node=cubeNode(d.type,d.value,{rot:d.rot,selected:state.selection.has(i),click:clickable?()=>toggleDie(i):null,keyIndex:clickable?i+1:null,rolling:rolling&&picked(i),delay:only===null?i*55:0,startx:(ds.length/2-i)*38});
+  const clickable=canPickDice(),node=cubeNode(d.type,d.value,{rot:d.rot,selected:state.selection.has(i),click:clickable?()=>toggleDie(i):null,keyIndex:clickable?i+1:null,rolling:rolling&&picked(i),delay:only===null?i*55:0,startx:(ds.length/2-i)*38});
   // Keep all non-rerolled dice in place during a badge reroll.
   if(state.phase==='rolling'&&(!visual||visual.stage==='shake')&&(!visual||visual.only===null||visual.only.includes(i)))node.classList.add('in-cup');
   area.append(node);
@@ -410,7 +414,7 @@ function renderDice(rolling=false,only=null){
 function canUsePlayerBadge(){
  const id=equippedBadge('player');
  return inMatchView&&!!TOKENS[id]&&!TOKENS[id].passive&&!state.tokenUsed.player&&state.side==='player'&&
-  (TOKENS[id]?.flipAll?canSelect():badgeSelectionCount(id)?canSelect()&&state.selection.size===badgeSelectionCount(id):['ready','choosing'].includes(state.phase));
+  (TOKENS[id]?.flipAll?canSelect():badgeSelectionCount(id)?canPickDice()&&state.selection.size===badgeSelectionCount(id):['ready','choosing'].includes(state.phase));
 }
 function renderTableBadge(side){
  const id=equippedBadge(side),token=TOKENS[id],player=side==='player',el=$(player?'playerTableBadge':'rivalTableBadge');
@@ -446,7 +450,7 @@ function renderUI(){
  $('matchView').setAttribute('data-phase',state.phase);renderReaction();
  $('wallet').textContent=profile.coins.toLocaleString('ko-KR');
  $('soundBtn').textContent=profile.sound?'♪':'×';$('soundBtn').title=profile.sound?'효과음 끄기':'효과음 켜기';
- const lobby=state.phase==='lobby'||state.phase==='done',ready=state.phase==='ready'&&state.side==='player',choosing=canSelect();
+ const lobby=state.phase==='lobby'||state.phase==='done',ready=state.phase==='ready'&&state.side==='player',choosing=canSelect(),rescue=waitingForBustChoice();
  const activeTarget=target();
  $('targetScore').textContent=activeTarget.toLocaleString('ko-KR');
  $('playerScore').textContent=state.scores.player.toLocaleString('ko-KR');$('aiScore').textContent=state.scores.ai.toLocaleString('ko-KR');
@@ -460,9 +464,9 @@ function renderUI(){
  $('turnPoints').title=state.points.toLocaleString('ko-KR')+'점';
  $('diceCount').textContent=(['lobby','ready','ai-ready'].includes(state.phase)?6:state.phase==='rolling'?(state.rollCount??state.dice.length):state.dice.length)+' / '+(state.dice.length+state.held.length===7||state.rollCount===7&&state.phase==='rolling'?7:6);
  let s=selectScore(),selected=state.selection.size,valid=s>0;
- $('selectionPoints').textContent=selected?(valid?'+'+s.toLocaleString('ko-KR'):'불가'):'0';
- $('selectionPoints').style.color=selected&&!valid?'#e9a188':'#edcf8c';
- $('selectionPoints').title=selected&&!valid?'점수가 되는 조합이 아니다.':$('selectionPoints').textContent+'점';
+ $('selectionPoints').textContent=rescue?(selected?'1개':'—'):selected?(valid?'+'+s.toLocaleString('ko-KR'):'불가'):'0';
+ $('selectionPoints').style.color=!rescue&&selected&&!valid?'#e9a188':'#edcf8c';
+ $('selectionPoints').title=rescue?'다시 굴릴 주사위를 선택한다.':selected&&!valid?'점수가 되는 조합이 아니다.':$('selectionPoints').textContent+'점';
  $('deckBtn').disabled=!lobby;
  const terms=state.terms,mode=terms?.mode||'cash';
  if(mode==='cash'){
@@ -479,7 +483,7 @@ function renderUI(){
  $('wagerMode').textContent=MODE_LABELS[mode]+(mode==='dice'?' · 승자가 1개 선택':'');
  $('rollBtn').disabled=!(state.phase==='done'||ready||(choosing&&valid));
  $('rollBtn').textContent=state.phase==='done'?(state.scenePlace==='shop'?'잡화점으로 돌아가기':'선술집으로 돌아가기'):lobby?'대결 준비':ready?'주사위 던지기':selected===state.dice.length&&valid?'모두 다시 던지기':'보관 후 다시 던지기';
- $('bankBtn').disabled=!(choosing&&valid);$('autoBtn').disabled=!choosing;
+ $('bankBtn').disabled=!(rescue||choosing&&valid);$('bankBtn').textContent=rescue?'파클 확정':'점수 확정';$('autoBtn').disabled=!(choosing||rescue&&selected);
  $('autoBtn').textContent=selected?'선택 해제':'자동 선택';
  renderTableBadge('player');renderTableBadge('ai');
  $('leaveMatch').hidden=true;
@@ -584,12 +588,23 @@ function resolveRoll(){
   if(['fish','patience'].includes(state.armed[side])){
    const saveId=state.armed[side],saved=Math.min(saveId==='patience'?500:Infinity,FarkleRules.fishSalvage(state.points));
    state.scores[side]+=saved;state.armed[side]=null;state.points=0;state.selection.clear();state.phase='bust';
-   react(side+'Bust');notice((saveId==='fish'?'빈 그물':TOKENS[saveId].name)+' · '+saved.toLocaleString('ko-KR')+'점 확정',saved?'good':'bad');
-   log((side==='player'?'나':rivalName())+' · 빈 그물 · '+saved+'점 확정',saved?'good':'bad');
+   react(side+'Bust');notice(TOKENS[saveId].name+' · '+saved.toLocaleString('ko-KR')+'점 확정',saved?'good':'bad');
+   log((side==='player'?'나':rivalName())+' · '+TOKENS[saveId].name+' · '+saved+'점 확정',saved?'good':'bad');
    redraw();later(switchTurn,1450);return;
   }
-  state.armed[side]=null;state.phase='bust';react(side+'Bust');notice(state.points?'파클 · −'+state.points.toLocaleString('ko-KR')+'점':'파클','bad');
-  log((side==='player'?'나':rivalName())+' · 파클 ('+state.points+'점 소멸)','bad');state.points=0;redraw();later(switchTurn,1450);return;
+  // A smith charm is a reactive single-die reroll, not a free turn or a
+  // second roll of the whole table. Preserve the unbanked score until chosen.
+  if(canRescueBust(side)){
+   if(side==='player'){
+    state.phase='bust-choice';state.selection.clear();
+    notice('파클 · 주사위 1개 선택 또는 파클 확정','bad');redraw();return;
+   }
+   const decision=AI.decide(npc(),aiContext());
+   if(decision?.action==='reroll'){
+    state.tokenUsed.ai=true;log(rivalName()+' · 장인의 인장 사용','good');return roll(null,[decision.index]);
+   }
+  }
+  return finalizeBust();
  }
  // Keep the reply line visible until a meaningful roll event or the end of the turn.
  const passiveBadge=equippedBadge(side);
@@ -599,6 +614,14 @@ function resolveRoll(){
  if(choices[0].score>=1000&&state.reaction?.event!=='badge')react(side+'Big');
  state.phase=side==='player'?'choosing':'ai-choice';notice(side==='player'?'점수가 되는 눈을 고르자.':rivalName()+'의 선택…');redraw();
  if(side==='ai')later(()=>aiChoose(choices),830);
+}
+function finalizeBust(){
+ const side=state.side;
+ if(!['rolling','bust-choice'].includes(state.phase))return false;
+ state.armed[side]=null;state.phase='bust';state.selection.clear();react(side+'Bust');
+ notice(state.points?'파클 · −'+state.points.toLocaleString('ko-KR')+'점':'파클','bad');
+ log((side==='player'?'나':rivalName())+' · 파클 ('+state.points+'점 소멸)','bad');
+ state.points=0;redraw();later(switchTurn,1450);return true;
 }
 function bank(){
  const side=state.side;
@@ -739,12 +762,13 @@ $('rollBtn').onclick=()=>{
  if(canSelect()){let x=commitSelection();if(x)roll(x.remains,null,x.gather)}
 };
 $('autoBtn').onclick=()=>{
- if(!canSelect())return;
+ if(!canPickDice())return;
  if(state.selection.size){state.selection.clear();sound('release');redraw();return;}
+ if(waitingForBustChoice())return;
  const best=legalChoices(state.dice,equippedBadge(state.side))[0];
  if(best){state.selection=new Set(best.indexes);sound('select');redraw()}
 };
-$('bankBtn').onclick=()=>{if(!canSelect())return;let x=commitSelection();if(x)bank()};
+$('bankBtn').onclick=()=>{if(waitingForBustChoice())return finalizeBust();if(!canSelect())return;let x=commitSelection();if(x)bank()};
 $('tokenBtn').onclick=()=>{
  if(modalType||!canUsePlayerBadge())return;
  let token=equippedBadge('player');if(TOKENS[token]?.flipAll){flipAllDice();return;}if(token==='compass'||TOKENS[token]?.set){flipCompass([...state.selection][0]);sound('ui');return;}state.tokenUsed.player=true;
@@ -771,7 +795,7 @@ function handleMatchKey(e){
  // default button activation can accidentally trigger an action.
  e.preventDefault();
  if(e.repeat)return;
- if(digit){if(canSelect())toggleDie(Number(key)-1);return}
+ if(digit){if(canPickDice())toggleDie(Number(key)-1);return}
  const control=$(id);if(!control.disabled)control.onclick();
 }
 function equipCounts(){const counts={};for(let t of profile.deck)counts[t]=(counts[t]||0)+1;return counts}
@@ -974,13 +998,13 @@ function openModal(type,data={}){
  }else if(type==='travel'){renderTravel(body);
  }else if(type==='shop'){closeModal();goWorld('shop');return;
  }else if(type==='rules'){
-  modalHeader('규칙서','');body.innerHTML='<p>주사위 6개로 시작합니다. 풍요의 인장 사용 시 한 번만 7개를 던집니다. 점수가 되는 눈을 하나 이상 골라 보관하고, 남은 주사위를 다시 던지거나 현재 차례의 점수를 확정할 수 있습니다.</p><p><strong>파클:</strong> 새로 던진 주사위에서 점수가 되는 눈이 하나도 없으면 이번 차례의 모든 점수를 잃고 차례가 넘어갑니다. 이미 확정한 점수는 잃지 않습니다.</p><p><strong>뜨거운 주사위:</strong> 6개를 모두 점수 조합에 사용하면 6개를 다시 굴릴 수 있습니다. 점수 확정을 선택하는 것도 가능합니다.</p><p><strong>승리:</strong> 목표 점수는 내기 조건에 따라 달라집니다. 양측이 같은 횟수의 차례를 마쳤을 때만 판정하며, 목표 점수에 도달한 라운드 종료 시 더 높은 점수가 승리합니다. 동점이면 연장전을 반복합니다.</p><p><strong>내기:</strong> 크렌 내기는 판돈을, 특수 주사위 내기는 패자의 장착 특수 주사위 중 1개를, 징표 내기는 패자가 장착한 일반 징표를 승자가 획득합니다. 연습 승리 시 5크렌을 받습니다. 특수 징표 내기는 10,000점 승부로, 해당 지역의 최대 판돈을 걸어 승리 시 상대의 특수 징표를 획득하고 패배 시 크렌을 잃습니다.</p><h3>점수 조합</h3><div class="rule-list"><div><span>1 하나</span><strong>100점</strong></div><div><span>5 하나</span><strong>50점</strong></div><div><span>1 세 개</span><strong>1,000점</strong></div><div><span>같은 눈 세 개</span><strong>눈 × 100점</strong></div><div><span>같은 눈 4개</span><strong>트리플 × 2</strong></div><div><span>같은 눈 5개</span><strong>트리플 × 4</strong></div><div><span>같은 눈 6개</span><strong>트리플 × 8</strong></div><div><span>1–6 스트레이트</span><strong>1,500점</strong></div><div><span>세 쌍 (서로 다른 눈)</span><strong>1,500점</strong></div><div><span>트리플 2개</span><strong>2,500점</strong></div></div><p>선택한 주사위는 모두 조합을 구성해야 합니다. 예를 들어 1, 5, 2를 한꺼번에 선택할 수 없지만 1과 5만 선택하면 150점입니다. 특수 주사위의 확률은 가방에서 확인할 수 있고, 일반적으로 징표는 한 판에 한 번 쓸 수 있습니다. 패시브 징표는 장착 중 상시 적용됩니다.</p><h3>마을 생활</h3><p>마을이나 도심에서 지역 이동을 선택할 수 있습니다. 여객비와 이동일수는 경로마다 다르며 긴 여정에서는 야영지와 여관을 경유합니다. 왕국의 공용 화폐는 크렌입니다.</p><p>하루에는 시간 칸이 5개 있습니다. 선술집에서 손님을 기다리거나 마을 일을 도우면 1칸을 씁니다. 마을 일의 보수는 지역마다 다르며 하루 두 번까지 일할 수 있습니다. 한 번 만나거나 거절한 손님은 그날 다시 나오지 않습니다. 마지막 만남은 저녁 장면에서 진행되며, 선술집에서 하룻밤 묵으면 다음 날이 됩니다. 같은 지역의 모든 장소는 하루 시간을 공유하며 장소 이동에는 시간이 들지 않습니다. 상인은 낮에 잡화점에 있고 저녁에는 가끔 선술집에 들릅니다. 상점에서 구경하거나 구매하는 데는 시간이 들지 않지만 내기를 제안하면 시간 1칸을 쓰고 그날의 만남으로 기록됩니다.</p><h3>단축키</h3><div class="rule-list"><div><span>왼쪽부터 주사위 선택</span><strong>1–6</strong></div><div><span>던지기 / 보관 후 다시 던지기</span><strong>Space</strong></div><div><span>점수 확정</span><strong>Enter</strong></div><div><span>자동 선택 / 모두 해제</span><strong>A</strong></div><div><span>징표 사용</span><strong>Q</strong></div></div>';
+  modalHeader('규칙서','');body.innerHTML='<p>주사위 6개로 시작합니다. 풍요의 인장 사용 시 한 번만 7개를 던집니다. 점수가 되는 눈을 하나 이상 골라 보관하고, 남은 주사위를 다시 던지거나 현재 차례의 점수를 확정할 수 있습니다.</p><p><strong>파클:</strong> 새로 던진 주사위에서 점수가 되는 눈이 하나도 없으면 이번 차례의 모든 점수를 잃고 차례가 넘어갑니다. 이미 확정한 점수는 잃지 않습니다. 장인의 인장은 파클 직후에도 주사위 하나를 다시 굴릴 수 있습니다.</p><p><strong>뜨거운 주사위:</strong> 6개를 모두 점수 조합에 사용하면 6개를 다시 굴릴 수 있습니다. 점수 확정을 선택하는 것도 가능합니다.</p><p><strong>승리:</strong> 목표 점수는 내기 조건에 따라 달라집니다. 양측이 같은 횟수의 차례를 마쳤을 때만 판정하며, 목표 점수에 도달한 라운드 종료 시 더 높은 점수가 승리합니다. 동점이면 연장전을 반복합니다.</p><p><strong>내기:</strong> 크렌 내기는 판돈을, 특수 주사위 내기는 패자의 장착 특수 주사위 중 1개를, 징표 내기는 패자가 장착한 일반 징표를 승자가 획득합니다. 연습 승리 시 5크렌을 받습니다. 특수 징표 내기는 10,000점 승부로, 해당 지역의 최대 판돈을 걸어 승리 시 상대의 특수 징표를 획득하고 패배 시 크렌을 잃습니다.</p><h3>점수 조합</h3><div class="rule-list"><div><span>1 하나</span><strong>100점</strong></div><div><span>5 하나</span><strong>50점</strong></div><div><span>1 세 개</span><strong>1,000점</strong></div><div><span>같은 눈 세 개</span><strong>눈 × 100점</strong></div><div><span>같은 눈 4개</span><strong>트리플 × 2</strong></div><div><span>같은 눈 5개</span><strong>트리플 × 4</strong></div><div><span>같은 눈 6개</span><strong>트리플 × 8</strong></div><div><span>1–6 스트레이트</span><strong>1,500점</strong></div><div><span>세 쌍 (서로 다른 눈)</span><strong>1,500점</strong></div><div><span>트리플 2개</span><strong>2,500점</strong></div></div><p>선택한 주사위는 모두 조합을 구성해야 합니다. 예를 들어 1, 5, 2를 한꺼번에 선택할 수 없지만 1과 5만 선택하면 150점입니다. 특수 주사위의 확률은 가방에서 확인할 수 있고, 일반적으로 징표는 한 판에 한 번 쓸 수 있습니다. 패시브 징표는 장착 중 상시 적용됩니다.</p><h3>마을 생활</h3><p>마을이나 도심에서 지역 이동을 선택할 수 있습니다. 여객비와 이동일수는 경로마다 다르며 긴 여정에서는 야영지와 여관을 경유합니다. 왕국의 공용 화폐는 크렌입니다.</p><p>하루에는 시간 칸이 5개 있습니다. 선술집에서 손님을 기다리거나 마을 일을 도우면 1칸을 씁니다. 마을 일의 보수는 지역마다 다르며 하루 두 번까지 일할 수 있습니다. 한 번 만나거나 거절한 손님은 그날 다시 나오지 않습니다. 마지막 만남은 저녁 장면에서 진행되며, 선술집에서 하룻밤 묵으면 다음 날이 됩니다. 같은 지역의 모든 장소는 하루 시간을 공유하며 장소 이동에는 시간이 들지 않습니다. 상인은 낮에 잡화점에 있고 저녁에는 가끔 선술집에 들릅니다. 상점에서 구경하거나 구매하는 데는 시간이 들지 않지만 내기를 제안하면 시간 1칸을 쓰고 그날의 만남으로 기록됩니다.</p><h3>단축키</h3><div class="rule-list"><div><span>왼쪽부터 주사위 선택</span><strong>1–6</strong></div><div><span>던지기 / 보관 후 다시 던지기</span><strong>Space</strong></div><div><span>점수 / 파클 확정</span><strong>Enter</strong></div><div><span>자동 선택 / 모두 해제</span><strong>A</strong></div><div><span>징표 사용</span><strong>Q</strong></div></div>';
   paginateRules(body);
  }else if(type==='settings'){
   modalHeader('설정','');
   body.append(div('settings-row','저장 데이터'),button('게임 초기화',()=>openModal('reset'),!unlocked(),'settings-danger'));
   if(!unlocked())body.append(div('item-detail','대결이 끝난 뒤 초기화할 수 있다.'));
-  body.append(div('item-detail','v0.13.0'));
+  body.append(div('item-detail','v0.13.1'));
  }else if(type==='reset'){
   modalHeader('처음부터 시작할까요?','');
   body.append(div('reset-warning','크렌, 주사위, 징표, NPC의 기억을 포함한 모든 진행 상황이 삭제됩니다.'));
@@ -1389,6 +1413,7 @@ function resume(){
   else if(state.phase==='rolling')later(resolveRoll,250);
   else if(state.phase==='ai-ready')later(()=>roll([...getDeck('ai')]),500);
   else if(state.phase==='ai-choice')later(()=>aiChoose(legalChoices(state.dice,equippedBadge(state.side))),500);
+  else if(state.phase==='bust-choice'){if(!waitingForBustChoice())finalizeBust();else $('bankBtn').focus({preventScroll:true});}
   else if(state.phase==='banked'||state.phase==='bust')later(switchTurn,500);
   else if(state.phase==='prize')openModal('prize');
  }else{

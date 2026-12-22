@@ -32,3 +32,13 @@ test('fish salvage is exactly half of current unbanked points including 25-point
  const {fishSalvage,TOKENS}=require('../dist/rules.js');
  assert.deepEqual([0,50,150,750,1500].map(fishSalvage),[0,25,75,375,750]);assert.equal(TOKENS.fish.kind,'unique');
 });
+
+test('all five unique items retain agreed flavor text; only smith enables a post-bust reroll',()=>{
+ const {TOKENS}=require('../dist/rules.js');
+ assert.deepEqual(Object.fromEntries(Object.entries(TOKENS).filter(([,v])=>v.kind==='unique').map(([k,v])=>[k,v.flavor])),{
+  oak:'어설픈 솜씨로 깎은 듯하다.',fish:'징표를 규정하는 법은 아직 없다.',compass:'가리키지 않더라도, 마음은 길을 안다.',royalring:'전설에 따르면, 크렌델레프 1세는 항상 반지를 착용하고 다녔다.',piratecompass:'자침이 항상 서쪽을 가리킨다면 북쪽도 알 수 있다.'
+ });
+ assert.deepEqual(Object.keys(TOKENS).filter(id=>TOKENS[id].bustRescue),['smith']);
+ assert.equal(TOKENS.smith.reroll,1);assert.equal(TOKENS.luck.reroll,1);
+ assert.ok(!TOKENS.fish.desc.includes('빈 그물'));assert.ok(Object.values(TYPES).every(t=>!t.desc.startsWith('가중치 ')));
+});

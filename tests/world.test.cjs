@@ -306,3 +306,13 @@ test('preparing a drink never consumes time or inventory; waiting uses the prepa
  W.prepareDrink(w,p,'wine');W.prepareDrink(w,p,null);assert.equal(p.drinks.wine,1);assert.equal(w.slot,1);
  W.waitInTavern(w,p,()=>0);assert.equal(w.encounter.drink,undefined);
 });
+
+test('retry is 70 Kren in catalog and real Saltvik shop, sold stock persists',()=>{
+ const R=require('../dist/rules.js'),w=W.fresh(),p={coins:84,owned:{bone:6},tokens:[]};
+ assert.equal(R.TOKENS.retry.price,70);assert.equal(W.SALT_SHOP.retry.price,70);
+ W.travel(w,p,()=>.5);w.place='shop';assert.equal(p.coins,69);
+ assert.throws(()=>W.buy(w,p,'retry'),/소지금/);assert.equal(w.stock.retry,1);p.coins=70;
+ const before=w.accounts.hester.coins;assert.equal(W.buy(w,p,'retry'),70);assert.equal(p.coins,0);
+ assert.equal(w.accounts.hester.coins,before+70);assert.equal(w.stock.retry,0);assert.deepEqual(p.tokens,['retry']);
+ const reload=JSON.parse(JSON.stringify(w));W.ensureRegions(reload);assert.equal(reload.stock.retry,0);
+});

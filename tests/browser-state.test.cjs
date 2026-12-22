@@ -896,7 +896,7 @@ test('fish Q arm persists on reload, banks exact half on a bust and ends the tur
  assert.equal(b.run('state.scores.player'),775);assert.equal(b.run('state.points'),0);
  assert.equal(b.run('state.phase'),'bust');assert.equal(b.run('state.armed.player'),null);
  assert.equal(b.els.get('playerTableBadge').getAttribute('data-state'),'used');
- assert.equal(b.els.get('notice').textContent,'빈 그물 · 375점 확정');
+ assert.equal(b.els.get('notice').textContent,'축축한 생선 · 375점 확정');
  b=browser(b.storage);await nextTimer(b);assert.equal(b.run('state.scores.player'),775);
  assert.equal(b.run('state.turns.player'),1);assert.equal(b.run('state.side'),'ai');
  b.run('beginSide("player")');assert.equal(b.els.get('tokenBtn').disabled,true);
@@ -1671,4 +1671,70 @@ test('v0.13 city hub opens both taverns and shops, Zahir trade survives reload',
  b.els.get('shopBrowseBtn').click();b.run('purchase("navigator")');assert.equal(b.run('profile.owned.navigator'),1);
  b=browser(b.storage);assert.equal(b.els.get('worldTitle').textContent,'황금 저울');assert.equal(b.run('world.haarShops["gold-shop"].navigator'),1);
  b.els.get('shopLeaveBtn').click();b.els.get('visitShop').click();assert.equal(b.els.get('shopMerchantName').textContent,'사비나');assert.match(b.els.get('worldIllustration').getAttribute('data-scene'),/dock-shop/);
+});
+
+// rollValue is an imported module; control its actual RNG for these tests.
+function smithRollAt(value,action){
+ const original=Math.random;Math.random=()=>value;try{return action();}finally{Math.random=original;}
+}
+function smithBust(b,values=[2,3,4],points=750){
+ b.run('state.side="player";state.phase="rolling";state.points='+points+';state.held=[{type:"bone",value:1,rot:0}];state.pendingDice='+JSON.stringify(values.map((value,i)=>({type:'bone',value,rot:0,key:i})))+';resolveRoll()');
+}
+test('smith pauses a bust, preserves points and selected die on reload, uses Q only once, and continues ordinary scoring on success',async()=>{
+ let b=browser();b.run('profile.tokens=["smith"];profile.token="smith"');encounter(b,'oswin');
+ smithBust(b);assert.equal(b.run('state.phase'),'bust-choice');assert.equal(b.run('state.points'),750);
+ assert.equal(b.run('state.turns.player'),0);assert.equal(b.timers.length,0);
+ assert.equal(b.els.get('rollBtn').disabled,true);assert.equal(b.els.get('bankBtn').disabled,false);
+ assert.equal(b.els.get('bankBtn').textContent,'파클 확정');assert.equal(b.els.get('tokenBtn').disabled,true);
+ b.key('q');assert.equal(b.run('state.tokenUsed.player'),false);
+ b.key('2');assert.equal(b.els.get('tokenBtn').disabled,false);b.key('3');assert.equal(b.run('JSON.stringify([...state.selection])'),'[2]');
+ b=browser(b.storage);assert.equal(b.run('state.phase'),'bust-choice');assert.equal(b.run('state.points'),750);
+ assert.equal(b.run('JSON.stringify([...state.selection])'),'[2]');assert.equal(b.timers.length,0);
+ b.key('a');assert.equal(b.run('state.selection.size'),0);b.key('2');
+ const unchanged=b.run('JSON.stringify(state.dice.filter((_,i)=>i!==1))');
+ smithRollAt(.01,()=>b.key('q'));
+ assert.equal(b.run('state.phase'),'rolling');assert.equal(b.run('state.tokenUsed.player'),true);
+ assert.equal(b.run('state.pendingDice[1].value'),1);assert.equal(b.run('JSON.stringify(state.pendingDice.filter((_,i)=>i!==1))'),unchanged);
+ b=browser(b.storage);assert.equal(b.run('state.phase'),'rolling');await nextTimer(b);
+ assert.equal(b.run('state.phase'),'choosing');assert.equal(b.run('state.points'),750);
+ assert.equal(b.run('state.held[0].value'),1);assert.equal(b.els.get('bankBtn').textContent,'점수 확정');
+ b.key('2');assert.equal(b.els.get('tokenBtn').disabled,true);b.key('Enter');
+ assert.equal(b.run('state.scores.player'),850);assert.equal(b.run('state.phase'),'banked');
+});
+test('smith decline keeps the use for a later turn and loses points once; a failed rescue consumes it and ends the turn',async()=>{
+ let b=browser();b.run('profile.tokens=["smith"];profile.token="smith"');encounter(b,'oswin');
+ smithBust(b,[2,4],500);b.key('Enter');
+ assert.equal(b.run('state.phase'),'bust');assert.equal(b.run('state.points'),0);assert.equal(b.run('state.tokenUsed.player'),false);
+ b.key('Enter');assert.equal(b.timers.length,1);b=browser(b.storage);
+ await nextTimer(b);assert.equal(b.run('state.turns.player'),1);assert.equal(b.run('state.side'),'ai');
+ // Independent later turn: the unused seal may still be spent.
+ b.run('beginSide("player")');smithBust(b,[2,4],500);
+ b.key('1');smithRollAt(.25,()=>b.key('q'));
+ assert.equal(b.run('state.pendingDice[0].value'),2);
+ b=browser(b.storage);await nextTimer(b);
+ assert.equal(b.run('state.phase'),'bust');assert.equal(b.run('state.points'),0);assert.equal(b.run('state.tokenUsed.player'),true);
+ b.run('beginSide("player")');smithBust(b,[2,3,4],400);assert.equal(b.run('state.phase'),'bust');
+ assert.equal(b.run('state.points'),0);assert.equal(b.els.get('bankBtn').disabled,true);
+});
+test('smith regular single die reroll still works, while luck offers no rescue when already busted',()=>{
+ let b=browser();b.run('profile.tokens=["smith"];profile.token="smith"');encounter(b,'oswin');
+ keyboardChoice(b,[1,2,3]);b.key('3');smithRollAt(.01,()=>b.key('q'));assert.equal(b.run('state.pendingDice[2].value'),1);assert.equal(b.run('state.tokenUsed.player'),true);
+ b=browser();b.run('profile.tokens=["luck"];profile.token="luck"');encounter(b,'oswin');smithBust(b);
+ assert.equal(b.run('state.phase'),'bust');assert.equal(b.run('state.points'),0);
+});
+test('AI smith rescues a bust automatically using one die with no player controls and no second use',async()=>{
+ let b=browser();b.run('world.accounts.oswin.tokens=["smith"];world.accounts.oswin.token="smith"');encounter(b,'oswin');
+ smithRollAt(.01,()=>b.run('state.side="ai";state.phase="rolling";state.points=600;state.pendingDice=[2,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()'));
+ assert.equal(b.run('state.tokenUsed.ai'),true);assert.equal(b.run('state.phase'),'rolling');assert.equal(b.run('state.points'),600);
+ assert.equal(b.run('state.pendingDice.map(d=>d.value).filter(v=>v===1).length'),1);
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+ b=browser(b.storage);await nextTimer(b);assert.equal(b.run('state.phase'),'ai-choice');
+ b.run('state.phase="rolling";state.pendingDice=[2,3,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+ assert.equal(b.run('state.phase'),'bust');assert.equal(b.run('state.points'),0);
+});
+test('patience salvage uses its own name and cap, not the old fish effect name',()=>{
+ const b=browser();b.run('profile.tokens=["patience"];profile.token="patience"');encounter(b,'oswin');
+ b.key('q');smithBust(b,[2,3],1400);assert.equal(b.run('state.scores.player'),500);
+ assert.equal(b.els.get('notice').textContent,'인내의 인장 · 500점 확정');
+ assert.ok(b.run('state.logs[0].msg.includes("인내의 인장")'));
 });

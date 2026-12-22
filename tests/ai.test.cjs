@@ -122,3 +122,15 @@ test('compass AI finds a useful deterministic face flip, only once',()=>{
  const d=AI.decide(npc(4),c);assert.equal(d.action,'flip');assert.equal(d.index,2);
  assert.notEqual(AI.decide(npc(4),{...c,used:true}).action,'flip');
 });
+
+test('smith chooses a valid weighted rescue after farkle only when unused, without sampling or mutating dice',()=>{
+ const c=context([2,4],{badge:'smith',points:700,dice:[{type:'bone',value:2},{type:'rose',value:4}]});
+ const before=JSON.stringify(c),expected=AI.decide(npc(5),c);
+ assert.deepEqual(expected,{action:'reroll',index:1});
+ for(let level=1;level<=5;level++){const action=AI.decide(npc(level),c);assert.equal(action.action,'reroll');assert.ok([0,1].includes(action.index));}
+ assert.equal(AI.decide(npc(5),{...c,used:true}),null);
+ assert.equal(AI.decide(npc(5),{...c,badge:'luck'}),null);
+ assert.equal(JSON.stringify(c),before);
+ const opts={seed:1301,target:2500,badges:['smith','smith']},a=Lab.battle(npc(3),npc(5),opts);
+ assert.equal(a.timeout,false);assert.deepEqual(a,Lab.battle(npc(3),npc(5),opts));assert.ok(a.metrics.every(m=>m.badgeUses<=1));
+});

@@ -155,7 +155,22 @@
  }
  function decide(n,c){
   const level=skill(n),choices=R.legalChoices(c.dice,c.badge);
-  if(!choices.length)return null;
+  if(!choices.length){
+   if(c.used||!R.TOKENS[c.badge]?.bustRescue)return null;
+   // The bust is already known; evaluate only the selected die's six possible
+   // replacements. Without a successful reroll this turn is worth zero.
+   let bestIndex=-1,bestValue=0;
+   for(let i=0;i<c.dice.length;i++){
+    const dice=c.dice.map(d=>({...d}));let value=0;
+    for(const [v,p] of probabilities(dice[i].type,level>=3).entries()){
+     dice[i].value=v+1;
+     const score=R.legalChoices(dice,c.badge)[0]?.score||0;
+     if(score)value+=p*(contextValue(c,level,c.points+score)-contextValue(c,level,0));
+    }
+    if(value>bestValue){bestValue=value;bestIndex=i;}
+   }
+   return bestIndex<0?null:{action:'reroll',index:bestIndex};
+  }
   const best=choices[0],bestBank=buildBank(c,level,best);
   // Avoid deliberately banking a loss or rolling away a completed winning reply.
   if(won(c,bestBank.total))return bestBank;
