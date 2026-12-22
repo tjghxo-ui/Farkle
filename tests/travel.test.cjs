@@ -31,16 +31,23 @@ test('traveler encounters remember the person across days and do not refill lost
  const a=w.accounts[e.npcId],type=a.deck.find(t=>t!=='bone');if(type){a.deck[a.deck.indexOf(type)]='bone';a.owned[type]--;}
  const before=JSON.stringify(a.owned);W.decline(w);assert.equal(W.memoryFor(w,e.npcId).meetings,1);W.rest(w,()=>.5);assert.equal(JSON.stringify(w.accounts[e.npcId].owned),before);
 });
-test('passive twin rings recognize two pairs without counting triple pairs twice',()=>{
- assert.equal(R.scoring([2,2,6,6]),-1);assert.equal(R.scoring([2,2,6,6],'twins'),500);
+test('twin rings add the fixed 2+5 combination without double counting or removing busts',()=>{
+ assert.equal(R.scoring([2,5]),-1);assert.equal(R.scoring([2,5],'twins'),200);
+ assert.equal(R.scoring([2,2,6,6],'twins'),-1);
  assert.equal(R.scoring([2,2,4,4,6,6],'twins'),1500);
- assert.equal(R.scoring([6,6,6,6],'twins'),1200);
- assert.equal(R.scoring([2,2,6,6,1],'twins'),600);
- assert.equal(R.scoring([2,2,6,6,3],'twins'),-1);
- const dice=[2,2,6,6].map(value=>({value,type:'bone'}));assert.equal(R.legalChoices(dice,'twins')[0].score,500);
+ assert.equal(R.scoring([1,2,3,4,5,6],'twins'),1500);
+ assert.equal(R.scoring([2,5,5],'twins'),250);
+ assert.equal(R.scoring([2,2,2,5],'twins'),250);
+ assert.equal(R.scoring([2,2,5,5],'twins'),-1);
+ assert.equal(R.scoring([2,5,3],'twins'),-1);
+ assert.equal(R.scoring([5,5,5],'twins'),500);
+ const dice=[2,5].map(value=>({value,type:'bone'}));assert.equal(R.legalChoices(dice,'twins')[0].score,200);
  const c={dice,deck:Array(6).fill('bone'),points:0,mine:0,theirs:0,target:2000,badge:'twins',reply:false,used:false,armed:null};
- const choice=AI.decide(W.TRAVEL_NPCS.fortunatus,c);assert.ok(choice);assert.equal(choice.score,500);
- assert.ok(AI.distribution(Array(4).fill('bone'),true,'twins').bust<AI.distribution(Array(4).fill('bone')).bust);
+ const choice=AI.decide(W.TRAVEL_NPCS.fortunatus,c);assert.ok(choice);assert.equal(choice.score,200);
+ const deck=W.fresh().accounts.fortunatus.deck;
+ const withBadge=AI.distribution(deck,true,'twins'),withoutBadge=AI.distribution(deck,true);
+ assert.ok(withBadge.bust>0);assert.ok(Math.abs(withBadge.bust-withoutBadge.bust)<1e-10);
+ assert.ok(Math.abs(withBadge.mean-657.7)<.1);
 });
 test('seven dice scoring remains legal and distribution probabilities are not aliased',()=>{
  assert.equal(R.scoring([1,2,3,4,5,6,1]),1600);

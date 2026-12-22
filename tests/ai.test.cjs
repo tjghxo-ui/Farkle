@@ -22,6 +22,22 @@ test('weighted distribution equals independent brute force on mixed dice for sco
  }
  visit(0,[],1);const d=AI.distribution(types);near(d.bust,bust);near(d.mean,mean);
 });
+test('a new passive pattern uses shared scoring and an isolated AI distribution cache',()=>{
+ const types=['bone','bone'];
+ const baseline=AI.distribution(types,true),twins=AI.distribution(types,true,'twins');
+ R.TOKENS.testPassive={passive:true,combinations:[{faces:[2,4],points:175},{faces:[6,6],points:225}]};
+ try{
+  assert.equal(R.scoring([2,4],'testPassive'),175);
+  assert.equal(R.scoring([6,6],'testPassive'),225);
+  assert.equal(R.scoring([2,4,5],'testPassive'),225);
+  assert.equal(R.scoring([2,4,6,6],'testPassive'),-1);
+  assert.equal(R.scoring([6,6,6,6],'testPassive'),1200);
+  const d=AI.distribution(types,true,'testPassive');
+  assert.ok(d.bust<twins.bust);assert.ok(d.mean>baseline.mean);
+  assert.equal(AI.distribution(types,true),baseline);
+  assert.equal(AI.distribution(types,true,'twins'),twins);
+ }finally{delete R.TOKENS.testPassive;}
+});
 test('skills choose distinct legal subsets, leaving more scoring opportunities for the same roll',()=>{
  const c=context([1,1,5,2,3,4]);
  const novice=AI.decide(npc(1),c),skilled=AI.decide(npc(3),c);

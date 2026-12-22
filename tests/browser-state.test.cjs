@@ -1395,9 +1395,26 @@ test('journey stop suppresses camp ordering and auto-advances after last slot is
 });
 test('passive scoring applies to player choices, blocks Q, and fixed-value badges modify a selected die',()=>{
  const b=browser();b.run('profile.token="twins";profile.tokens=["twins"];renderWorld()');encounter(b,'oswin','cash',5);
- b.run('state.phase="rolling";state.pendingDice=[2,2,6,6].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
- assert.equal(b.run('state.phase'),'choosing');assert.equal(b.els.get('tokenBtn').disabled,true);b.els.get('autoBtn').click();assert.equal(b.run('selectScore()'),500);
+ b.run('state.phase="rolling";state.pendingDice=[2,5,6,6].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+ assert.equal(b.run('state.phase'),'choosing');assert.equal(b.els.get('tokenBtn').disabled,true);b.els.get('autoBtn').click();assert.equal(b.run('selectScore()'),200);
  b.run('state.terms.badges.player="deception";state.selection=new Set([0]);state.tokenUsed.player=false;redraw()');b.els.get('tokenBtn').click();assert.equal(b.run('state.dice[0].value'),6);assert.equal(b.run('state.tokenUsed.player'),true);
+});
+test('a saved choice legal only under the former twin rings rule resolves the same dice under the current rule',async()=>{
+ for(const side of ['player','ai']){
+  let b=browser();
+  b.run('profile.token="twins";profile.tokens=["twins"];world.accounts.oswin.tokens=["twins"];world.accounts.oswin.token="twins"');
+  encounter(b,'oswin','cash',5);
+  b.run('state.side='+JSON.stringify(side)+';state.phase='+JSON.stringify(side==='player'?'choosing':'ai-choice')+';state.dice=[2,2,6,6].map(value=>({type:"bone",value,rot:0}));state.pendingDice=null;state.selection=new Set([0,1,2,3]);state.points=500;state.scores.player=100;save()');
+  const original=b.run('JSON.stringify(state.dice)');
+  b=browser(b.storage);
+  assert.equal(b.run('state.phase'),'rolling');
+  await nextTimer(b);
+  assert.equal(b.run('state.phase'),'bust');
+  assert.equal(b.run('JSON.stringify(state.dice)'),original);
+  assert.equal(b.run('state.points'),0);
+  assert.equal(b.run('state.scores.player'),100);
+  assert.equal(b.run('profile.tokens.includes("twins")'),true);
+ }
 });
 test('all twelve travelers can render a real encounter, start and settle a match with supplied art',()=>{
  for(const id of Object.keys(require('../dist/world.js').TRAVEL_NPCS)){

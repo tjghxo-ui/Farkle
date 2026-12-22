@@ -49,7 +49,7 @@ const TOKENS={
  abundance:{name:'풍요의 인장',desc:'활성화 후 다음 굴림에 평범한 뼈 주사위 하나를 추가한다.',price:150,kind:'general'},
  harmony:{name:'조화의 인장',desc:'활성화 후 다음에 보관하는 점수 조합의 점수를 두 배로 한다.',price:150,kind:'general'},
  deception:{name:'기만의 인장',desc:'선택한 주사위 하나를 6으로 바꾼다.',price:125,kind:'general',set:6},
- twins:{name:'쌍환의 인장',desc:'서로 다른 두 쌍을 500점 조합으로 인정한다. 장착 중 상시 적용.',price:180,kind:'general',passive:true}
+ twins:{name:'쌍환의 인장',desc:'2와 5를 200점 조합으로 인정한다. 한 번의 굴림에서 한 조합만 적용하며 기존 족보와 중복 계산하지 않는다.',price:180,kind:'general',passive:true,combinations:[{faces:[2,5],points:200}]}
 };
 function standardScore(vals){
  if(!vals.length)return 0;
@@ -67,17 +67,24 @@ function standardScore(vals){
  }
  return score;
 }
-// A selected set must be completely covered; the passive never double-counts dice.
-function scoring(vals,badge=null){
- const base=standardScore(vals);if(badge!=='twins'&&vals.length<=6)return base;
- let best=base;const n=vals.length;
+function baseScore(vals){
+ let best=standardScore(vals);const n=vals.length;
  if(n===7){for(let i=0;i<n;i++){const a=standardScore(vals.filter((_,j)=>j!==i)),b=standardScore([vals[i]]);if(a>0&&b>0)best=Math.max(best,a+b);}}
- if(badge==='twins'&&n>=4){
-  const counts=Array(7).fill(0);for(const v of vals)counts[v]++;
-  for(let a=1;a<=6;a++)for(let b=a+1;b<=6;b++)if(counts[a]>=2&&counts[b]>=2){
-   const rest=[...vals];for(const v of [a,a,b,b])rest.splice(rest.indexOf(v),1);
-   const extra=standardScore(rest);if(extra>=0)best=Math.max(best,500+extra);
-  }
+ return best;
+}
+// Any passive badge can supply fixed scoring patterns. At most one pattern
+// applies per selected roll; all remaining dice must be fully covered by
+// standard scoring. Compare the complete totals rather than double-counting.
+function passiveCombinations(badge){return TOKENS[badge]?.passive?TOKENS[badge].combinations||[]:[];}
+function scoring(vals,badge=null){
+ let best=baseScore(vals);
+ for(const {faces,points} of passiveCombinations(badge)){
+  const rest=[...vals];
+  let matched=true;
+  for(const face of faces){const i=rest.indexOf(face);if(i<0){matched=false;break;}rest.splice(i,1);}
+  if(!matched)continue;
+  const extra=baseScore(rest);
+  if(extra>=0)best=Math.max(best,points+extra);
  }
  return best;
 }
@@ -91,5 +98,5 @@ function legalChoices(dice,badge=null){
 function rollValue(type,rng=Math.random){let w=TYPES[type].weights,d=rng()*w.reduce((a,b)=>a+b,0);for(let i=0;i<6;i++){d-=w[i];if(d<0)return i+1;}return 6;}
 // Preserve exact half of the unbanked turn score, including 25-point increments.
 function fishSalvage(points){return Math.floor(Math.max(0,points)/2);}
-return Object.freeze({TYPES,TOKENS,scoring,legalChoices,rollValue,fishSalvage});
+return Object.freeze({TYPES,TOKENS,scoring,legalChoices,passiveCombinations,rollValue,fishSalvage});
 });

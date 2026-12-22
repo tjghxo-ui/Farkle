@@ -20,7 +20,8 @@
  // Exact convolution of face count probabilities. At most C(11,5)=462
  // distinct count states for six dice, even when all six weights differ.
  function distribution(types,weighted=true,badge=null){
-  const key=(badge==='twins'?'twins:':'')+(weighted?types.slice().sort().join(','):'fair:'+types.length);
+  const passiveKey=R.passiveCombinations(badge).length?badge+':':'';
+  const key=passiveKey+(weighted?types.slice().sort().join(','):'fair:'+types.length);
   if(cache.has(key))return cache.get(key);
   let states=new Map([[0,1]]);
   for(const type of types){
@@ -32,7 +33,7 @@
   }
   const events=new Map();let bust=0,mean=0;
   for(const [code,p] of states){
-   const scoreKey=(badge==='twins'?'twins:':'')+code;let best=scoreCache.get(scoreKey);
+   const scoreKey=passiveKey+code;let best=scoreCache.get(scoreKey);
    if(!best){
     const dice=[];let n=code;
     for(let i=1;i<=6;i++){const c=n%8;n=Math.floor(n/8);for(let j=0;j<c;j++)dice.push({value:i});}

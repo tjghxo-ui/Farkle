@@ -458,7 +458,8 @@ function resolveRoll(){
   log((side==='player'?'나':rivalName())+' · 파클 ('+state.points+'점 소멸)','bad');state.points=0;redraw();later(switchTurn,1450);return;
  }
  // Keep the reply line visible until a meaningful roll event or the end of the turn.
- if(equippedBadge(side)==='twins'&&choices[0].score>scoring(choices[0].indexes.map(i=>state.dice[i].value))){log('쌍환의 인장 · 두 쌍','good');}
+ const passiveBadge=equippedBadge(side);
+ if(FarkleRules.passiveCombinations(passiveBadge).length&&choices[0].score>scoring(choices[0].indexes.map(i=>state.dice[i].value))){log(TOKENS[passiveBadge].name+' · 추가 족보','good');}
  if(state.armed[side]==='courage'){state.points+=300;state.armed[side]=null;log('용기의 인장 · +300점','good');}
  if(!['aiReply','chatter'].includes(state.reaction?.event))state.reaction=null;
  if(choices[0].score>=1000)react(side+'Big');
@@ -1120,7 +1121,10 @@ function resume(){
   $('worldView').hidden=true;$('matchView').hidden=false;
   renderLoadout();renderMatchScene();notice(state.message,state.messageKind);redraw();syncNav();
  window.scrollTo?.(0,0);$('rollBtn').focus({preventScroll:true});
-  if(state.phase==='rolling')later(resolveRoll,250);
+  // A roll saved while a previous passive rule was in force may no longer
+  // contain a legal choice. Resolve those same dice without rerolling.
+  if(['choosing','ai-choice'].includes(state.phase)&&FarkleRules.passiveCombinations(equippedBadge(state.side)).length&&!legalChoices(state.dice,equippedBadge(state.side)).length){state.phase='rolling';state.selection.clear();later(resolveRoll,250);}
+  else if(state.phase==='rolling')later(resolveRoll,250);
   else if(state.phase==='ai-ready')later(()=>roll([...getDeck('ai')]),500);
   else if(state.phase==='ai-choice')later(()=>aiChoose(legalChoices(state.dice,equippedBadge(state.side))),500);
   else if(state.phase==='banked'||state.phase==='bust')later(switchTurn,500);
