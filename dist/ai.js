@@ -169,6 +169,23 @@
    }
    if(index>=0)return {action:'flip',index};
   }
+  if(R.TOKENS[c.badge]?.flipAll&&!c.used){
+   const flipped=c.dice.map(d=>({...d,value:7-d.value})),next={...c,dice:flipped,used:true},alts=R.legalChoices(flipped,c.badge);
+   if(alts.length){
+    const value=(ctx,list)=>{
+     let result=-Infinity;
+     for(const choice of list){
+      const bank=buildBank(ctx,level,choice),types=remaining(ctx.dice,choice,ctx.deck);
+      if(won(ctx,bank.total))return 1e9+bank.total;
+      if(!mustContinue(ctx,bank.total))result=Math.max(result,contextValue(ctx,level,bank.points,bank.extra));
+      result=Math.max(result,estimate(n,ctx,level,types,bank.points,false,false));
+     }
+     return result;
+    };
+    const oldValue=value({...c,used:true},choices),newValue=value(next,alts);
+    if(newValue>oldValue+60)return {action:'flip-all'};
+   }
+  }
   const reroll=chooseReroll(n,c,level,choices);
   if(reroll!==null)return reroll.length===1?{action:'reroll',index:reroll[0]}:{action:'reroll',indexes:reroll};
   if(level===1){

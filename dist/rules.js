@@ -17,7 +17,7 @@ const TYPES={
  shepherd:{name:'양치기의 주사위',desc:'3과 5에 조금 더 편향된 주사위.',weights:[2,2,3,2,3,2],price:32,material:'뿔과 뼈'},
  wetwood:{name:'물먹은 주사위',desc:'2와 4에 편향된다.',weights:[2,5,2,5,2,2],price:32,material:'물먹은 목재'},
  shell:{name:'조개껍데기 주사위',desc:'5와 3이 자주 나온다.',weights:[2,2,3,2,5,2],price:55,material:'조개껍데기'},
- whalebone:{name:'고래뼈 주사위',desc:'6에 크게 편향된다.',weights:[2,1,1,2,1,5],price:80,material:'고래뼈'},
+ whalebone:{name:'고래뼈 주사위',desc:'6에 크게 편향된다.',weights:[2,1,1,2,1,5],price:80,material:'고래뼈',image:'assets/dice/whalebone.webp'},
  sinker:{name:'그물추 주사위',desc:'짝수에 편향된다.',weights:[1,3,1,3,1,3],price:40,material:'무거운 금속'},
  sailor:{name:'선원의 주사위',desc:'1과 6에 고르게 치우친다.',weights:[4,2,2,2,2,4],price:65,material:'바닷물에 닳은 목재'},
  coral:{name:'산호 주사위',desc:'3과 5에 크게 편향된다.',weights:[1,1,4,1,4,1],price:100,material:'붉은 산호'},
@@ -30,6 +30,8 @@ const TYPES={
  silver:{name:'백은의 주사위',desc:'가중치 '+ '6/2/2/2/5/3',weights:[6, 2, 2, 2, 5, 3],price:225,material:'은테를 두른 뼈',image:'assets/dice/silver.webp'},
  painted:{name:'채색 주사위',desc:'가중치 '+ '3/2/3/2/3/2',weights:[3, 2, 3, 2, 3, 2],price:65,material:'천연 안료 목재',image:'assets/dice/painted.webp'},
  dragonbone:{name:'용골 주사위',desc:'가중치 '+ '2/1/2/1/3/6',weights:[2, 1, 2, 1, 3, 6],price:140,material:'정체불명의 뼈',image:'assets/dice/dragonbone.webp'},
+ leadweight:{name:'납추 주사위',desc:'4가 자주 나온다.',weights:[2,2,2,6,2,2],price:65,material:'무광 회색 금속',image:'assets/dice/leadweight.webp'},
+ trickwood:{name:'눈속임 주사위',desc:'훔친 물건이라고 주장하지만 밑면에는 잡화점의 가격표가 남아 있다.',weights:[4,3,2,2,4,3],price:35,material:'낡은 목재',image:'assets/dice/trickwood.webp'},
  mask:{name:'가면의 주사위',desc:'가중치 '+ '4/2/2/2/4/4',weights:[4, 2, 2, 2, 4, 4],price:90,material:'자주색 목재',image:'assets/dice/mask.webp'}
 };
 const TOKENS={
@@ -49,6 +51,9 @@ const TOKENS={
  abundance:{name:'풍요의 인장',desc:'활성화 후 다음 굴림에 평범한 뼈 주사위 하나를 추가한다.',price:150,kind:'general'},
  harmony:{name:'조화의 인장',desc:'활성화 후 다음에 보관하는 점수 조합의 점수를 두 배로 한다.',price:150,kind:'general'},
  deception:{name:'기만의 인장',desc:'선택한 주사위 하나를 6으로 바꾼다.',price:125,kind:'general',set:6},
+ anchor:{name:'닻의 인장',desc:'한 판에 한 번, 선택한 주사위 하나를 4로 바꾼다.',price:95,kind:'general',set:4},
+ pact:{name:'밀약의 인장',desc:'4·4·5를 350점 조합으로 인정한다. 한 굴림에 한 번, 다른 족보와 중복되지 않는다.',flavor:'서로의 이름을 모르는 편이 오래 거래할 수 있는 법이다.',price:180,kind:'general',passive:true,combinations:[{faces:[4,4,5],points:350}]},
+ piratecompass:{name:'해적의 나침반',desc:'한 판에 한 번, 현재 굴려둔 모든 주사위를 반대 눈으로 뒤집는다. (1↔6, 2↔5, 3↔4)',flavor:'자침이 항상 서쪽을 가리킨다면 북쪽도 알 수 있다.',kind:'unique',flipAll:true},
  twins:{name:'쌍환의 인장',desc:'2와 5를 200점 조합으로 인정한다. 한 번의 굴림에서 한 조합만 적용하며 기존 족보와 중복 계산하지 않는다.',price:180,kind:'general',passive:true,combinations:[{faces:[2,5],points:200}]}
 };
 function standardScore(vals){

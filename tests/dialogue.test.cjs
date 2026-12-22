@@ -181,7 +181,7 @@ test('unique prize lines match actual badge owners and Bart representative line 
  assert.ok(counts.get('쳇, 한 놈 또 잡아야겠구먼.')>600);
 });
 
-test('all 25 implemented NPCs accept wagers in their own voice, independent of the region and gameplay RNG',()=>{
+test('all implemented NPCs accept wagers in their own voice, independent of the region and gameplay RNG',()=>{
  const w=W.fresh(),cashReplies=new Set(),diceReplies=new Set(),badgeReplies=new Set();
  const oldRandom=Math.random;Math.random=()=>{throw Error('Wager dialogue must not consume the gameplay RNG');};
  try{

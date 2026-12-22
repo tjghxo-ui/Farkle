@@ -5,6 +5,8 @@
  if(cjs)module.exports=api;else root.FarkleDialogue=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(W,R,S){
  'use strict';
+ const PORT={"hagen":{"familiar":"또 너냐.","won":"지난번에 돈은 다 내고 갔었지? 그럼 앉아.","lost":"저번 일은 잊어. 오늘은 새 판이다.","away":"살아 있었군. 앉아.","drink":["흑맥주라고? 그래. 앉지.","또 한 잔인가. 컵 가져와."],"wagers":{"cash":"좋아. 돈부터 올려.","dice":"좋아. 남의 주사위 탓은 하지 말고.","badge":"졌다고 돌려달라는 소리는 하지 마라."},"reactions":{"aiBig":"흠. 나쁘지 않군.","aiBust":"젠장.","aiHot":"한 번 더.","aiLead":"아직 이 정도는 굴릴 줄 알아.","playerBig":"허, 제법이군.","playerBust":"욕심이 많았군.","playerHot":"전부 썼다고?","playerLead":"아직 끝난 거 아니다.","aiReply":"내 차례는 남았어.","aiWin":"돈 내놔.","playerWin":"그래. 가져가."},"talk":["외상은 안 돼. 아무리 단골이어도.","바닥에 생선은 던지지 마라. 냄새는 이미 충분하니까.","여기서 조용히 술 마시는 놈이 제일 좋은 손님이야.","저기 의자는 앉기 전에 다리부터 확인해.","갈매기 소리는 술 마시고도 들을 만큼 시끄럽지.","라울의 앵무새는 술값도 안 내더군.","큰 이빨? 거기 갈 돈 있으면 술 한 잔 더 마셔."]},"ishmael":{"familiar":"또 만났군. 육지에서 할 일도 별로 없으니 한 판 하지.","won":"지난번엔 바다가 내 편이었나 보군.","lost":"지난번엔 자네가 한 수 위였지.","away":"오랜만이군. 바다에 다녀왔나?","drink":["럼주라. 오랜 항해에 지친 기분이 풀리는군.","좋네. 아직 닻을 올릴 때는 아니니까."],"wagers":{"cash":"좋네. 어디 한 번 운을 시험해 보세.","dice":"좋지. 이건 바다에서 가져온 주사위라네.","badge":"좋네. 바다에서는 약속을 지켜야지."},"reactions":{"aiBig":"좋은 바람이 부는군.","aiBust":"흠, 운이 나빴어.","aiHot":"아직 바람이 남아 있군.","aiLead":"조금 앞서고 있군.","playerBig":"제법 멀리까지 항해하셨군.","playerBust":"바다도 이렇게 변덕스럽지.","playerHot":"이런, 대단한 솜씨군.","playerLead":"아직 항해는 끝나지 않았네.","aiReply":"마지막 한 번까지 굴려 보지.","aiWin":"좋은 승부였네.","playerWin":"오늘은 자네가 승자군."},"talk":["이스마엘이라고 부르게. 그거면 충분하지.","고래는 생각보다 조용히 나타나더군.","바다를 오래 바라보면 시간 감각을 잊어버리지.","이 주사위는 고래뼈로 만들었네. 손에 익숙하지.","육지에 있으면 자꾸 배가 그리워져.","수평선 너머에는 무엇이 있을까. 가 봐도 또 수평선이 있더군.",{"text":"바다 위에서는 인간이 참 작은 존재라는 생각이 들더군.","rare":0.04}]},"nichols":{"familiar":"오, 자네인가. 앉게나.","won":"지난번 덕분에 술값은 아꼈네.","lost":"저번에 잃은 돈은 다시 벌어왔지.","away":"다른 항구라도 다녀왔나? 나는 여전히 여기 있네.","drink":["이런, 내 자리가 벌써 마련되어 있었군.","한 잔 더 마시고 한 판 더 하지."],"wagers":{"cash":"좋지. 하루 품삯 정도야.","dice":"그래. 주사위도 가끔 주인을 바꿔야지.","badge":"이것도 제법 아끼는 물건인데 말이야. 좋네!"},"reactions":{"aiBig":"오늘은 일찍 쉬어도 되겠는데.","aiBust":"에이, 손이 말을 안 듣는군.","aiHot":"잔을 비우듯 깨끗하게 비웠군.","aiLead":"이 정도면 충분하겠어.","playerBig":"그렇게 한꺼번에 가져가면 내 몫은 어쩌라고.","playerBust":"너무 많이 담으면 바구니가 터지는 법이지.","playerHot":"허, 손이 제법 빠르군.","playerLead":"아직 내 차례가 남았잖나.","aiReply":"일이 끝날 때까진 퇴근할 수 없지.","aiWin":"하겐! 맥주 한 잔 더 주게.","playerWin":"뭐, 짐 몇 상자 더 나르면 되지."},"talk":["하루 종일 무거운 것만 들었더니 주사위가 이렇게 가벼울 수가 없군.","오늘은 포도주 통을 옮겼네. 한 통쯤 새어도 좋았을 텐데.","짐에는 주인이 있어도, 허리 통증은 온전히 내 것이지.","갈매기들은 일도 안 하면서 생선을 먹더군. 부러운 녀석들이야.","비 오는 날에는 짐이 무거워지고, 술은 더 맛있어지지.","가끔 빈 상자를 옮길 때가 있네. 그럴 때면 세상에 감사하지.","하겐의 맥주가 맛있냐고? 이 근처에선 제일 싸다네.","상인들은 내가 짐을 내려놓기 전부터 값을 흥정하더군.","이마의 흉터 말인가? 싸우다 생긴 건 아니네. 술통이 나보다 한 수 위였지.","밧줄에 손을 몇 번 데여 보면 주사위가 얼마나 친절한 물건인지 알게 될 걸세.",{"text":"선원들은 육지를 그리워하고, 육지 사람들은 바다를 그리워하지.","rare":0.06},{"text":"평생 배에 짐을 실었지만, 저 수평선 너머로 가본 적은 없어.","rare":0.06},{"text":"저 배들 중 하나를 타고 떠나는 상상도 해봤지. 하지만 여기서도 나름 잘 살고 있네.","rare":0.06}]},"raul":{"familiar":"오, 내 보물을 노리는 친구가 왔군.","won":"내 보물에 조금 보태줘서 고맙네.","lost":"지난번엔 내가 선심을 좀 썼지.","away":"다른 항구에서 내 이야기를 듣고 왔나?","drink":["자네, 항해의 기본을 아는군.","한 잔 더 마시지!"],"wagers":{"cash":"좋지. 크렌은 흐르는 물과 같아야 하니까.","dice":"보물을 걸어야 진짜 승부지.","unique":"이 나침반을 노리는 겐가? 배짱이 마음에 드는군!"},"reactions":{"aiBig":"순풍이 부는군!","aiBust":"이런, 암초에 걸렸어.","aiHot":"전속력으로 전진!","aiLead":"따라올 수 있겠나?","playerBig":"잠깐, 약탈은 내 전문인데.","playerBust":"거친 바다에 온 것을 환영하네.","playerHot":"자네도 선장 자질이 있군.","playerLead":"아직 배를 버릴 때는 아니야.","aiReply":"선장은 마지막까지 배에 남는 법이지.","aiWin":"오늘의 전리품은 여기까지군.","playerWin":"좋은 약탈이었다네. 당한 게 나라는 점만 빼면."},"talk":["제독에게 욕을 가르친 건 내가 아니네.","내 배는 아주 빠르다네.","왕실 함선 세 척을 따돌린 적도 있지.","해적에게 가장 중요한 것이 무엇인지 아나? 자유일세.","제독의 식비가 내 술값보다 많이 나간다네.","하겐에게 외상을 부탁했다가 쫓겨난 적이 있지.","가끔은 제독이 선장이고 내가 선원인 것 같다네.","바다에서 거대한 괴물과 마주친 적이 있네.","왕실 함선의 선장도 나를 두려워하지.","내가 가진 보물의 양은 나도 모른다네.","이 바다에서 나를 모르는 놈은 없지!","나보다 바다를 잘 아는 사내는 없지.",{"text":"바다에 오래 있다 보면 육지가 그립고, 육지에 오래 있으면 바다가 그리워지더군.","rare":0.06},{"text":"제독과는 폭풍우가 몰아치던 날부터 함께였네.","rare":0.06},{"text":"보물을 찾는 것보다 함께 돌아오는 것이 더 중요한 날도 있다네.","rare":0.06},{"text":"푸하하! 그걸 가지고 항해하겠다고?","requiresPlayerBadge":"compass"},{"text":"좋은 나침반은 말이야, 적어도 한 방향은 제대로 가리켜야지.","requiresPlayerBadge":"compass"},{"text":"그런 물건은 바다에 던져버리게.","requiresPlayerBadge":"compass"},{"text":"방향도 제대로 못 가리키는 걸 나침반이라고 들고 다니나?","requiresPlayerBadge":"compass"},{"text":"나침반 덕분에 길을 잘 찾고 있나?","requiresPlayerBadge":"piratecompass"}]},"sabina":{"familiar":"또 뵙네요. 이번에는 무슨 거래를 하실 건가요?","won":"지난번 거래는 꽤 만족스러웠어요.","lost":"지난번의 손실을 만회할 기회를 주시겠어요?","away":"꽤 먼 곳까지 다녀오셨나 봐요. 짐이 조금 늘었군요.","drink":["취향이 좋으시네요. 잠깐 시간을 내볼까요?","이 정도 접대라면 한 번 더 자리를 마련해야겠군요."],"wagers":{"cash":"조건이 명확하군요. 마음에 들어요.","dice":"물건으로 거래하는 것도 나쁘지 않죠.","badge":"꽤 귀한 물건인데, 좋습니다. 약속은 지키시는 거예요."},"reactions":{"aiBig":"예상보다 수익이 좋네요.","aiBust":"손실도 비용의 일부죠.","aiHot":"아직 거둘 것이 남았군요.","aiLead":"지금으로서는 괜찮은 계약이네요.","playerBig":"주사위는 어디서 구하셨어요? 순전히 개인적인 호기심이에요.","playerBust":"과한 욕심은 장사에도 좋지 않답니다.","playerHot":"물건이 참 잘도 돌아가는군요.","playerLead":"계산을 조금 다시 해야겠어요.","aiReply":"아직 거래가 끝난 건 아니잖아요.","aiWin":"즐거운 거래였어요.","playerWin":"이번 거래는 적자군요. 어쩔 수 없죠."},"talk":["밀수라뇨. 세관에서 아직 확인하지 못한 물건을 취급할 뿐이에요.","제 화물에는 생선이 들어 있어요. 가끔 생선이 아닌 것도 들어 있고요.","하겐은 좋은 사람이에요. 남의 일에 관심이 없거든요.","라울이 자기 배를 가지고 있다고 하던가요? 그렇군요. 흠.","저는 정직한 상인이에요. 적어도 제 손님들은 그렇게 생각하죠.","왕국의 법은 참 복잡해요. 읽어보신 적 있으세요? 저도 없어요.","뭘 그렇게 의심하세요? 지금은 주사위를 굴리고 있을 뿐인데.","큰 이빨은 의자가 편하더군요. 비린내는 술값이 편하고요.","장부를 잃어버린 적은 없지만 잃어버렸다고 말한 적은 있어요.","갈매기들은 대금을 치르는 법이 없더군요. 그런데 늘 배가 불러요.","어쩐지 오늘은 돈을 버는 것보다 주사위를 굴리는 쪽이 더 재밌네요.",{"text":"약속은 지켜야죠. 거래를 그만둔다고 해도.","rare":0.06},{"text":"오래 일하다 보면 돈보다 귀한 사람이 생기더군요.","rare":0.06},{"text":"예전에는 저도 배를 타고 먼 곳에 가보고 싶었어요. 지금은 부두에서 배를 보는 것도 나쁘지 않아요.","rare":0.06}]},"milo":{"familiar":"오늘도 털어볼까! 아, 주사위 말이야.","won":"저번에 내가 얼마나 감쪽같았는지 기억나?","lost":"지난번 건 말하지 말아 줘. 체면이 있잖아.","away":"다른 마을까지 갔다 왔어? 거기 지갑들은 어때?","drink":["사과주! 이걸 공짜로 줘도 되는 거야?","우와, 또 내 몫이야? 그럼 한 판 더!"],"wagers":{"cash":"좋아! 자발적으로 주는 돈은 더 좋지.","dice":"이거 진짜로 가져가도 돼? 좋아!","badge":"이런 것도 정당하게 훔칠 수 있어? 좋아!"},"reactions":{"aiBig":"흐흐, 아무도 모르겠지?","aiBust":"이런! 들켰다!","aiHot":"이야! 하나도 안 남았어!","aiLead":"이 정도면 꽤 감쪽같았지?","playerBig":"잠깐, 그거 내 돈 아니야?","playerBust":"나만 실수하는 건 아니구나!","playerHot":"우와, 손이 엄청 빠르네!","playerLead":"이러다 내 주머니가 먼저 비겠어!","aiReply":"잠깐! 아직 훔칠 기회가 한 번 더 남았어!","aiWin":"완벽한 소매치기였어!","playerWin":"뭐야, 너도 소매치기였어?"},"talk":["최근에 훔친 돈이 얼마냐고? 잠깐, 지난번 파클에서 얼마를 땄더라?","내가 너무 정직하게 돈을 벌고 있는 것 같아. 이러면 안 되는데.","지갑을 훔쳤는데 내 지갑이더라고.","사비나 씨는 나한테 그냥 장사를 하라고 하더라.","하겐 아저씨한테는 들킨 적이 너무 많아. 이제 인사도 해.","왕도에 가면 큰 도둑이 될 거야. 거긴 파클꾼도 많겠지?","내 주사위는 전부 훔친 거야. 돈 주고 가져온 것도 몇 개 있긴 해.","라울한테 해적이 되는 법을 물어봤는데, 배부터 사래.","하겐 아저씨가 내 술값을 장부에 적어두는데, 글자를 몰라서 얼마나 빚졌는지 모르겠어.","내가 벌어온 돈을 전부 세어봤는데, 내일도 밥을 먹을 수 있겠더라고.",{"text":"나한테 그냥 주사위나 굴리라고 한 사람이 있었어. 꽤 좋은 사람이었지.","rare":0.06},{"text":"이렇게 돈을 따면 아무도 화를 안 내더라고. 좀 신기해.","rare":0.06}]},"felix":{"talk":["이 항구에는 없는 물건이 없다더군. 값이 맞는다면 말이지.","바닷바람을 오래 맞은 물건은 가죽을 조금 더 잘 살펴야 해.","큰 도시에는 큰 판돈이 있지. 큰 손해도 있고."]}};
+ const PARROT={"위대한 해적 라울이라고 하네! 들어봤겠지?":"못 들어봤지!","오, 내 보물을 노리는 친구가 왔군.":"털러 왔다!","다른 항구에서 내 이야기를 듣고 왔나?":"아무도 모른다!","내 보물에 조금 보태줘서 고맙네.":"고맙다!","지난번엔 내가 선심을 좀 썼지.":"졌다!","자네, 항해의 기본을 아는군.":"한 잔 더!","좋지. 크렌은 흐르는 물과 같아야 하니까.":"내 쪽으로!","보물을 걸어야 진짜 승부지.":"전부 걸어!","이 나침반을 노리는 겐가? 배짱이 마음에 드는군!":"서쪽! 서쪽!","순풍이 부는군!":"순풍!","이런, 암초에 걸렸어.":"침몰!","전속력으로 전진!":"더 굴려!","따라올 수 있겠나?":"느리다!","잠깐, 약탈은 내 전문인데.":"털렸다!","거친 바다에 온 것을 환영하네.":"물 먹었다!","자네도 선장 자질이 있군.":"선장 교체!","아직 배를 버릴 때는 아니야.":"배 버려!","선장은 마지막까지 배에 남는 법이지.":"나부터 내려줘!","오늘의 전리품은 여기까지군.":"럼주 사라!","좋은 약탈이었다네. 당한 게 나라는 점만 빼면.":"또 털렸다!","전원! 반대 방향으로!":"서쪽!","잘 간직하게. 그건 나를 한 번도 배신한 적 없는 나침반이라네.":"항상 서쪽!","제독에게 욕을 가르친 건 내가 아니네.":"거짓말!","내 배는 아주 빠르다네.":"배 없다!","왕실 함선 세 척을 따돌린 적도 있지.":"도망쳤다!","해적에게 가장 중요한 것이 무엇인지 아나? 자유일세.":"럼주!","제독의 식비가 내 술값보다 많이 나간다네.":"배고프다!","하겐에게 외상을 부탁했다가 쫓겨난 적이 있지.":"돈 내라!","가끔은 제독이 선장이고 내가 선원인 것 같다네.":"맞다!","바다에서 거대한 괴물과 마주친 적이 있네.":"고래!","왕실 함선의 선장도 나를 두려워하지.":"도망쳐!","내가 가진 보물의 양은 나도 모른다네.":"없다!","이 바다에서 나를 모르는 놈은 없지!":"아무도 모르지!","나보다 바다를 잘 아는 사내는 없지.":"서쪽!","푸하하! 그걸 가지고 항해하겠다고?":"침몰! 침몰!","좋은 나침반은 말이야, 적어도 한 방향은 제대로 가리켜야지.":"서쪽! 서쪽!","그런 물건은 바다에 던져버리게.":"주인도 같이!","방향도 제대로 못 가리키는 걸 나침반이라고 들고 다니나?":"바보! 바보!","나침반 덕분에 길을 잘 찾고 있나?":"서쪽!"};
  const LINES={
   oswin:{
    familiar:['어서 오게. 자네 자리는 비워 뒀네.','오늘도 한 잔 하러 왔나?'],
@@ -195,10 +197,10 @@
   h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;
   return (h>>>0)/4294967296;
  }
- function smallTalk(id,used,seed,{region='bramfield',badge=null,turn=null,lastTurn=null}={}){
-  const shared=SMALL_TALK[id]||W.TRAVEL_NPCS[id]?.talk||[],local=region==='saltvik'?(S?.npcs?.[id]?.chatter||[]):[];
+ function smallTalk(id,used,seed,{region='bramfield',badge=null,playerBadge=null,turn=null,lastTurn=null}={}){
+  const shared=SMALL_TALK[id]||W.TRAVEL_NPCS[id]?.talk||[],local=region==='saltvik'?(S?.npcs?.[id]?.chatter||[]):region==='haarsternort'?(PORT[id]?.talk||[]):[];
   // Keep original common indexes stable; Saltvik-specific lines are appended.
-  const lines=[...shared,...local],cfg=TALK_CONFIG[id]||(W.TRAVEL_NPCS[id]?{chance:.5}:null);if(!lines.length||!cfg)return null;
+  const lines=[...shared,...local],cfg=TALK_CONFIG[id]||(PORT[id]?{chance:id==='hagen'?.3:id==='raul'||id==='milo'?.66:.5}:W.TRAVEL_NPCS[id]?{chance:.5}:null);if(!lines.length||!cfg)return null;
   // Pace dialogue by completed AI turns, not by the total number of lines spoken.
   const elapsed=Number.isInteger(turn)?turn-(Number.isInteger(lastTurn)?lastTurn:-1):null;
   if(Number.isInteger(lastTurn)&&elapsed!==null&&elapsed<(cfg.gap??2))return null;
@@ -207,7 +209,7 @@
   // rotate through ordinary lines from the least recently heard. Rare lines
   // remain optional and occur at most once per match.
   const history=used||[],seen=new Set(history);
-  const available=lines.map((line,index)=>({line,index})).filter(x=>!x.line.requiresBadge||x.line.requiresBadge===badge);
+  const available=lines.map((line,index)=>({line,index})).filter(x=>(!x.line.requiresBadge||x.line.requiresBadge===badge)&&(!x.line.requiresPlayerBadge||x.line.requiresPlayerBadge===playerBadge));
   const ordinary=available.filter(x=>!x.line.rare);
   const fresh=ordinary.filter(x=>!seen.has(x.index));
   const rare=available.filter(x=>x.line.rare&&!seen.has(x.index)&&flavorUnit(seed+'|rare|'+x.index)<x.line.rare);
@@ -224,6 +226,7 @@
  function uniquePrizeLine(id,badge,seed){
   if(W.ALL_NPCS[id]?.specialBadge!==badge)return null;
   if(id==='edmund')return '별거 아니지만, 가져가게.';
+  if(id==='raul')return '잘 간직하게. 그건 나를 한 번도 배신한 적 없는 나침반이라네.';
   if(id==='beggar')return '자네에게 잘 어울리겠군. 가져가게.';
   const lines=S?.npcs?.[id]?.uniquePrizeLines;if(!lines?.length)return null;
   const r=flavorUnit(seed+'|unique-prize');
@@ -346,7 +349,17 @@
   fortunatus:['좋은 포도주군요. 좋은 승부도 기대하겠습니다.','반갑습니다. 그동안 재미있는 상대를 만나셨나요?']
  };
  function greeting(w,id,player,offers){
-  const invited=w.encounter;
+  const invited=w.encounter,port=PORT[id];
+  if(port&&W.HAAR_NPCS[id]){
+   if(invited?.drink)return port.drink[invited.drinkRepeat?1:0];
+   const m=W.memoryFor(w,id);
+   if(id==='raul'&&player.token==='compass'&&flavorUnit(id+w.day+'compass')<.5)return '푸하하! 그걸 가지고 항해하겠다고?';
+   if(id==='raul'&&player.token==='piratecompass'&&flavorUnit(id+w.day+'compass')<.5)return '나침반 덕분에 길을 잘 찾고 있나?';
+   if(!m.lastMeeting)return W.HAAR_NPCS[id].line;
+   if(w.day-m.lastMeeting.day>=4)return port.away;
+   if(m.lastMatch&&m.lastMatch.day===m.lastMeeting.day)return m.lastMatch.winner==='player'?port.lost:port.won;
+   return port.familiar;
+  }
   if(invited?.npcId===id&&invited.drink){
    return DRINK_GREETINGS[id]?.[invited.drinkRepeat?1:0]||(invited.drinkRepeat?'한 잔 얻어 마셨으니 한 판 더 하지.':'좋은 잔이군. 함께 앉아도 되겠나?');
   }
@@ -449,6 +462,10 @@
   return c?(LINES[id]?.takeback(name(c))||WAGER_LINES[id]?.takeback?.(name(c))||'좋아. '+name(c)+', 되찾아 보지.'):null;
  }
  function wagerReply(w,id,player,offer,offers){
+  if(W.HAAR_NPCS[id]){
+   if(id==='hagen'&&offer.mode==='cash'&&offer.stake>=40)return '그 돈, 잃어도 울지 마라.';
+   const lines=PORT[id].wagers;if(id==='raul'&&offer.mode==='special-badge')return lines.unique+' 만 점까지 가 보자고!';return lines[offer.mode==='special-badge'?'unique':offer.mode]||lines.cash;
+  }
   const recovery=reply(w,id,player,offer,offers);
   if(recovery)return recovery;
   const lines=WAGER_LINES[id];
@@ -478,11 +495,11 @@
   return ['어서 오세요. 주사위라도 새로 장만하시려고요?','어서 와요. 필요한 물건이 있으세요?','오셨네요. 좋은 물건이 몇 가지 있답니다.'][(w.day-1)%3];
  }
  function traderShop(w,id){
-  if(id==='felix'&&w.region==='bramfield')return {
+  if(id==='felix'&&(w.region==='bramfield'||w.region==='haarsternort'))return {
    greeting:'마침 길에서 구한 물건이 좀 있지. 어디 한 번 보겠나?',
    purchase:'잘 골랐군. 다음 장터까지 가져갈 짐이 줄었어.'
   };
   return S.npcs[id]?.shop;
  }
- return Object.freeze({saltvik:S,smallTalk,uniquePrizeLine,flavorUnit,greeting,suggestedOffer,offerLine,reply,wagerReply,travelReaction,recoverable,shopGreeting,traderShop});
+ return Object.freeze({saltvik:S,portReaction:(id,event)=>PORT[id]?.reactions?.[event]||null,parrotLine:(id,line)=>id==='raul'?PARROT[line]||(line?.startsWith('이 나침반을 노리는 겐가?')?'서쪽! 서쪽!':null):null,smallTalk,uniquePrizeLine,flavorUnit,greeting,suggestedOffer,offerLine,reply,wagerReply,travelReaction,recoverable,shopGreeting,traderShop});
 });

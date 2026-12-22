@@ -27,6 +27,9 @@
  };
  const SALT_IDS=Object.keys(SALT_PEOPLE);
  Object.assign(PEOPLE,SALT_PEOPLE);
+ const HAAR_POLICIES={hagen:[[13,19],8,550,5,['wetwood','sailor','sinker']],ishmael:[[10,16],6,400,3,['whalebone']],nichols:[[11,17],6,250,3,['leadweight','sailor']],raul:[[12,19],7,550,6,['sailor','sinker','whalebone']],sabina:[[14,22],9,650,5,['leadweight','shell']],milo:[[6,10],3,170,2,['trickwood']]};
+ const HAAR_IDS=Object.keys(HAAR_POLICIES);
+ for(const [id,[earn,upkeep,comfort,dice,prefer]] of Object.entries(HAAR_POLICIES))PEOPLE[id]={income:earn,upkeep,comfort,dice,prefer,badges:1,badge:[],reserve:30};
  const TRAVEL_IDS=['lothar','konrad','beggar','adela','albrecht','matthias','bruno','lucian','clara','alonso','beatrice','fortunatus'];
  const TRAVEL_CAP=[2,2,0,2,3,2,2,4,5,2,2,6];
  for(const [i,id] of TRAVEL_IDS.entries())PEOPLE[id]={income:[5,10],upkeep:5,comfort:id==='fortunatus'?650:350,reserve:30,dice:TRAVEL_CAP[i],badges:1,prefer:[],badge:[]};
@@ -41,6 +44,7 @@
   w.economy.people??={};
   for(const id of IDS)w.economy.people[id]??=record();
   if(w.visitedSaltvik)for(const id of SALT_IDS)w.economy.people[id]??=record();
+  if(w.visitedHaarsternort)for(const id of HAAR_IDS)w.economy.people[id]??=record();
   for(const id of TRAVEL_IDS)if(w.accounts?.[id])w.economy.people[id]??=record();
   return w.economy;
  }
@@ -165,7 +169,7 @@
    const offset=day%IDS.length,order=[...IDS.slice(offset),...IDS.slice(0,offset)];
    for(const id of order){
     const p=PEOPLE[id],r=activityFor(w,id);
-    if(day%p.period!==p.offset||r.lastPurchase?.day===day||(id==='felix'&&(traveler.lastTrip?.departDay===day||(w.visitedSaltvik&&[4,5].includes(day%7)))))continue;
+    if(day%p.period!==p.offset||r.lastPurchase?.day===day||(id==='felix'&&(traveler.lastTrip?.departDay===day||(w.visitedSaltvik&&[4,5].includes(day%7))||(w.visitedHaarsternort&&day%7===3))))continue;
     const choice=localCandidate(w,id,shop);
     if(choice&&acquire(w,id,choice,day,id==='marta'?'ownShop':'shop',shop[choice].price,shop))break;
    }
@@ -233,5 +237,9 @@
   for(const id of TRAVEL_IDS)if(w.accounts[id])income(w,id,day,rng);
   e.travelUpdatedDay=day;return true;
  }
- return Object.freeze({PEOPLE,fresh,ensure,activityFor,isPresent,advance,advanceSalt,advanceTraders,advanceTravel});
+ function advanceHaar(w,day,rng=Math.random){
+  const e=ensure(w);if(!w.visitedHaarsternort||e.haarUpdatedDay>=day)return false;
+  for(const id of HAAR_IDS){income(w,id,day,rng);equip(w,id,day,false);}e.haarUpdatedDay=day;return true;
+ }
+ return Object.freeze({PEOPLE,fresh,ensure,activityFor,isPresent,advance,advanceSalt,advanceTraders,advanceTravel,advanceHaar});
 });

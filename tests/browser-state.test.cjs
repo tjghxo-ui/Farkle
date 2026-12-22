@@ -1432,7 +1432,8 @@ test('every implemented character shows its own selected wager acceptance throug
  for(const [id,n] of Object.entries(W.ALL_NPCS)){
   let b=browser();gear(b);
   const quoted=JSON.stringify(id),place=id==='marta'||id==='hester'?'shop':'tavern';
-  if(W.SALT_NPCS[id])b.run('World.travel(world,profile,()=>.5);');
+  if(W.SALT_NPCS[id]||W.HAAR_NPCS[id])b.run('World.travel(world,profile,()=>.5);');
+  if(W.HAAR_NPCS[id])b.run('World.travel(world,profile,()=>.5,1,"haarsternort");');
   b.run('profile.coins=1000;world.day=3;world.slot=1;world.place='+JSON.stringify(place)+';world.encounter={npcId:'+quoted+',day:3,slot:0,place:world.place,started:false,offer:null};renderWorld()');
   const all=JSON.parse(b.run('JSON.stringify(availableOffers('+quoted+'))'));
   assert.ok(all.some(o=>o.mode==='cash'),id);
@@ -1448,7 +1449,7 @@ test('every implemented character shows its own selected wager acceptance throug
    b.run('clearEncounterOffer()');
   }
  }
- assert.equal(seen.size,25);
+ assert.equal(seen.size,Object.keys(W.ALL_NPCS).length);
 });
 
 test('all traveler reaction events display individual dialogue in the actual match UI',()=>{
@@ -1464,4 +1465,26 @@ test('all traveler reaction events display individual dialogue in the actual mat
    assert.equal(b.els.get('matchReaction').getAttribute('data-event'),event);
   }
  }
+});
+
+test('city travel button opens real camp and inn then loads correct city scene and cargo work',()=>{
+ const b=browser();b.run('profile.coins=1000;World.travel(world,profile,()=>.5);renderWorld()');
+ assert.equal(b.els.get('travelName2').textContent,'하르슈테른오르트로 떠나기');
+ b.els.get('travelBtn2').click();assert.equal(b.run('World.stopKind(world)'),'camp');finishTransition(b);
+ b.run('resumeJourney()');finishTransition(b);assert.equal(b.run('World.stopKind(world)'),'inn');
+ b.run('resumeJourney()');finishTransition(b);assert.equal(b.run('world.region'),'haarsternort');
+ assert.match(b.els.get('worldIllustration').getAttribute('data-scene'),/haarsternort-city/);
+ assert.equal(b.els.get('visitBigTooth').disabled,true);
+ assert.equal(b.els.get('shopNav').disabled,true);
+ b.els.get('workBtn').click();finishTransition(b);
+ assert.equal(b.els.get('workTitle').textContent,'화물 선적하기');assert.equal(b.els.get('workLegend').textContent,'상자 + 나무통 + 자루 = 화물 1묶음');
+ assert.equal(b.els.get('workDice').children.length,6);
+});
+test('pirate compass via Q checkpoints an exact full table flip, preserves held dice and consumes once',()=>{
+ const b=browser();b.run('profile.coins=1000;World.travel(world,profile,()=>.5);World.travel(world,profile,()=>.5,1,"haarsternort");profile.tokens=["piratecompass"];profile.token="piratecompass";world.place="tavern";World.meet(world,()=>0);renderWorld();selectEncounterOffer("cash",10);openEncounter()');
+ b.run('state.phase="choosing";state.dice=[1,2,6,5].map(value=>({type:"bone",value,rot:0}));state.held=[{type:"bone",value:1}];state.points=100;state.selection=new Set([0]);redraw()');
+ assert.equal(b.els.get('tokenBtn').disabled,false);b.key('q');
+ assert.equal(b.run('state.phase'),'rolling');assert.equal(b.run('JSON.stringify(state.pendingDice.map(x=>x.value))'),'[6,5,1,2]');
+ b.run('resolveRoll()');assert.equal(b.run('JSON.stringify(state.dice.map(x=>x.value))'),'[6,5,1,2]');assert.equal(b.run('state.points'),100);assert.equal(b.run('state.held[0].value'),1);assert.equal(b.els.get('tokenBtn').disabled,true);
+ const reload=browser(b.storage);assert.equal(reload.run('state.tokenUsed.player'),true);assert.equal(reload.run('JSON.stringify(state.dice.map(x=>x.value))'),'[6,5,1,2]');
 });

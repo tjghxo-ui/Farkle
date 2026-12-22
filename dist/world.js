@@ -16,6 +16,7 @@
   if(stop){const i=Math.max(0,Math.min(stop==='camp'?2:3,slot||0)),night=stop==='camp'?i>=1:i>=2;return {slot:i,time:night?'밤':i?'저녁':'오후',light:night?'night':'evening',image:'assets/scenes/'+stop+'-'+(night?'night':'dusk')+'.webp'};}
   const i=Math.max(0,Math.min(SLOTS,Number.isInteger(slot)?slot:0));
   const location=['village','tavern','shop'].includes(place)?place:'village';
+  if(region==='haarsternort')return {slot:i,time:TIMES[i]||'밤',light:LIGHTS[i],image:'assets/scenes/haarsternort-'+(location==='tavern'?'tavern':'city')+'-'+SCENES[i]+'.webp'};
   if(region==='saltvik')return {slot:i,time:TIMES[i]||'밤',light:LIGHTS[i],image:'assets/scenes/saltvik-'+(location==='tavern'?'outdoor-tavern':location)+'-'+SCENES[i]+'.webp'};
   return {slot:i,time:TIMES[i]||'밤',light:LIGHTS[i],image:'assets/scenes/'+location+(wide&&['tavern','shop'].includes(location)?'-wide':'')+'-'+SCENES[i]+'.webp'};
  }
@@ -59,7 +60,16 @@
   fortunatus:{"name":"포르투나투스","role":"전문 파클꾼","coins":600,"min":20,"max":50,"extra":["silver","silver","lion","lion","dragonbone","dragonbone"],"badges":["twins"],"preferredDrinks":["wine"],"style":"calculated","skill":5,"route":[6,9],"line":"포르투나투스라고 합니다. 주사위 덕분에 여기까지 왔지요.","familiar":"반갑습니다. 그동안 재미있는 상대를 만나셨나요?","reply":["좋은 점수입니다. 어디 한번 따라가 보죠.","아직 주사위는 제 손에 있습니다."],"bust":"이런 경우도 계산에는 포함되어 있었습니다.","win":"즐거웠습니다. 다음 승부를 기대하죠.","lose":"좋은 경기였습니다. 다시 만나고 싶군요.","talk":["좋은 주사위 여섯 개가 반드시 좋은 조합인 건 아닙니다.","징표 하나를 바꾸면 전혀 다른 놀이가 되더군요.","숙박비를 마련하려고 파클을 하다가 노숙한 적도 있습니다.","살트비크에서는 생선까지 판돈으로 걸더군요.",{"text":"예전에는 이기려고 여행했습니다. 요즘은 여행을 계속하기 위해 이기지요.","rare":0.06},"여행 중이신가요? 저도 그렇습니다. 목적지는 주사위가 있는 곳이고요.","왕국에서 가장 파클을 잘하는 사람이 누구냐고요? 그래서 계속 여행하고 있습니다."]}
  };
  for(const [id,n] of Object.entries(TRAVEL_NPCS)){n.portrait='assets/characters/'+id+'.webp';n.weight=[4,4,4,4,4];}
- const ALL_NPCS={...NPCS,...SALT_NPCS,...TRAVEL_NPCS};
+ const HAAR_NPCS={
+  hagen:{name:'하겐',role:'선술집 주인',coins:420,min:10,max:50,extra:['wetwood','wetwood','sailor','sailor','sinker'],badges:['anchor'],preferredDrinks:['darkbeer'],weight:[6,6,5,5,6],style:'prudent',skill:4,line:'처음 보는 얼굴이군. 외상은 안 돼.'},
+  ishmael:{name:'이스마엘',role:'고래잡이 선원',coins:300,min:10,max:50,extra:['whalebone','whalebone','whalebone'],badges:[],preferredDrinks:['rum'],weight:[3,2,3,5,5],style:'calculated',skill:4,line:'이스마엘이라고 부르게. 한 판 하겠나?'},
+  nichols:{name:'니콜스',role:'부두 노동자',coins:180,min:10,max:50,extra:['leadweight','leadweight','sailor'],badges:['temperance'],preferredDrinks:['darkbeer'],weight:[1,2,3,6,6],style:'steady',skill:3,line:'니콜스라고 하네. 오늘 일은 끝났으니 한 판 어떻겠나?'},
+  raul:{name:'라울',role:'해적',coins:450,min:20,max:100,extra:['sailor','sailor','sinker','sinker','whalebone','whalebone'],badges:['piratecompass'],specialBadge:'piratecompass',preferredDrinks:['rum'],weight:[3,3,4,6,6],style:'bold',skill:4,line:'위대한 해적 라울이라고 하네! 들어봤겠지?'},
+  sabina:{name:'사비나',role:'화물 중개인',coins:500,min:20,max:100,extra:['leadweight','leadweight','leadweight','shell','shell'],badges:['pact'],preferredDrinks:['wine'],weight:[2,3,4,6,6],style:'calculated',skill:4,line:'사비나예요. 화물을 취급하고 있죠. 어떤 화물인지는 묻지 마시고요.'},
+  milo:{name:'밀로',role:'소매치기',coins:120,min:5,max:40,extra:['trickwood','trickwood'],badges:[],preferredDrinks:['cider'],weight:[2,2,3,5,7],style:'bold',skill:3,line:'쉿! 난 밀로야. 직업은… 비밀이야.'}
+ };
+ for(const [id,n] of Object.entries(HAAR_NPCS))n.portrait='assets/characters/'+id+'.webp';
+ const ALL_NPCS={...NPCS,...SALT_NPCS,...HAAR_NPCS,...TRAVEL_NPCS};
  const SALT_SHOP={bone:{stock:8,price:6},wetwood:{stock:3,price:32},sinker:{stock:2,price:40},shell:{stock:2,price:55},luck:{stock:1,price:48,badge:true},retry:{stock:1,price:30,badge:true}};
  const TRADER_SHOPS={
   felix:{farmer:{stock:1,price:24},oldwood:{stock:1,price:40},ember:{stock:1,price:65},jade:{stock:1,price:65},brass:{stock:1,price:95},smith:{stock:1,price:90,badge:true}},
@@ -72,11 +82,12 @@
   cider:{name:'사과주',price:3},
   mead:{name:'벌꿀술',price:4},
   wine:{name:'포도주',price:5},
-  moonshine:{name:'밀주',price:4},milk:{name:'우유',price:2}
+  moonshine:{name:'밀주',price:4},milk:{name:'우유',price:2},darkbeer:{name:'흑맥주',price:3},rum:{name:'럼주',price:6}
  });
  const REGIONS={
   bramfield:{name:'브램필드',tavern:'오스윈의 선술집',shopName:'마르타의 잡화점',merchant:'marta',tavernKeeper:'oswin',drinks:['beer','cider','mead','wine'],npcs:Object.keys(NPCS),shop:SHOP,maxStake:30,workPay:5,workName:'밀 수확하기',tavernDescription:'장작불과 주사위'},
-  saltvik:{name:'살트비크',tavern:'로언의 야외 선술집',shopName:'헤스터의 잡화점',merchant:'hester',tavernKeeper:'rowan',drinks:['beer','cider','wine','moonshine'],npcs:[...Object.keys(SALT_NPCS),'felix'],shop:SALT_SHOP,maxStake:50,workPay:7,workName:'생선 분류하기',tavernDescription:'바닷바람과 주사위'}
+  saltvik:{name:'살트비크',tavern:'로언의 야외 선술집',shopName:'헤스터의 잡화점',merchant:'hester',tavernKeeper:'rowan',drinks:['beer','cider','wine','moonshine'],npcs:[...Object.keys(SALT_NPCS),'felix'],shop:SALT_SHOP,maxStake:50,workPay:7,workName:'생선 분류하기',tavernDescription:'바닷바람과 주사위'},
+  haarsternort:{name:'하르슈테른오르트',tavern:'비린내',shopName:'',tavernKeeper:'hagen',drinks:['darkbeer','rum','wine','cider'],npcs:[...Object.keys(HAAR_NPCS),'felix'],shop:{},maxStake:100,workPay:10,workName:'화물 선적하기',tavernDescription:'젖은 나무와 짠 바람'}
  };
  const TRAVEL_FARE=15;
  function stopKind(w){return w.journey?.stop||null;}
@@ -86,11 +97,15 @@
   const i=Object.keys(TRAVEL_NPCS).indexOf(id);if(i<0||day<3)return null;
   // Staggered itineraries between currently implemented towns. A road stop is
   // a transient segment, not a new region. Future routes can replace this cycle.
-  const phase=(day-3+i*7)%18;
+  const phase=(day-3+i*7)%32;
   if(phase<4)return {region:'bramfield'};
   if(phase<9)return {route:'bramfield-saltvik',stop:phase<7?'camp':'inn'};
   if(phase<13)return {region:'saltvik'};
-  return {route:'bramfield-saltvik',stop:phase<16?'camp':'inn'};
+  if(phase<19)return {route:'haarsternort-saltvik',stop:phase<17?'camp':'inn'};
+  if(phase<24)return {region:'haarsternort'};
+  if(phase<28)return {route:'haarsternort-saltvik',stop:phase<26?'camp':'inn'};
+  if(phase<29)return {region:'saltvik'};
+  return {route:'bramfield-saltvik',stop:phase<31?'camp':'inn'};
  }
  function routeKey(from,to){return [from,to].sort().join('-');}
  function travelNpcHere(w,id,region=w.region){const pos=travellerPosition(id,w.day);return !!pos&&(w.journey?pos.route===w.journey.route&&pos.stop===stopKind(w):pos.region===region);}
@@ -126,20 +141,29 @@
   w.uniqueBadgeIntroduced??={};w.uniqueBadgeIntroduced.fish=true;w.uniqueBadgeIntroduced.compass=true;
   w.visitedSaltvik=true;ensureTraders(w);E.ensure(w);
  }
+ function introduceHaar(w,player){
+  if(w.visitedHaarsternort)return;
+  w.stocks??={bramfield:w.stock};w.stocks.haarsternort={};
+  for(const [id,n] of Object.entries(HAAR_NPCS))w.accounts[id]=account(n);
+  if(player.tokens?.includes('piratecompass')){const a=w.accounts.raul;a.tokens=a.tokens.filter(t=>t!=='piratecompass');a.token=null;}
+  w.uniqueBadgeIntroduced??={};w.uniqueBadgeIntroduced.piratecompass=true;
+  w.visitedHaarsternort=true;E.ensure(w);
+ }
  // The same traveller account and daily presence are shared across both regions.
  function presentHere(w,id,region=w.region){
   if(TRAVEL_NPCS[id])return travelNpcHere(w,id,region);
   if(w.journey)return id==='felix'&&E.isPresent(w,id)&&w.day%7===0;
   if(!E.isPresent(w,id))return false;
-  if(id==='felix')return (w.visitedSaltvik&&[4,5].includes(w.day%7)?'saltvik':'bramfield')===region;
+  if(id==='felix')return (w.visitedHaarsternort&&w.day%7===3?'haarsternort':w.visitedSaltvik&&[4,5].includes(w.day%7)?'saltvik':'bramfield')===region;
   if(id==='marena')return region==='saltvik'&&w.day%5===0;
   return REGIONS[region]?.npcs.includes(id)||false;
  }
- function travelDestination(w){return w.region==='saltvik'?'bramfield':'saltvik';}
- function canTravel(w,player){return !w.journey&&w.place==='village'&&!w.activeWork&&!w.encounter&&player.coins>=TRAVEL_FARE;}
+ function travelRoutes(w){return w.region==='saltvik'?[{to:'bramfield',days:1,fare:TRAVEL_FARE},{to:'haarsternort',days:5,fare:35}]:w.region==='haarsternort'?[{to:'saltvik',days:5,fare:35}]:[{to:'saltvik',days:1,fare:TRAVEL_FARE}];}
+ function travelDestination(w){return travelRoutes(w)[0].to;}
+ function canTravel(w,player,dest=travelDestination(w)){const route=travelRoutes(w).find(r=>r.to===dest);return !!route&&!w.journey&&w.place==='village'&&!w.activeWork&&!w.encounter&&player.coins>=route.fare;}
  function routeStops(days){return days>=5?[{offset:2,kind:'camp'},{offset:days-1,kind:'inn'}]:days>=3?[{offset:days-1,kind:'camp'}]:[];}
  function drawDrinks(rng){const all=Object.keys(DRINKS),out=[];while(out.length<4){out.push(all.splice(Math.min(all.length-1,Math.floor(rng()*all.length)),1)[0]);}return out;}
- function arrive(w,player,dest){if(dest==='saltvik')introduceSaltvik(w,player);w.stocks??={bramfield:w.stock};w.stocks[w.region]=w.stock;w.region=dest;w.stock=w.stocks[dest];w.place='village';delete w.journey;return dest;}
+ function arrive(w,player,dest){if(dest==='saltvik')introduceSaltvik(w,player);if(dest==='haarsternort')introduceHaar(w,player);w.stocks??={bramfield:w.stock};w.stocks[w.region]=w.stock;w.region=dest;w.stock=w.stocks[dest];w.place='village';delete w.journey;return dest;}
  function advanceJourney(w,player,rng=Math.random){
   if(!w.journey||w.encounter||w.activeWork)throw Error('지금은 여정을 이어갈 수 없다.');
   const j=w.journey,next=j.stops[j.index],day=next?j.departDay+next.offset:j.arrivalDay;
@@ -147,16 +171,18 @@
   if(!next)return arrive(w,player,j.to);
   j.index++;j.stop=next.kind;j.drinks=next.kind==='inn'?drawDrinks(rng):[];w.place='tavern';return next.kind;
  }
- function travel(w,player,rng=Math.random,days=1){
-  if(!canTravel(w,player)||!Number.isSafeInteger(days)||days<1||days>30)throw Error('지금은 길을 떠날 수 없다.');
-  const dest=travelDestination(w);player.coins-=TRAVEL_FARE;
+ function travel(w,player,rng=Math.random,days=null,dest=travelDestination(w)){
+  const route=travelRoutes(w).find(r=>r.to===dest);days=days??route?.days;
+  if(!canTravel(w,player,dest)||!Number.isSafeInteger(days)||days<1||days>30)throw Error('지금은 길을 떠날 수 없다.');
+  player.coins-=route.fare;
   w.journey={from:w.region,to:dest,route:routeKey(w.region,dest),departDay:w.day,arrivalDay:w.day+days,stops:routeStops(days),index:0,stop:null,drinks:[]};
   return advanceJourney(w,player,rng);
  }
  function ensureRegions(w){
   ensureTravelAccounts(w);ensureTraders(w);
-  if(!w.visitedSaltvik)return;
+  if(!w.visitedSaltvik&&!w.visitedHaarsternort)return;
   w.stocks??={bramfield:stockFor(SHOP),saltvik:stockFor(SALT_SHOP)};
+  if(w.visitedHaarsternort){w.stocks.haarsternort??={};for(const [id,n] of Object.entries(HAAR_NPCS))w.accounts[id]??=account(n);}
   w.stocks[w.region]=w.stock||w.stocks[w.region];w.stock=w.stocks[w.region];
  }
  function account(n){
@@ -188,7 +214,7 @@
   // five different opponents can still be met if the entire day is spent there.
   return w.day%2===1||!presentHere(w,'felix')?'tavern':'shop';
  }
- function shopOpen(w){return !w.journey&&merchantLocation(w)==='shop';}
+ function shopOpen(w){return !w.journey&&!!merchantId(w)&&merchantLocation(w)==='shop';}
  function atTavern(w,id){
   return !!w.accounts[id]&&presentHere(w,id)&&(id!==merchantId(w)||merchantLocation(w,w.slot)==='tavern')&&(ALL_NPCS[id]?.weight?.[w.slot]||0)>0;
  }
@@ -315,12 +341,13 @@
   E.advanceTraders(w,next,TRADER_SHOPS,rng);
   ensureTravelAccounts(w);
   // Small off-screen earnings cover future stakes without replenishing lost prizes.
-  E.advanceTravel(w,next,rng);
+  E.advanceTravel(w,next,rng);E.advanceHaar(w,next,rng);
   w.day=next;w.slot=0;w.met={};w.drinkMet={};w.tableDrink=null;w.matches=0;w.workCount=0;w.encounter=null;w.place='village';}
  // Work dice are fair six-sided dice, independent of the player's equipment.
  const WORK_JOBS=Object.freeze({
   bramfield:Object.freeze({count:5,faces:['stone','stone','wheat','wheat','wheat','bundle']}),
-  saltvik:Object.freeze({count:6,faces:['herring','cod','flounder','sardine','mackerel','mullet']})
+  saltvik:Object.freeze({count:6,faces:['herring','cod','flounder','sardine','mackerel','mullet']}),
+  haarsternort:Object.freeze({count:6,faces:['crate','crate','barrel','barrel','sack','sack']})
  });
  function workJob(w){return WORK_JOBS[w.region]||WORK_JOBS.bramfield;}
  function workFace(rng){return Math.min(5,Math.max(0,Math.floor(rng()*6)));}
@@ -353,6 +380,8 @@
   if(a.region==='saltvik'){
    const counts=Array(6).fill(0);for(const n of a.dice)counts[n]++;
    amount=counts.reduce((sum,n)=>sum+Math.floor(n/2),0);bonus=[0,1,2,4][amount];
+  }else if(a.region==='haarsternort'){
+   const counts=[0,0,0];for(const n of a.dice)counts[Math.floor(n/2)]++;amount=Math.min(...counts);bonus=[0,3,7][amount];
   }else{
    amount=a.dice.reduce((sum,n)=>sum+(n<2?0:n===5?2:1),0);
    bonus=Math.min(3,Math.max(0,amount-4));
@@ -388,7 +417,7 @@
  function stakeOptions(npcId,player,rival,region='bramfield'){
   const n=ALL_NPCS[npcId];if(!n)return [];
   const max=npcId==='felix'&&region==='saltvik'?30:n.max;
-  return [0,5,10,15,20,25,30,40,50].filter(x=>x>=n.min&&x<=max&&x<=player.coins&&x<=rival.coins);
+  return [0,5,10,15,20,25,30,40,50,100].filter(x=>x>=n.min&&x<=max&&x<=player.coins&&x<=rival.coins);
  }
  function buy(w,player,id,source=null){
   const trader=source&&w.encounter?.npcId===source&&!w.encounter.started&&w.place===encounterPlace(w.encounter);
@@ -400,5 +429,5 @@
   if(item.badge)player.tokens.push(id);else player.owned[id]=(player.owned[id]||0)+1;
   return item.price;
  }
- return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,TRAVEL_NPCS,ALL_NPCS,SALT_NPCS,SHOP,SALT_SHOP,REGIONS,DRINKS,TRAVEL_FARE,regionInfo,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelDestination,canTravel,travel,advanceJourney,routeStops,stopKind,slotsFor,stopDue,travellerPosition,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,regionMaxStake,specialOffer,canSpend,workCount,canWork,workJob,beginWork,ensureWork,toggleWork,rerollWork,workResult,finishWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
+ return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,TRAVEL_NPCS,ALL_NPCS,SALT_NPCS,HAAR_NPCS,SHOP,SALT_SHOP,REGIONS,DRINKS,TRAVEL_FARE,regionInfo,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelRoutes,travelDestination,canTravel,travel,advanceJourney,routeStops,stopKind,slotsFor,stopDue,travellerPosition,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,regionMaxStake,specialOffer,canSpend,workCount,canWork,workJob,beginWork,ensureWork,toggleWork,rerollWork,workResult,finishWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
 });

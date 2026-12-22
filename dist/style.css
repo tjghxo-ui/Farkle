@@ -990,3 +990,22 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavio
 .face .emblem-pip{display:grid;place-items:center;background:none;color:var(--pip);font-size:calc(var(--size)*.31);line-height:1;box-shadow:none}
 .match-view .dice-stage .dice-area[data-count="7"],.match-view .dice-stage .dice-keys[data-count="7"]{--dice-slot-width:calc(var(--die)*.84 + 10px);--dice-gap:clamp(1px,1vw,12px)}
 .match-view .dice-stage .dice-area[data-count="7"] .dice-slot{--size:calc(var(--die)*.84)}
+
+/* Haarsternort preview: existing fixed-layout tavern and work board. */
+[data-badge="anchor"]{--badge-image:url("assets/badges/anchor.webp")}
+[data-badge="pact"]{--badge-image:url("assets/badges/pact.webp")}
+[data-badge="piratecompass"]{--badge-image:url("assets/badges/piratecompass.webp")}
+.die-leadweight{--light:#9a9995;--base:#6f706e;--shade:#424442;--pip:#262626;--piplight:#b1b0ab}
+.die-trickwood{--light:#c4aa83;--base:#967c57;--shade:#655033;--pip:#3a3024;--piplight:#c3a57c}
+.parrot-line:not([hidden]){display:block;color:#d6ce9b;font-size:.9em;padding-top:2px;opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s}
+.parrot-line[data-visible="true"]{opacity:1;transform:translateY(0)}
+.compass-turn{animation:compass-turn .35s ease-in-out}
+@keyframes compass-turn{50%{transform:rotateX(90deg);opacity:.55}}
+.item-flavor{font-style:italic;color:#c6a882}
+.work-view[data-region="haarsternort"] .work-board{background-image:var(--noise),radial-gradient(ellipse at center,#94734a55,#241c15bb),repeating-linear-gradient(0deg,#59442f 0,#7c5d3d 25px,#99734e 26px,#523b2a 28px,#3d2f24 30px)}
+.work-mark-crate,.work-mark-barrel,.work-mark-sack{display:grid;place-items:center;color:var(--mark-color);font-size:calc(var(--size)*.42)}
+/* The reserved second line lets the first speaker move without changing the
+   fixed table layout when the parrot's answer appears. */
+#encounterLine,#reactionLine{display:block;transition:transform .22s ease-out}
+.encounter-speech:has(.parrot-line:not([hidden])[data-visible="false"]) #encounterLine,
+.match-reaction:has(.parrot-line:not([hidden])[data-visible="false"]) #reactionLine{transform:translateY(.55em)}
