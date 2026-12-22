@@ -32,7 +32,7 @@ function loadGame(){
   const defaults=World.fresh();
   world.memories??={};world.met??={};world.drinkMet??={};
   if(world.encounter?.npcId){
-   const e=world.encounter;world.met[e.npcId]=Math.max(e.drinkRepeat?2:1,world.met[e.npcId]||0);
+   const e=world.encounter;world.place=World.encounterPlace(e);world.met[e.npcId]=Math.max(e.drinkRepeat?2:1,world.met[e.npcId]||0);
    if(e.drink)world.drinkMet[e.npcId]=1;
   }
   world.workCount=World.workCount(world);
@@ -52,7 +52,22 @@ function loadGame(){
 }
 const loaded=loadGame();
 let profile=loaded.profile,world=loaded.world;
-function save(){try{const match=state.phase==='lobby'||state.phase==='done'?null:{...state,selection:[...state.selection]};localStorage.setItem(STORAGE,JSON.stringify({profile,world,match}));}catch{}}
+// Journal and collection persist discoveries, not live match records.
+function rememberDiscoveries(){
+ const known=new Set(Array.isArray(world.journalKnown)?world.journalKnown:[]);
+ for(const [id,m] of Object.entries(world.memories||{}))if(m.meetings>0)known.add(id);
+ for(const [id,n] of Object.entries(world.met||{}))if(n>0)known.add(id);
+ if(world.encounter?.npcId)known.add(world.encounter.npcId);
+ if(world.place==='shop'&&World.shopOpen(world))known.add(World.merchantId(world));
+ world.journalKnown=[...known].filter(id=>World.ALL_NPCS[id]);
+ const acquired=new Set([...(Array.isArray(profile.badgeAlbum)?profile.badgeAlbum:[]),...profile.tokens]);
+ for(const m of Object.values(world.memories||{})){
+  for(const c of m.claims||[])if(c.kind==='badge')acquired.add(c.id);
+  for(const id of m.lastMatch?.badges||[])acquired.add(id);
+ }
+ profile.badgeAlbum=[...acquired].filter(id=>TOKENS[id]);
+}
+function save(){try{rememberDiscoveries();const match=state.phase==='lobby'||state.phase==='done'?null:{...state,selection:[...state.selection]};localStorage.setItem(STORAGE,JSON.stringify({profile,world,match}));}catch{}}
 
 function newState(match=0){
  return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,scenePlace:'tavern',logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,reaction:null,chatterUsed:[],lastChatterTurn:null,receipt:null};
@@ -589,7 +604,7 @@ function finishSettlement(side,choice=null){
  state.receipt={win,amount,reward,dice:result.dice,badges:result.badges};
  // A prize selection is the only modal involved; on settlement the player
  // remains at the table and sees the actual transfer once, never re-settles.
- if(modalType==='prize'){modalType=null;$('modalOverlay').hidden=true;syncNav();}
+ if(modalType==='prize'){modalType=null;modalReturnFocus=null;$('modalOverlay').hidden=true;$('app').inert=false;syncNav();}
  renderLoadout();renderResult();redraw();
  if(World.stopDue(world))later(()=>{if(state.phase==='done'&&World.stopDue(world))resumeJourney();},4500);
  $('rollBtn').focus({preventScroll:true});
@@ -635,7 +650,7 @@ $('tokenBtn').onclick=()=>{
 };
 
 $('soundBtn').onclick=()=>{profile.sound=!profile.sound;save();renderUI();sound('ui')};
-let modalType=null;
+let modalType=null,modalReturnFocus=null;
 // Same handlers as mouse controls; never bypass state/score/badge validation.
 function handleMatchKey(e){
  if(!inMatchView||modalType||$('matchDetails').open||e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
@@ -663,10 +678,12 @@ function div(cl,txt=''){let e=document.createElement('div');e.className=cl;e.tex
 // Presentation-only paging: retain all rendered cards and their original
 // handlers. A purchase/equip redraw keeps the current page if it still exists.
 const pagePositions=new Map(),activePagers=new Map();
-let collectionCategory='dice';
+let collectionCategory='dice',journalCategory='all',badgeCategory='general';
 function pageSize(kind){
  const w=window.innerWidth||1920,h=window.innerHeight||900;
  if(kind==='rules')return 1;
+ if(kind==='journal')return w<=760&&h>w?4:3;
+ if(kind==='travel')return h<500?2:3;
  if(kind==='reference')return w<=760||(w>h&&h<=650)?1:3;
  if(kind==='choices')return h<500?4:w<600?4:6;
  if(kind==='drinks')return h<500?3:6;
@@ -743,32 +760,113 @@ function tokenCard(id,shop,source=null){
  c.append(actions);return c;
 }
 
+const NAV_MODAL={map:'mapNav',collection:'collectionNav',journal:'journalNav',badges:'badgeNav',rules:'rulesNav'};
+function categoryTabs(values,current,change){
+ const tabs=div('collection-tabs journal-tabs');
+ for(const [id,label] of values){const tab=button(label,()=>change(id),false,'page-button');tab.setAttribute('aria-pressed',String(current===id));tabs.append(tab);}
+ return tabs;
+}
+function renderMap(body){
+ modalHeader('크렌델 왕국 지도','');
+ const visited=new Set(World.discoveredRegions(world)),journey=world.journey;
+ const map=div('kingdom-map');map.setAttribute('aria-label','현재 발견한 지역과 연결 경로');
+ // Schematic only: no definitive geography until the kingdom artwork exists.
+ const land=div('map-land'),nodes=div('map-nodes');
+ for(const id of Object.keys(World.REGIONS)){
+  const seen=visited.has(id),current=!journey&&world.region===id,node=div('map-node'+(seen?' discovered':' undiscovered')+(current?' current':''));
+  node.setAttribute('data-region',id);
+  node.append(div('map-mark',seen?(id==='haarsternort'?'♜':id==='saltvik'?'⚓':'⌂'):'☁'),div('map-name',seen?World.REGIONS[id].name:'미발견 지역'));
+  if(current)node.append(div('map-here','현재 위치'));
+  nodes.append(node);
+ }
+ land.append(nodes);map.append(land);body.append(map);
+ if(journey)body.append(div('map-position',World.REGIONS[journey.from].name+' → '+World.REGIONS[journey.to].name+' · '+World.regionInfo(world).name));
+ else body.append(div('map-position',World.REGIONS[world.region].name+' · '+(world.place==='tavern'?World.regionInfo(world).tavern:world.place==='shop'?World.regionInfo(world).shopName:World.hubName(world))));
+ const roads=div('map-road-list');
+ for(const r of World.ROADS.filter(r=>visited.has(r.from)&&visited.has(r.to)))roads.append(div('map-road',World.REGIONS[r.from].name+' — '+World.REGIONS[r.to].name+' · '+r.days+'일'));
+ if(roads.children.length)body.append(roads);
+}
+function journalGroup(id){
+ if(id==='felix'||World.TRAVEL_NPCS[id])return 'travelers';
+ return Object.keys(World.REGIONS).find(key=>World.REGIONS[key].npcs.includes(id))||'travelers';
+}
+function renderJournal(body){
+ modalHeader('인물 일지','');
+ const ids=(world.journalKnown||[]).filter(id=>World.ALL_NPCS[id]),groups=[['all','전체'],...Object.keys(World.REGIONS).filter(id=>World.discoveredRegions(world).includes(id)||ids.some(n=>journalGroup(n)===id)).map(id=>[id,World.REGIONS[id].name]),['travelers','여행자']];
+ if(!groups.some(([id])=>id===journalCategory))journalCategory='all';
+ body.append(categoryTabs(groups,journalCategory,id=>{journalCategory=id;openModal('journal')}));
+ const grid=div('inventory-grid journal-grid'),filtered=ids.filter(id=>journalCategory==='all'||journalGroup(id)===journalCategory);
+ for(const id of filtered){
+  const n=World.ALL_NPCS[id],card=div('journal-card'),img=document.createElement('img');img.src=n.portrait;img.alt=n.name;img.className='journal-portrait';
+  const info=div('journal-person');info.append(div('item-name',n.name),div('item-detail',n.role),div('journal-drink',(n.preferredDrinks||[]).map(d=>World.DRINKS[d]?.name).filter(Boolean).join(' · ')||'—'));
+  card.setAttribute('data-npc',id);card.append(img,info);grid.append(card);
+ }
+ if(!filtered.length)body.append(div('empty-record','아직 기록한 인물이 없다.'));
+ else{body.append(grid);paginateGrid(grid,'journal-'+journalCategory,'journal');}
+}
+function renderBadgeAlbum(body){
+ modalHeader('징표 도감','');
+ body.append(categoryTabs([['general','일반 징표'],['unique','고유 징표']],badgeCategory,id=>{badgeCategory=id;openModal('badges')}));
+ const ids=Object.keys(TOKENS).filter(id=>TOKENS[id].kind===badgeCategory),known=new Set(profile.badgeAlbum||[]),grid=div('inventory-grid');
+ body.append(div('album-count',ids.filter(id=>known.has(id)).length+' / '+ids.length+' 수집'));
+ for(const id of ids){
+  const t=TOKENS[id],card=div('item-card album-card');
+  if(known.has(id)){
+   const top=div('item-top');top.append(badgeArt(id),div('item-name',t.name));card.append(top,div('item-detail',t.desc));if(t.flavor)card.append(div('item-detail item-flavor',t.flavor));
+   card.append(div('album-status',profile.tokens.includes(id)?'보유 중':'수집 기록'));card.setAttribute('data-badge-id',id);
+  }else{
+   card.className+=' unknown-badge';const top=div('item-top');top.append(div('album-silhouette','?'),div('item-name','미발견 징표'));card.append(top);
+  }
+  grid.append(card);
+ }
+ body.append(grid);paginateGrid(grid,'badges-'+badgeCategory);
+}
+function renderTravel(body){
+ modalHeader('지역 이동',World.regionInfo(world).name);
+ const grid=div('route-list'),routes=World.travelRoutes(world);
+ for(const route of routes){
+  const card=div('route-card'),info=div('route-info'),stops=World.routeStops(route.days).map(s=>s.kind==='camp'?'야영지':'여관');
+  info.append(div('route-name',World.REGIONS[route.to].name),div('route-meta','일반 여정 · '+route.days+'일 · '+route.fare+'크렌'));
+  if(stops.length)info.append(div('route-stops',stops.join(' → ')));
+  const can=World.canTravel(world,profile,route.to);
+  const departBtn=button(can?'출발':profile.coins<route.fare?'크렌 부족':'출발 불가',()=>depart(route.to),!can,'primary route-depart');
+  departBtn.setAttribute('data-destination',route.to);card.append(info,departBtn);grid.append(card);
+ }
+ if(!routes.length)body.append(div('empty-record','이어지는 길이 없다.'));
+ else{body.append(grid);paginateGrid(grid,'travel-'+world.region,'travel');}
+}
 function openModal(type,data={}){
  if(worldTransitionActive||world.activeWork)return;
- if(state.phase==='prize'&&type!=='prize')return;$('matchDetails').open=false;modalType=type;$('modalOverlay').hidden=false;$('closeModal').hidden=type==='prize';let body=$('modalBody');body.replaceChildren();
- document.querySelectorAll('.header nav .nav').forEach(n=>n.classList.remove('active'));const nav={collection:'collectionNav',shop:'shopNav',rules:'rulesNav'}[type];if(nav)$(nav).classList.add('active');else syncNav();
+ if(type==='travel'&&(!unlocked()||inMatchView||world.place!=='village'||world.journey||world.encounter))return;
+ if(state.phase==='prize'&&type!=='prize')return;if(!modalType)modalReturnFocus=document.activeElement;$('matchDetails').open=false;modalType=type;$('modalOverlay').hidden=false;$('closeModal').hidden=type==='prize';let body=$('modalBody');body.replaceChildren();
+ $('modalOverlay').setAttribute('data-modal',type);$('app').inert=true;syncNav();
  if(type==='collection'){
-  modalHeader('나의 주사위함','COLLECTION');let p=document.createElement('p');p.textContent=unlocked()?'주사위 6개 · 눈별 상대 확률':'대결 중에는 편성을 바꿀 수 없다.';body.append(p);
-  let deck=div('deck-summary');for(let [t,count] of Object.entries(equipCounts())){let s=document.createElement('span');s.textContent=TYPES[t].name+' × '+count;deck.append(s)}body.append(deck);
+  modalHeader('가방','');if(!unlocked())body.append(div('item-detail','대결 중에는 편성을 바꿀 수 없다.'));
+  if(collectionCategory==='dice'){let deck=div('deck-summary');for(let [t,count] of Object.entries(equipCounts())){let s=document.createElement('span');s.textContent=TYPES[t].name+' × '+count;deck.append(s)}body.append(deck);}
   const tabs=div('collection-tabs');
-  for(const [category,label] of [['dice','주사위'],['badge','징표']]){
+  for(const [category,label] of [['dice','주사위'],['badge','징표'],['drinks','주류·음료']]){
    const tab=button(label,()=>{collectionCategory=category;openModal('collection')},false,'page-button');
    tab.setAttribute('aria-pressed',String(collectionCategory===category));tabs.append(tab);
   }
   body.append(tabs);
   const items=div('inventory-grid');
   if(collectionCategory==='dice'){for(let t of Object.keys(TYPES).filter(t=>profile.owned[t]))items.append(itemCard(t,false));}
-  else{for(let id of new Set(profile.tokens))items.append(tokenCard(id,false));if(!profile.tokens.length)items.append(div('item-detail','보유한 징표 없음'));}
+  else if(collectionCategory==='badge'){for(let id of new Set(profile.tokens))items.append(tokenCard(id,false));if(!profile.tokens.length)items.append(div('item-detail','보유한 징표 없음'));}
+  else{for(const [id,d] of Object.entries(World.DRINKS)){const count=World.drinkCount(profile,id);if(count){const c=div('item-card drink-bag-card');c.append(div('item-name',d.name),div('item-detail',count+'잔'));items.append(c);}}if(!items.children.length)items.append(div('item-detail','준비한 음료가 없다.'));}
   body.append(items);paginateGrid(items,'collection-'+collectionCategory);
+ }else if(type==='map'){renderMap(body);
+ }else if(type==='journal'){renderJournal(body);
+ }else if(type==='badges'){renderBadgeAlbum(body);
+ }else if(type==='travel'){renderTravel(body);
  }else if(type==='shop'){closeModal();goWorld('shop');return;
  }else if(type==='rules'){
-  modalHeader('파클 규칙','HOW TO PLAY');body.innerHTML='<p>주사위 6개로 시작합니다. 풍요의 인장 사용 시 한 번만 7개를 던집니다. 점수가 되는 눈을 하나 이상 골라 보관하고, 남은 주사위를 다시 던지거나 현재 차례의 점수를 확정할 수 있습니다.</p><p><strong>파클:</strong> 새로 던진 주사위에서 점수가 되는 눈이 하나도 없으면 이번 차례의 모든 점수를 잃고 차례가 넘어갑니다. 이미 확정한 점수는 잃지 않습니다.</p><p><strong>뜨거운 주사위:</strong> 6개를 모두 점수 조합에 사용하면 6개를 다시 굴릴 수 있습니다. 점수 확정을 선택하는 것도 가능합니다.</p><p><strong>승리:</strong> 목표 점수는 내기 조건에 따라 달라집니다. 양측이 같은 횟수의 차례를 마쳤을 때만 판정하며, 목표 점수에 도달한 라운드 종료 시 더 높은 점수가 승리합니다. 동점이면 연장전을 반복합니다.</p><p><strong>내기:</strong> 크렌 내기는 판돈을, 특수 주사위 내기는 패자의 장착 특수 주사위 중 1개를, 징표 내기는 패자가 장착한 일반 징표를 승자가 획득합니다. 연습 승리 시 5크렌을 받습니다. 특수 징표 내기는 10,000점 승부로, 해당 지역의 최대 판돈을 걸어 승리 시 상대의 특수 징표를 획득하고 패배 시 크렌을 잃습니다.</p><h3>점수 조합</h3><div class="rule-list"><div><span>1 하나</span><strong>100점</strong></div><div><span>5 하나</span><strong>50점</strong></div><div><span>1 세 개</span><strong>1,000점</strong></div><div><span>같은 눈 세 개</span><strong>눈 × 100점</strong></div><div><span>같은 눈 4개</span><strong>트리플 × 2</strong></div><div><span>같은 눈 5개</span><strong>트리플 × 4</strong></div><div><span>같은 눈 6개</span><strong>트리플 × 8</strong></div><div><span>1–6 스트레이트</span><strong>1,500점</strong></div><div><span>세 쌍 (서로 다른 눈)</span><strong>1,500점</strong></div><div><span>트리플 2개</span><strong>2,500점</strong></div></div><p>선택한 주사위는 모두 조합을 구성해야 합니다. 예를 들어 1, 5, 2를 한꺼번에 선택할 수 없지만 1과 5만 선택하면 150점입니다. 특수 주사위의 확률은 주사위함에서 확인할 수 있고, 일반적으로 징표는 한 판에 한 번 쓸 수 있습니다. 패시브 징표는 장착 중 상시 적용됩니다.</p><h3>마을 생활</h3><p>브램필드와 살트비크는 크렌델 왕국의 마을입니다. 여객비를 지불하면 다음 날 다른 마을에 도착합니다. 왕국의 공용 화폐는 크렌입니다.</p><p>하루에는 시간 칸이 5개 있습니다. 선술집에서 손님을 기다리거나 마을 일을 도우면 1칸을 씁니다. 마을 일의 보수는 지역마다 다르며 하루 두 번까지 일할 수 있습니다. 한 번 만나거나 거절한 손님은 그날 다시 나오지 않습니다. 마지막 만남은 저녁 장면에서 진행되며, 하룻밤 묵으면 다음 날이 됩니다. 상인은 낮에 잡화점에 있고 저녁에는 가끔 선술집에 들릅니다. 상점에서 구경하거나 구매하는 데는 시간이 들지 않지만 내기를 제안하면 시간 1칸을 쓰고 그날의 만남으로 기록됩니다.</p><h3>단축키</h3><div class="rule-list"><div><span>왼쪽부터 주사위 선택</span><strong>1–6</strong></div><div><span>던지기 / 보관 후 다시 던지기</span><strong>Space</strong></div><div><span>점수 확정</span><strong>Enter</strong></div><div><span>자동 선택 / 모두 해제</span><strong>A</strong></div><div><span>징표 사용</span><strong>Q</strong></div></div>';
+  modalHeader('규칙서','');body.innerHTML='<p>주사위 6개로 시작합니다. 풍요의 인장 사용 시 한 번만 7개를 던집니다. 점수가 되는 눈을 하나 이상 골라 보관하고, 남은 주사위를 다시 던지거나 현재 차례의 점수를 확정할 수 있습니다.</p><p><strong>파클:</strong> 새로 던진 주사위에서 점수가 되는 눈이 하나도 없으면 이번 차례의 모든 점수를 잃고 차례가 넘어갑니다. 이미 확정한 점수는 잃지 않습니다.</p><p><strong>뜨거운 주사위:</strong> 6개를 모두 점수 조합에 사용하면 6개를 다시 굴릴 수 있습니다. 점수 확정을 선택하는 것도 가능합니다.</p><p><strong>승리:</strong> 목표 점수는 내기 조건에 따라 달라집니다. 양측이 같은 횟수의 차례를 마쳤을 때만 판정하며, 목표 점수에 도달한 라운드 종료 시 더 높은 점수가 승리합니다. 동점이면 연장전을 반복합니다.</p><p><strong>내기:</strong> 크렌 내기는 판돈을, 특수 주사위 내기는 패자의 장착 특수 주사위 중 1개를, 징표 내기는 패자가 장착한 일반 징표를 승자가 획득합니다. 연습 승리 시 5크렌을 받습니다. 특수 징표 내기는 10,000점 승부로, 해당 지역의 최대 판돈을 걸어 승리 시 상대의 특수 징표를 획득하고 패배 시 크렌을 잃습니다.</p><h3>점수 조합</h3><div class="rule-list"><div><span>1 하나</span><strong>100점</strong></div><div><span>5 하나</span><strong>50점</strong></div><div><span>1 세 개</span><strong>1,000점</strong></div><div><span>같은 눈 세 개</span><strong>눈 × 100점</strong></div><div><span>같은 눈 4개</span><strong>트리플 × 2</strong></div><div><span>같은 눈 5개</span><strong>트리플 × 4</strong></div><div><span>같은 눈 6개</span><strong>트리플 × 8</strong></div><div><span>1–6 스트레이트</span><strong>1,500점</strong></div><div><span>세 쌍 (서로 다른 눈)</span><strong>1,500점</strong></div><div><span>트리플 2개</span><strong>2,500점</strong></div></div><p>선택한 주사위는 모두 조합을 구성해야 합니다. 예를 들어 1, 5, 2를 한꺼번에 선택할 수 없지만 1과 5만 선택하면 150점입니다. 특수 주사위의 확률은 가방에서 확인할 수 있고, 일반적으로 징표는 한 판에 한 번 쓸 수 있습니다. 패시브 징표는 장착 중 상시 적용됩니다.</p><h3>마을 생활</h3><p>마을이나 도심에서 지역 이동을 선택할 수 있습니다. 여객비와 이동일수는 경로마다 다르며 긴 여정에서는 야영지와 여관을 경유합니다. 왕국의 공용 화폐는 크렌입니다.</p><p>하루에는 시간 칸이 5개 있습니다. 선술집에서 손님을 기다리거나 마을 일을 도우면 1칸을 씁니다. 마을 일의 보수는 지역마다 다르며 하루 두 번까지 일할 수 있습니다. 한 번 만나거나 거절한 손님은 그날 다시 나오지 않습니다. 마지막 만남은 저녁 장면에서 진행되며, 선술집에서 하룻밤 묵으면 다음 날이 됩니다. 같은 지역의 모든 장소는 하루 시간을 공유하며 장소 이동에는 시간이 들지 않습니다. 상인은 낮에 잡화점에 있고 저녁에는 가끔 선술집에 들릅니다. 상점에서 구경하거나 구매하는 데는 시간이 들지 않지만 내기를 제안하면 시간 1칸을 쓰고 그날의 만남으로 기록됩니다.</p><h3>단축키</h3><div class="rule-list"><div><span>왼쪽부터 주사위 선택</span><strong>1–6</strong></div><div><span>던지기 / 보관 후 다시 던지기</span><strong>Space</strong></div><div><span>점수 확정</span><strong>Enter</strong></div><div><span>자동 선택 / 모두 해제</span><strong>A</strong></div><div><span>징표 사용</span><strong>Q</strong></div></div>';
   paginateRules(body);
  }else if(type==='settings'){
   modalHeader('설정','');
   body.append(div('settings-row','저장 데이터'),button('게임 초기화',()=>openModal('reset'),!unlocked(),'settings-danger'));
   if(!unlocked())body.append(div('item-detail','대결이 끝난 뒤 초기화할 수 있다.'));
-  body.append(div('item-detail','v0.10.3'));
+  body.append(div('item-detail','v0.12.0'));
  }else if(type==='reset'){
   modalHeader('처음부터 시작할까요?','');
   body.append(div('reset-warning','크렌, 주사위, 징표, NPC의 기억을 포함한 모든 진행 상황이 삭제됩니다.'));
@@ -783,7 +881,7 @@ function openModal(type,data={}){
   }body.append(grid);paginateGrid(grid,'prize');
 
  }
- $('closeModal').focus();
+ if(type==='prize')body.querySelector?.('button:not([disabled])')?.focus();else $('closeModal').focus();
 }
 function resetGame(){
  if(modalType!=='reset'||!unlocked())return;
@@ -795,14 +893,17 @@ function resetGame(){
 }
 function closeModal(){
  if(state.phase==='prize')return;
- $('modalOverlay').hidden=true;modalType=null;syncNav();
+ $('modalOverlay').hidden=true;modalType=null;$('app').inert=false;syncNav();
+ const focus=modalReturnFocus;modalReturnFocus=null;if(focus&&!focus.disabled)focus.focus({preventScroll:true});
+ if(World.stopDue(world)&&state.phase==='done')resumeJourney();
 }
 function syncNav(){
- document.querySelectorAll('.header nav .nav').forEach(n=>n.classList.remove('active'));
- const key=inMatchView?(state.scenePlace==='shop'?'shopNav':'tableNav'):({village:'worldNav',tavern:'tableNav',shop:'shopNav'}[world.place]||'worldNav');
- $(key).classList.add('active');for(const id of ['worldNav','tableNav','shopNav'])$(id).disabled=!unlocked()||!!World.stopKind(world)&&id!=='tableNav'||id==='shopNav'&&!World.merchantId(world);
- $('worldNav').textContent=world.region==='haarsternort'?'도시':'마을';
- for(const id of ['collectionNav','rulesNav','settingsBtn'])$(id).disabled=!!world.activeWork;
+ for(const id of Object.values(NAV_MODAL)){
+  const el=$(id),active=NAV_MODAL[modalType]===id;
+  el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));
+  el.disabled=!!world.activeWork||state.phase==='prize';
+ }
+ $('settingsBtn').disabled=!!world.activeWork||state.phase==='prize';
 }
 function worldMessage(text,kind=''){$('worldMessage').textContent=text;$('worldMessage').hidden=!text;$('worldMessage').className='world-message '+kind;}
 function selectEncounterOffer(mode,stake){
@@ -963,12 +1064,14 @@ function renderWorld(animateArrival=false){
  $('worldTitle').textContent=place==='tavern'?region.tavern:place==='shop'?region.shopName:region.name;
  $('worldArt').setAttribute('aria-label',region.name+' 지역 일러스트');
  $('visitTavernName').textContent=region.tavern;$('visitShopName').textContent=region.shopName;$('workName').textContent=region.workName;
- $('visitShop').hidden=haar;$('visitBigTooth').hidden=!haar;$('visitBigTooth').disabled=true;
- const routes=World.travelRoutes(world);
- for(const [i,key] of ['travelBtn','travelBtn2'].entries()){
-  const route=routes[i],el=$(key);el.hidden=!route;
-  if(route){$(i?'travelName2':'travelName').textContent=World.REGIONS[route.to].name+'로 떠나기';$(i?'travelCost2':'travelCost').textContent=(route.days>1?route.days+'일 · ':'')+route.fare+'크렌';el.disabled=!World.canTravel(world,profile,route.to);el.onclick=()=>depart(route.to);}
+ $('visitShop').hidden=!World.merchantId(world);
+ const extras=$('additionalTaverns');extras.replaceChildren();
+ for(const t of region.additionalTaverns||[]){
+  const entry=button('',()=>{},true,'place-button');entry.setAttribute('data-tavern',t.id);
+  const name=document.createElement('strong');name.textContent=t.name;entry.append(name,div('place-status','준비 중'));extras.append(entry);
  }
+ extras.hidden=!extras.children.length;
+ $('travelBtn').disabled=!unlocked()||!!stop||!!world.encounter||!World.travelRoutes(world).length;
  $('worldSub').hidden=place!=='village';
  $('worldSub').textContent=place==='village'?(haar?['항구에 아침이 밝아온다.','부두가 분주하다.','화물이 쌓여 있다.','바다 위로 빛이 기운다.','도시의 등불이 켜진다.','항구에도 밤이 찾아왔다.']:salt?Dialogue.saltvik.atmosphere.village:VILLAGE_ATMOSPHERE)[scene.slot]:'';
  const meeting=!!encounter&&place===World.encounterPlace(encounter);
@@ -985,6 +1088,13 @@ function renderWorld(animateArrival=false){
  $('tavernIntro').textContent=stop?(night?'여정을 이어갈 시간이다.':stop==='camp'?'모닥불 곁에 빈자리가 있다.':'여행자들의 이야기가 들려온다.'):!night&&!waiting&&!encounter?(world.tableDrink?'이 잔을 반길 손님이 보이지 않는다.':'새로운 손님은 보이지 않는다.'):(!night&&scene.slot===0&&!salt&&!haar&&!World.isPresent(world,'felix')&&World.memoryFor(world,'felix').meetings)?'펠릭스의 자리가 비어 있다.':(haar?['하겐이 잔을 닦고 있다.','젖은 나무 냄새가 밴다.','부두에서 소란스러운 소리가 들린다.','노동자들이 하나둘 모여든다.','술잔이 부딪히는 소리가 들린다.','모두가 자리를 떠난 모양이다.']:salt?Dialogue.saltvik.atmosphere.tavern:TAVERN_ATMOSPHERE)[scene.slot];
  $('tavernIntro').hidden=meeting;
  $('encounterCard').hidden=$('declineBtn').hidden=!meeting;
+ $('returnHubBtn').hidden=place==='village'||!!stop||meeting;
+ $('returnHubBtn').textContent=World.hubName(world)+'로 돌아간다.';
+ $('shopReturnBtn').textContent=World.hubName(world)+'로 돌아간다.';
+ $('shopLeaveBtn').textContent=World.hubName(world)+'로 돌아간다.';
+ // The shop already has a return choice; keep the persistent return when browsing.
+ if(place==='shop'&&(!shopBrowsing||!shopOpen)&&!meeting)$('returnHubBtn').hidden=true;
+ $('restBtn').hidden=place!=='tavern';$('restBtn').disabled=!unlocked()||(!stop&&!World.canRest(world));
  $('restBtn').textContent=stop?'여정을 이어간다':'하룻밤 묵기';$('restBtn').setAttribute('aria-label',$('restBtn').textContent);
  if(place==='tavern'&&night)worldMessage('');
 
@@ -1025,9 +1135,10 @@ function runWorldTransition(kind,action,destination=null){
  return true;
 }
 function goWorld(place,duringTransition=false){
- if(!unlocked()||(worldTransitionActive&&!duringTransition))return;
+ if(!unlocked()||modalType||(worldTransitionActive&&!duringTransition))return;
  if(World.stopDue(world)&&!duringTransition)return resumeJourney();
  if(World.stopKind(world))place='tavern';
+ if(world.encounter&&place!==World.encounterPlace(world.encounter))return;
  if(place==='shop'&&!World.merchantId(world))return;
  companion(null,null,'','encounterParrot');companion(null,null,'','reactionParrot');
  inMatchView=false;$('matchDetails').open=false;if(place!=='tavern')world.tableDrink=null;world.place=place;shopBrowsing=false;shopReply='';tradeBrowsing=false;tradeReply='';tavernMenu=null;
@@ -1055,12 +1166,13 @@ function purchase(id,source=null){
  }catch(e){worldMessage(e.message,'bad')}
 
 }
-$('tableNav').onclick=()=>goWorld('tavern');$('worldNav').onclick=()=>goWorld('village');$('collectionNav').onclick=()=>openModal('collection');$('deckBtn').onclick=()=>openModal('collection');$('shopNav').onclick=()=>goWorld('shop');$('rulesNav').onclick=()=>openModal('rules');$('rulesBtn').onclick=()=>openModal('rules');$('settingsBtn').onclick=()=>openModal('settings');$('closeModal').onclick=closeModal;$('modalOverlay').onclick=e=>{if(e.target===$('modalOverlay'))closeModal()};document.addEventListener('keydown',e=>{if(worldTransitionActive){if(!e.ctrlKey&&!e.metaKey&&!e.altKey)e.preventDefault();return;}if(e.key==='Escape'&&modalType){e.preventDefault();closeModal();return}if(e.key==='Escape'&&$('matchDetails').open){e.preventDefault();$('matchDetails').open=false;return}if(world.activeWork){handleWorkKey(e);return;}handleMatchKey(e)});
-function depart(dest=World.travelDestination(world)){if(!World.canTravel(world,profile,dest))return;return runWorldTransition('travel',()=>{World.travel(world,profile,Math.random,null,dest);goWorld(world.place,true);worldMessage(World.regionInfo(world).name+'에 도착했다.','good');},dest);}
- $('travelBtn').onclick=()=>depart();
+for(const [type,id] of Object.entries(NAV_MODAL))$(id).onclick=()=>openModal(type);$('deckBtn').onclick=()=>openModal('collection');$('rulesBtn').onclick=()=>openModal('rules');$('settingsBtn').onclick=()=>openModal('settings');$('closeModal').onclick=closeModal;$('modalOverlay').onclick=e=>{if(e.target===$('modalOverlay'))closeModal()};document.addEventListener('keydown',e=>{if(worldTransitionActive){if(!e.ctrlKey&&!e.metaKey&&!e.altKey)e.preventDefault();return;}if(e.key==='Escape'&&modalType){e.preventDefault();closeModal();return}if(e.key==='Escape'&&$('matchDetails').open){e.preventDefault();$('matchDetails').open=false;return}if(world.activeWork){handleWorkKey(e);return;}handleMatchKey(e)});
+function depart(dest=World.travelDestination(world)){if(!World.canTravel(world,profile,dest)||worldTransitionActive||!unlocked()||inMatchView||modalType!=='travel')return false;closeModal();return runWorldTransition('travel',()=>{World.travel(world,profile,Math.random,null,dest);goWorld(world.place,true);worldMessage(World.regionInfo(world).name+'에 도착했다.','good');},dest);}
+ $('travelBtn').onclick=()=>openModal('travel');
+ $('returnHubBtn').onclick=()=>goWorld('village');
  $('tradeBrowseBtn').onclick=()=>{if(!world.encounter||world.encounter.started||!World.traderCatalog(world,world.encounter.npcId))return;tradeBrowsing=true;tradeReply='';renderWorld();};
  $('tradeBackBtn').onclick=()=>{tradeBrowsing=false;tradeReply='';renderWorld();};
- $('visitTavern').onclick=()=>goWorld('tavern');$('visitShop').onclick=()=>goWorld('shop');
+ $('visitTavern').onclick=()=>{if(world.place==='village')goWorld('tavern');};$('visitShop').onclick=()=>{if(world.place==='village')goWorld('shop');};
 $('shopBrowseBtn').onclick=()=>{if(world.place!=='shop'||!World.shopOpen(world)||world.encounter?.npcId===World.merchantId(world))return;shopBrowsing=true;shopReply='';worldMessage('');renderWorld();};
 $('shopBackBtn').onclick=()=>{shopBrowsing=false;shopReply='';worldMessage('');renderWorld();};
 $('shopLeaveBtn').onclick=$('shopReturnBtn').onclick=()=>goWorld('village');
@@ -1142,8 +1254,8 @@ function handleWorkKey(e){
  else if(key==='enter'){e.preventDefault();finishLabor();}
 }
 $('workRerollBtn').onclick=rerollLabor;$('workFinishBtn').onclick=finishLabor;
-$('workBtn').onclick=()=>{if(world.place!=='village'||!World.canWork(world))return;return runWorldTransition('work',()=>{World.beginWork(world);worldMessage('');renderWork();});};
-$('restBtn').onclick=()=>World.stopKind(world)?resumeJourney():runWorldTransition('rest',()=>{World.rest(world);goWorld('village',true);});
+$('workBtn').onclick=()=>{if(modalType||world.place!=='village'||!World.canWork(world))return;return runWorldTransition('work',()=>{World.beginWork(world);worldMessage('');renderWork();});};
+$('restBtn').onclick=()=>{if(inMatchView||world.place!=='tavern'||!unlocked()||modalType)return false;return World.stopKind(world)?resumeJourney():World.canRest(world)&&runWorldTransition('rest',()=>{World.rest(world);goWorld('village',true);});};
 $('leaveMatch').onclick=()=>goWorld(state.scenePlace||'tavern');
 
 function resume(){

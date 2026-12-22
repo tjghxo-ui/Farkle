@@ -87,7 +87,7 @@
  const REGIONS={
   bramfield:{name:'브램필드',tavern:'오스윈의 선술집',shopName:'마르타의 잡화점',merchant:'marta',tavernKeeper:'oswin',drinks:['beer','cider','mead','wine'],npcs:Object.keys(NPCS),shop:SHOP,maxStake:30,workPay:5,workName:'밀 수확하기',tavernDescription:'장작불과 주사위'},
   saltvik:{name:'살트비크',tavern:'로언의 야외 선술집',shopName:'헤스터의 잡화점',merchant:'hester',tavernKeeper:'rowan',drinks:['beer','cider','wine','moonshine'],npcs:[...Object.keys(SALT_NPCS),'felix'],shop:SALT_SHOP,maxStake:50,workPay:7,workName:'생선 분류하기',tavernDescription:'바닷바람과 주사위'},
-  haarsternort:{name:'하르슈테른오르트',tavern:'비린내',shopName:'',tavernKeeper:'hagen',drinks:['darkbeer','rum','wine','cider'],npcs:[...Object.keys(HAAR_NPCS),'felix'],shop:{},maxStake:100,workPay:10,workName:'화물 선적하기',tavernDescription:'젖은 나무와 짠 바람'}
+  haarsternort:{name:'하르슈테른오르트',hub:'도심',tavern:'비린내',additionalTaverns:[{id:'big-tooth',name:'큰 이빨',available:false}],shopName:'',tavernKeeper:'hagen',drinks:['darkbeer','rum','wine','cider'],npcs:[...Object.keys(HAAR_NPCS),'felix'],shop:{},maxStake:100,workPay:10,workName:'화물 선적하기',tavernDescription:'젖은 나무와 짠 바람'}
  };
  const TRAVEL_FARE=15;
  function stopKind(w){return w.journey?.stop||null;}
@@ -158,12 +158,21 @@
   if(id==='marena')return region==='saltvik'&&w.day%5===0;
   return REGIONS[region]?.npcs.includes(id)||false;
  }
- function travelRoutes(w){return w.region==='saltvik'?[{to:'bramfield',days:1,fare:TRAVEL_FARE},{to:'haarsternort',days:5,fare:35}]:w.region==='haarsternort'?[{to:'saltvik',days:5,fare:35}]:[{to:'saltvik',days:1,fare:TRAVEL_FARE}];}
- function travelDestination(w){return travelRoutes(w)[0].to;}
+ // Undirected road graph: each connection is declared once.
+ const ROADS=Object.freeze([
+  {from:'bramfield',to:'saltvik',days:1,fare:TRAVEL_FARE},
+  {from:'saltvik',to:'haarsternort',days:5,fare:35}
+ ]);
+ function travelRoutes(w){return ROADS.filter(r=>r.from===w.region||r.to===w.region).map(r=>({to:r.from===w.region?r.to:r.from,days:r.days,fare:r.fare}));}
+ function discoveredRegions(w){return Object.keys(REGIONS).filter(id=>id==='bramfield'||id===w.region||(id==='saltvik'&&w.visitedSaltvik)||(id==='haarsternort'&&w.visitedHaarsternort)||w.discoveredRegions?.includes(id));}
+ function hubName(w){return REGIONS[w.region]?.hub||'마을';}
+ function canRest(w){return w.place==='tavern'&&!w.journey&&!w.activeWork&&!w.encounter?.started;}
+
+ function travelDestination(w){return travelRoutes(w)[0]?.to;}
  function canTravel(w,player,dest=travelDestination(w)){const route=travelRoutes(w).find(r=>r.to===dest);return !!route&&!w.journey&&w.place==='village'&&!w.activeWork&&!w.encounter&&player.coins>=route.fare;}
  function routeStops(days){return days>=5?[{offset:2,kind:'camp'},{offset:days-1,kind:'inn'}]:days>=3?[{offset:days-1,kind:'camp'}]:[];}
  function drawDrinks(rng){const all=Object.keys(DRINKS),out=[];while(out.length<4){out.push(all.splice(Math.min(all.length-1,Math.floor(rng()*all.length)),1)[0]);}return out;}
- function arrive(w,player,dest){if(dest==='saltvik')introduceSaltvik(w,player);if(dest==='haarsternort')introduceHaar(w,player);w.stocks??={bramfield:w.stock};w.stocks[w.region]=w.stock;w.region=dest;w.stock=w.stocks[dest];w.place='village';delete w.journey;return dest;}
+ function arrive(w,player,dest){if(dest==='saltvik')introduceSaltvik(w,player);if(dest==='haarsternort')introduceHaar(w,player);w.stocks??={bramfield:w.stock};w.stocks[w.region]=w.stock;w.region=dest;w.discoveredRegions=[...new Set([...discoveredRegions(w),dest])];w.stock=w.stocks[dest];w.place='village';delete w.journey;return dest;}
  function advanceJourney(w,player,rng=Math.random){
   if(!w.journey||w.encounter||w.activeWork)throw Error('지금은 여정을 이어갈 수 없다.');
   const j=w.journey,next=j.stops[j.index],day=next?j.departDay+next.offset:j.arrivalDay;
@@ -429,5 +438,5 @@
   if(item.badge)player.tokens.push(id);else player.owned[id]=(player.owned[id]||0)+1;
   return item.price;
  }
- return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,TRAVEL_NPCS,ALL_NPCS,SALT_NPCS,HAAR_NPCS,SHOP,SALT_SHOP,REGIONS,DRINKS,TRAVEL_FARE,regionInfo,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelRoutes,travelDestination,canTravel,travel,advanceJourney,routeStops,stopKind,slotsFor,stopDue,travellerPosition,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,regionMaxStake,specialOffer,canSpend,workCount,canWork,workJob,beginWork,ensureWork,toggleWork,rerollWork,workResult,finishWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
+ return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,TRAVEL_NPCS,ALL_NPCS,SALT_NPCS,HAAR_NPCS,SHOP,SALT_SHOP,REGIONS,ROADS,DRINKS,TRAVEL_FARE,discoveredRegions,hubName,canRest,regionInfo,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelRoutes,travelDestination,canTravel,travel,advanceJourney,routeStops,stopKind,slotsFor,stopDue,travellerPosition,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,regionMaxStake,specialOffer,canSpend,workCount,canWork,workJob,beginWork,ensureWork,toggleWork,rerollWork,workResult,finishWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
 });

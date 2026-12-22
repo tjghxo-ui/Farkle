@@ -1009,3 +1009,81 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavio
 #encounterLine,#reactionLine{display:block;transition:transform .22s ease-out}
 .encounter-speech:has(.parrot-line:not([hidden])[data-visible="false"]) #encounterLine,
 .match-reaction:has(.parrot-line:not([hidden])[data-visible="false"]) #reactionLine{transform:translateY(.55em)}
+
+/* v0.12 — travel journal and local places */
+.additional-taverns{display:flex;flex-direction:column;gap:inherit}
+.place-status{color:#aa9376;font-size:12px;font-weight:400;white-space:nowrap}
+.world-view[data-place="village"] .world-rest:not(:has(#worldMessage:not([hidden]))){display:none}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-rest>#returnHubBtn{
+ width:auto;flex:none;padding:5px 10px;font-size:13px;background:transparent;border-color:#b3916440;margin-right:auto
+}
+.world-view:is([data-place="tavern"],[data-place="shop"]) .world-rest:not(:has(button:not([hidden]),#worldMessage:not([hidden]))){display:none}
+#app>.header nav{gap:clamp(0px,.35vw,7px)}
+#app>.header .nav{white-space:nowrap}
+.journal-tabs{flex-wrap:wrap;gap:6px}
+.journal-tabs .page-button{flex:1 0 auto}
+.journal-grid{align-items:stretch}
+.journal-card{display:flex;flex-direction:column;overflow:hidden;min-width:0;border:1px solid #745636;border-radius:7px;background:radial-gradient(ellipse at 50% 10%,#66503a,#33261c 70%)}
+.journal-portrait{display:block;width:100%;height:clamp(80px,24vh,190px);object-fit:contain;object-position:center bottom}
+.journal-person{padding:9px 11px;background:#211911;border-top:1px solid #745636;min-width:0}
+.journal-person .item-name{overflow-wrap:anywhere}
+.journal-drink{font-size:12px;color:#d5b78c;margin-top:6px}
+.journal-drink:before{content:"선호 음료 · ";color:#ab967b}
+.empty-record{padding:20px 0;color:#b9a589;text-align:center;font-size:14px}
+.album-count{margin-bottom:9px;font-size:13px;color:#c3ac89;text-align:right;font-variant-numeric:tabular-nums}
+.album-card{min-height:104px}
+.album-status{color:#bda681;font-size:12px;margin-top:auto}
+.album-silhouette{display:grid;place-items:center;width:43px;height:43px;flex:none;background:#211b14;border:1px dashed #79654c;border-radius:50%;color:#8d795b;font:22px Georgia,serif}
+.unknown-badge{justify-content:center;background:#241e17;border-style:dashed;opacity:.75}
+.unknown-badge .item-name{color:#a39276;font-weight:400}
+.route-list{display:flex;flex-direction:column;gap:9px}
+.route-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid #846241;border-radius:6px;background:linear-gradient(115deg,#423122,#292018)}
+.route-info{min-width:0}
+.route-name{font-size:17px;font-weight:650;color:#efd6a9;overflow-wrap:anywhere}
+.route-meta,.route-stops{font-size:12px;color:#c6af8e;margin-top:4px}
+.route-stops{color:#b5ad8a}
+.route-depart{flex:none;min-width:80px;padding:9px 16px;border-radius:5px;font-weight:650}
+.kingdom-map{position:relative;isolation:isolate;overflow:hidden;padding:clamp(12px,3vw,28px);border:1px solid #866741;border-radius:6px;background:radial-gradient(ellipse at 30% 30%,#ebd5ad,#c4a577 95%);color:#4d3926;box-shadow:inset 0 0 34px #69482e70}
+.kingdom-map:before{content:"";position:absolute;inset:9px;z-index:-1;border:1px solid #886b465e;box-shadow:0 0 0 3px #d9bf9650;pointer-events:none}
+.map-land{position:relative;background:repeating-radial-gradient(ellipse at 13% 100%,transparent 0 29px,#9b7f4f15 30px 31px,transparent 32px 44px),radial-gradient(ellipse at 100% 0%,#90a6a477,transparent 58%);padding:12px 0}
+.map-nodes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:relative;align-items:center;gap:6px;min-height:clamp(120px,28vh,235px)}
+.map-nodes:before{content:"";position:absolute;top:46%;left:16%;right:16%;height:0;border-top:2px dashed #7f634a99;transform:rotate(-8deg);z-index:-1}
+.map-node{text-align:center;position:relative;display:grid;justify-items:center;gap:4px;align-content:center}
+.map-mark{font:38px Georgia,serif;display:grid;place-items:center;width:58px;height:58px;color:#5a402a;background:#dfc69d;border:1px solid #9b7c50;border-radius:50%;box-shadow:0 2px 6px #66492344}
+.map-node.current .map-mark{box-shadow:0 0 0 4px #91632a75,0 2px 5px #33231577;background:#f3d7a0}
+.map-node[data-region="bramfield"]{transform:translateY(14%)}
+.map-node[data-region="haarsternort"]{transform:translateY(-14%)}
+.map-name{font-size:13px;font-weight:750;overflow-wrap:anywhere}
+.map-here{font-size:11px;font-weight:650;color:#6d4328}
+.map-node.undiscovered .map-mark{width:75px;height:58px;color:#b4a790;background:radial-gradient(ellipse,#f4e9d3 20%,#decfb8 58%,transparent 72%);border:0;border-radius:50%;box-shadow:none;font-size:36px;text-shadow:0 1px 4px #f4e9d3}
+.map-node.undiscovered .map-name{color:#756756;font-size:12px;font-weight:400}
+.map-position{padding:9px 0 4px;font-size:14px;color:#e4caa0}
+.map-road-list{display:flex;flex-wrap:wrap;gap:8px}
+.map-road{font-size:12px;color:#bdab91}
+@media(max-width:760px) and (orientation:portrait){
+ #app>.header nav{gap:0}
+ #app>.header .nav{padding-inline:clamp(5px,2vw,10px);font-size:12px}
+ .journal-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .journal-portrait{height:clamp(75px,16vh,140px)}
+ .journal-tabs .page-button{font-size:11px;padding:6px 8px}
+ .journal-person{padding:6px 8px}
+ .map-mark{width:42px;height:42px;font-size:27px}
+ .map-name{font-size:11px}
+ .map-node.undiscovered .map-mark{width:52px;font-size:29px}
+ .route-card{padding:10px}
+ .route-name{font-size:15px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .journal-portrait{height:70px}
+ .journal-person{padding:5px 8px}
+ .journal-drink{margin-top:2px}
+ .route-card{padding:7px 10px}
+ .route-depart{padding:5px 10px}
+ .route-name{font-size:14px}
+ .route-meta,.route-stops{margin-top:2px}
+ .kingdom-map{padding:7px}
+ .map-nodes{min-height:110px}
+ .map-mark{width:38px;height:38px;font-size:24px}
+ .map-land{padding:4px}
+ .world-view:is([data-place="tavern"],[data-place="shop"]) .world-rest>#returnHubBtn{padding:3px 6px;font-size:12px}
+}
