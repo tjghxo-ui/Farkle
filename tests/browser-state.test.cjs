@@ -1561,7 +1561,7 @@ test('badge album stores ever-acquired badges after loss and bag lists only owne
  b.els.get('badgeNav').click();b.run('badgeCategory="unique";openModal("badges")');
  const row=b.els.get('modalBody').children[2].children.find(c=>c.getAttribute('data-badge-id')==='oak');
  assert.ok(row);assert.equal(row.children[row.children.length-1].textContent,'수집 기록');
- assert.equal(b.els.get('modalBody').children[1].textContent,'1 / 5 수집');
+ assert.equal(b.els.get('modalBody').children[1].textContent,'1 / 7 수집');
  b.els.get('closeModal').click();b.els.get('collectionNav').click();b.run('collectionCategory="badge";openModal("collection")');
  assert.equal(b.els.get('modalBody').children[1].children.length,1);
  b.run('collectionCategory="drinks";openModal("collection")');const drink=b.els.get('modalBody').children[1].children[0];
@@ -2157,4 +2157,835 @@ test('NPC armed amplify survives reload and applies only once',()=>{
  b.run('beginSide("ai");state.points=400;bank()');
 
  assert.equal(b.run('state.scores.ai'),2650);
+});
+
+// Valcaron unique badge: rod
+
+test('rod converts all low faces through the Q shortcut',()=>{
+ const b=valcaronBadgeMatch('rod');
+
+ keyboardChoice(b,[1,2,3,4,5,6]);
+
+ assert.equal(b.els.get('tokenBtn').disabled,false);
+
+ b.key('q');
+
+ assert.equal(b.run('state.phase'),'rolling');
+ assert.equal(
+  b.run('JSON.stringify(state.pendingDice.map(d=>d.value))'),
+  '[6,6,6,4,5,6]'
+ );
+
+ b.run('resolveRoll()');
+
+ assert.equal(b.run('state.phase'),'choosing');
+ assert.equal(
+  b.run('JSON.stringify(state.dice.map(d=>d.value))'),
+  '[6,6,6,4,5,6]'
+ );
+ assert.equal(b.run('state.tokenUsed.player'),true);
+});
+
+test('rod preserves held dice and accumulated points',()=>{
+ const b=valcaronBadgeMatch('rod');
+
+ keyboardChoice(b,[2,3,5,6]);
+
+ b.run(`
+  state.held=[
+   {type:"bone",value:1,rot:0},
+   {type:"bone",value:5,rot:0}
+  ];
+  state.points=150;
+  state.selection=new Set([2]);
+  redraw()
+ `);
+
+ const held=b.run('JSON.stringify(state.held)');
+
+ b.key('q');
+ b.run('resolveRoll()');
+
+ assert.equal(b.run('JSON.stringify(state.held)'),held);
+ assert.equal(b.run('state.points'),150);
+ assert.equal(b.run('state.selection.size'),0);
+ assert.equal(
+  b.run('JSON.stringify(state.dice.map(d=>d.value))'),
+  '[6,6,5,6]'
+ );
+});
+
+test('rod can only be used once per match',()=>{
+ const b=valcaronBadgeMatch('rod');
+
+ keyboardChoice(b,[1,2,3,5]);
+
+ b.key('q');
+ b.run('resolveRoll()');
+
+ assert.equal(b.run('state.tokenUsed.player'),true);
+
+ b.run('beginSide("player")');
+ keyboardChoice(b,[1,2,3,5]);
+
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+ assert.equal(b.run('convertAllDice()'),false);
+
+ b.key('q');
+
+ assert.equal(
+  b.run('JSON.stringify(state.dice.map(d=>d.value))'),
+  '[1,2,3,5]'
+ );
+});
+
+test('rod cannot activate when no convertible dice remain',()=>{
+ const b=valcaronBadgeMatch('rod');
+
+ keyboardChoice(b,[4,5,6]);
+
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+ assert.equal(b.run('convertAllDice()'),false);
+
+ b.key('q');
+
+ assert.equal(b.run('state.tokenUsed.player'),false);
+ assert.equal(b.run('state.phase'),'choosing');
+ assert.equal(
+  b.run('JSON.stringify(state.dice.map(d=>d.value))'),
+  '[4,5,6]'
+ );
+});
+
+test('rod cannot rescue an already busted roll',()=>{
+ const b=valcaronBadgeMatch('rod');
+
+ smithBust(b,[2,3,6],500);
+
+ assert.equal(b.run('state.phase'),'bust');
+ assert.equal(b.run('state.points'),0);
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+ assert.equal(b.run('convertAllDice()'),false);
+
+ b.key('q');
+
+ assert.equal(b.run('state.tokenUsed.player'),false);
+ assert.equal(b.run('state.scores.player'),0);
+});
+
+test('rod may cause a bust and remains consumed',()=>{
+ const b=valcaronBadgeMatch('rod');
+
+ keyboardChoice(b,[1,4]);
+
+ b.run('state.points=700;redraw()');
+
+ assert.equal(b.els.get('tokenBtn').disabled,false);
+
+ b.key('q');
+
+ assert.equal(
+  b.run('JSON.stringify(state.pendingDice.map(d=>d.value))'),
+  '[6,4]'
+ );
+
+ b.run('resolveRoll()');
+
+ assert.equal(b.run('state.phase'),'bust');
+ assert.equal(b.run('state.points'),0);
+ assert.equal(b.run('state.scores.player'),0);
+ assert.equal(b.run('state.tokenUsed.player'),true);
+});
+
+test('rod conversion checkpoint survives reload without repeating its effect',()=>{
+ let b=valcaronBadgeMatch('rod');
+
+ keyboardChoice(b,[1,2,3,5]);
+
+ b.key('q');
+
+ assert.equal(b.run('state.phase'),'rolling');
+
+ const pending=b.run('JSON.stringify(state.pendingDice)');
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.phase'),'rolling');
+ assert.equal(b.run('state.tokenUsed.player'),true);
+ assert.equal(b.run('JSON.stringify(state.pendingDice)'),pending);
+
+ b.run('resolveRoll()');
+
+ assert.equal(
+  b.run('JSON.stringify(state.dice.map(d=>d.value))'),
+  '[6,6,6,5]'
+ );
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.tokenUsed.player'),true);
+ assert.equal(b.run('convertAllDice()'),false);
+ assert.equal(
+  b.run('JSON.stringify(state.dice.map(d=>d.value))'),
+  '[6,6,6,5]'
+ );
+});
+
+test('NPC rod uses the same conversion and consumption rules',()=>{
+ const b=valcaronNpcBadgeMatch('rod');
+
+ valcaronNpcRoll(b,[1,2,3,5,6]);
+
+ assert.equal(b.run('state.phase'),'ai-choice');
+ assert.equal(b.run('convertAllDice()'),true);
+
+ assert.equal(
+  b.run('JSON.stringify(state.pendingDice.map(d=>d.value))'),
+  '[6,6,6,5,6]'
+ );
+
+ b.run('resolveRoll()');
+
+ assert.equal(b.run('state.phase'),'ai-choice');
+ assert.equal(b.run('state.tokenUsed.ai'),true);
+ assert.equal(b.run('state.tokenUsed.player'),false);
+ assert.equal(b.run('convertAllDice()'),false);
+ assert.equal(
+  b.run('JSON.stringify(state.dice.map(d=>d.value))'),
+  '[6,6,6,5,6]'
+ );
+});
+
+// Valcaron unique badge: libra
+
+function libraMatch(playerBadge,aiBadge){
+ const b=browser();
+
+ b.run(`
+  profile.tokens=${JSON.stringify(playerBadge?[playerBadge]:[])};
+  profile.token=${JSON.stringify(playerBadge)};
+  world.accounts.oswin.tokens=${JSON.stringify(aiBadge?[aiBadge]:[])};
+  world.accounts.oswin.token=${JSON.stringify(aiBadge)};
+ `);
+
+ encounter(b,'oswin','cash',5);
+
+ return b;
+}
+
+test('NPC libra suppresses every opposing badge',()=>{
+ const R=require('../dist/rules.js');
+
+ for(const id of Object.keys(R.TOKENS)){
+  const b=libraMatch(id,'libra');
+
+  assert.equal(b.run('rawEquippedBadge("player")'),id);
+  assert.equal(b.run('badgeSuppressed("player")'),true,id);
+  assert.equal(b.run('equippedBadge("player")'),null,id);
+  assert.equal(b.els.get('tokenBtn').disabled,true,id);
+ }
+});
+
+test('player libra suppresses every opposing NPC badge',()=>{
+ const R=require('../dist/rules.js');
+
+ for(const id of Object.keys(R.TOKENS)){
+  const b=libraMatch('libra',id);
+
+  assert.equal(b.run('rawEquippedBadge("ai")'),id);
+  assert.equal(b.run('badgeSuppressed("ai")'),true,id);
+  assert.equal(b.run('equippedBadge("ai")'),null,id);
+  assert.equal(b.run('aiContext().badge'),null,id);
+ }
+});
+
+test('libra prevents initiative starting points on either side',()=>{
+ for(const [player,ai] of [
+  ['libra','initiative'],
+  ['initiative','libra']
+ ]){
+  const b=libraMatch(player,ai);
+
+  assert.equal(b.run('state.scores.player'),0);
+  assert.equal(b.run('state.scores.ai'),0);
+ }
+});
+
+test('libra disables passive trinity scoring on either side',()=>{
+ const player=libraMatch('trinity','libra');
+
+ smithBust(player,[2,3,4],500);
+
+ assert.equal(player.run('state.phase'),'bust');
+ assert.equal(player.run('state.points'),0);
+
+ const ai=libraMatch('libra','trinity');
+
+ ai.run('state.points=500');
+ valcaronNpcRoll(ai,[2,3,4]);
+
+ assert.equal(ai.run('state.phase'),'bust');
+ assert.equal(ai.run('state.points'),0);
+});
+
+test('libra prevents smith from rescuing a bust',()=>{
+ const b=libraMatch('smith','libra');
+
+ smithBust(b,[2,3,4],700);
+
+ assert.equal(b.run('state.phase'),'bust');
+ assert.equal(b.run('state.points'),0);
+ assert.equal(b.run('state.tokenUsed.player'),false);
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+
+ b.key('q');
+
+ assert.equal(b.run('state.phase'),'bust');
+ assert.equal(b.run('state.tokenUsed.player'),false);
+});
+
+test('libra prevents rod conversion on either side',()=>{
+ const player=libraMatch('rod','libra');
+
+ keyboardChoice(player,[1,2,3,5]);
+
+ assert.equal(player.els.get('tokenBtn').disabled,true);
+
+ player.key('q');
+
+ assert.equal(player.run('convertAllDice()'),false);
+ assert.equal(player.run('state.tokenUsed.player'),false);
+ assert.equal(
+  player.run('JSON.stringify(state.dice.map(d=>d.value))'),
+  '[1,2,3,5]'
+ );
+
+ const ai=libraMatch('libra','rod');
+
+ valcaronNpcRoll(ai,[1,2,3,5]);
+
+ assert.equal(ai.run('convertAllDice()'),false);
+ assert.equal(ai.run('state.tokenUsed.ai'),false);
+ assert.equal(
+  ai.run('JSON.stringify(state.dice.map(d=>d.value))'),
+  '[1,2,3,5]'
+ );
+});
+
+test('libra prevents amplify activation and bonus points',()=>{
+ const player=libraMatch('amplify','libra');
+
+ player.key('q');
+
+ assert.equal(player.run('state.armed.player'),null);
+ assert.equal(player.run('state.tokenUsed.player'),false);
+
+ player.run('state.points=1000;bank()');
+
+ assert.equal(player.run('state.scores.player'),1000);
+
+ const ai=libraMatch('libra','amplify');
+
+ ai.run('state.scores.ai=1500;beginSide("ai")');
+
+ assert.equal(ai.run('state.armed.ai'),null);
+ assert.equal(ai.run('state.tokenUsed.ai'),false);
+
+ ai.run('state.points=1000;bank()');
+
+ assert.equal(ai.run('state.scores.ai'),2500);
+});
+
+test('two libra badges suppress each other',()=>{
+ const b=libraMatch('libra','libra');
+
+ for(const side of ['player','ai']){
+  assert.equal(
+   b.run(`rawEquippedBadge("${side}")`),
+   'libra'
+  );
+  assert.equal(
+   b.run(`badgeSuppressed("${side}")`),
+   true
+  );
+  assert.equal(
+   b.run(`equippedBadge("${side}")`),
+   null
+  );
+ }
+
+ assert.equal(
+  b.els.get('playerTableBadge').getAttribute('data-state'),
+  'suppressed'
+ );
+ assert.equal(
+  b.els.get('rivalTableBadge').getAttribute('data-state'),
+  'suppressed'
+ );
+});
+
+test('libra suppression preserves ownership and actual equipment',()=>{
+ const b=libraMatch('rod','libra');
+
+ assert.equal(b.run('profile.tokens.includes("rod")'),true);
+ assert.equal(b.run('profile.token'),'rod');
+ assert.equal(b.run('world.accounts.oswin.tokens.includes("libra")'),true);
+ assert.equal(b.run('world.accounts.oswin.token'),'libra');
+
+ assert.equal(b.run('state.terms.badges.player'),'rod');
+ assert.equal(b.run('state.terms.badges.ai'),'libra');
+
+ b.run('finishSettlement("player")');
+
+ assert.equal(b.run('profile.tokens.includes("rod")'),true);
+ assert.equal(b.run('profile.token'),'rod');
+ assert.equal(b.run('world.accounts.oswin.tokens.includes("libra")'),true);
+ assert.equal(b.run('world.accounts.oswin.token'),'libra');
+});
+
+test('libra does not change special dice or their weights',()=>{
+ const b=browser();
+
+ b.run(`
+  profile.tokens=["libra"];
+  profile.token="libra";
+  profile.owned.marble=1;
+  profile.deck[0]="marble";
+
+  world.accounts.oswin.tokens=["rod"];
+  world.accounts.oswin.token="rod";
+  world.accounts.oswin.owned.lapis=1;
+  world.accounts.oswin.deck[0]="lapis";
+ `);
+
+ encounter(b,'oswin','cash',5);
+
+ assert.equal(b.run('getDeck("player")[0]'),'marble');
+ assert.equal(b.run('getDeck("ai")[0]'),'lapis');
+
+ assert.equal(
+  b.run('JSON.stringify(FarkleRules.TYPES.marble.weights)'),
+  '[2,2,2,1,1,1]'
+ );
+ assert.equal(
+  b.run('JSON.stringify(FarkleRules.TYPES.lapis.weights)'),
+  '[1,1,1,1,1,3]'
+ );
+
+ assert.equal(b.run('equippedBadge("ai")'),null);
+});
+
+test('libra suppression survives reload without changing scores or equipment',()=>{
+ let b=libraMatch('initiative','libra');
+
+ assert.equal(b.run('state.scores.player'),0);
+
+ b.run('state.scores.player=750;redraw()');
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.scores.player'),750);
+ assert.equal(b.run('state.scores.ai'),0);
+ assert.equal(b.run('rawEquippedBadge("player")'),'initiative');
+ assert.equal(b.run('rawEquippedBadge("ai")'),'libra');
+ assert.equal(b.run('badgeSuppressed("player")'),true);
+ assert.equal(b.run('equippedBadge("player")'),null);
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+});
+
+test('libra displays suppressed badges without hiding their equipment',()=>{
+ const b=libraMatch('rod','libra');
+
+ const mine=b.els.get('playerTableBadge');
+ const rival=b.els.get('rivalTableBadge');
+ const control=b.els.get('tokenBtn');
+
+ assert.equal(mine.hidden,false);
+ assert.equal(mine.getAttribute('data-badge'),'rod');
+ assert.equal(mine.getAttribute('data-state'),'suppressed');
+ assert.match(mine.title,/우람한 봉/);
+ assert.match(mine.title,/무효화/);
+
+ assert.equal(rival.hidden,false);
+ assert.equal(rival.getAttribute('data-badge'),'libra');
+ assert.equal(rival.getAttribute('data-state'),'ready');
+
+ assert.equal(control.disabled,true);
+ assert.equal(control.textContent,'효과 무효화');
+});
+
+// Valcaron unique badge challenge integration
+
+const VALCARON_UNIQUE_CASES=[
+ {
+  id:'gaston',
+  badge:'rod',
+  name:'우람한 봉',
+  line:'주사위를 굴릴 때만 사용하게나. 허허!'
+ },
+ {
+  id:'eloise',
+  badge:'libra',
+  name:'천칭자리의 징표',
+  line:'어느 쪽으로 기울게 할지는 이제 그대의 몫이지요.'
+ }
+];
+
+function valcaronUniqueBrowser(){
+ const b=browser();
+
+ b.run(`
+  profile.coins=1000;
+
+  for(const dest of ['saltvik','haarsternort','valcaron']){
+   world.place='village';
+   World.travel(world,profile,()=>.5,1,dest);
+
+   while(world.journey){
+    World.advanceJourney(world,profile,()=>.5);
+   }
+  }
+
+  profile.coins=200;
+  renderWorld();
+  save();
+ `);
+
+ assert.equal(b.run('world.region'),'valcaron');
+
+ return b;
+}
+
+function meetValcaronUnique(b,id){
+ const q=JSON.stringify(id);
+
+ b.run(`
+  world.slot=1;
+  world.place='tavern';
+  world.encounter={
+   npcId:${q},
+   day:world.day,
+   slot:0,
+   place:'tavern',
+   started:false,
+   offer:null
+  };
+  world.met[${q}]=1;
+  renderWorld();
+  save();
+ `);
+
+ assert.equal(b.run('world.encounter.npcId'),id);
+}
+
+function startValcaronUnique(b,id){
+ meetValcaronUnique(b,id);
+
+ assert.equal(
+  b.run('selectEncounterOffer("special-badge",80)'),
+  true
+ );
+
+ assert.equal(b.run('openEncounter()'),true);
+ assert.equal(b.run('state.opponentId'),id);
+}
+
+test('Valcaron unique challenges display the correct stake, prize and target in the encounter UI',()=>{
+ for(const {id,badge,name} of VALCARON_UNIQUE_CASES){
+  const b=valcaronUniqueBrowser();
+
+  meetValcaronUnique(b,id);
+
+  const offers=b.els.get('encounterOffers');
+  const special=offers.children.find(
+   x=>x.children[1]?.textContent==='10,000점'
+  );
+
+  assert.ok(special,id);
+
+  assert.equal(
+   b.run('selectEncounterOffer("special-badge",60)'),
+   false
+  );
+
+  special.click();
+
+  assert.equal(b.run('world.encounter.offer.mode'),'special-badge');
+  assert.equal(b.run('world.encounter.offer.stake'),80);
+  assert.equal(b.els.get('offerReview').hidden,false);
+  assert.equal(b.els.get('offerTarget').textContent,'10,000점');
+
+  const assets=b.els.get('offerAssets').textContent;
+
+  assert.ok(assets.includes('80크렌'));
+  assert.ok(assets.includes(name));
+
+  b.els.get('challengeBtn').click();
+
+  assert.equal(b.run('state.phase'),'ready');
+  assert.equal(b.run('state.terms.target'),10000);
+  assert.equal(b.run('state.terms.specialBadge'),badge);
+  assert.equal(b.els.get('wagerPlayer').textContent,'80 크렌');
+  assert.equal(b.els.get('wagerRival').textContent,name);
+
+  assert.equal(
+   b.els.get('rivalTableBadge').getAttribute('data-badge'),
+   badge
+  );
+ }
+});
+
+test('Valcaron unique challenge victory transfers the prize and displays its personal reward dialogue',()=>{
+ for(const {id,badge,name,line} of VALCARON_UNIQUE_CASES){
+  const b=valcaronUniqueBrowser();
+  const q=JSON.stringify(id);
+  const t=JSON.stringify(badge);
+
+  startValcaronUnique(b,id);
+
+  const before=b.run(`world.accounts[${q}].coins`);
+
+  b.run(`
+   state.scores={player:10100,ai:9900};
+   state.turns={player:8,ai:7};
+   state.side='ai';
+   state.phase='banked';
+   switchTurn();
+  `);
+
+  assert.equal(b.run('state.phase'),'done');
+  assert.equal(b.run('profile.coins'),200);
+  assert.equal(b.run(`world.accounts[${q}].coins`),before);
+
+  assert.equal(
+   b.run(`profile.tokens.filter(x=>x===${t}).length`),
+   1
+  );
+
+  assert.equal(
+   b.run(`world.accounts[${q}].tokens.includes(${t})`),
+   false
+  );
+
+  assert.notEqual(
+   b.run(`world.accounts[${q}].token`),
+   badge
+  );
+
+  assert.equal(b.run('state.receipt.amount'),0);
+  assert.equal(b.run('state.receipt.reward'),name+' 획득');
+  assert.equal(b.run('state.reaction.line'),line);
+
+  assert.equal(
+   b.els.get('reactionLine').textContent,
+   '“'+line+'”'
+  );
+
+  assert.equal(b.els.get('resultPanel').hidden,false);
+  assert.equal(b.run('profile.wins'),1);
+
+  b.run('finishSettlement("player")');
+
+  assert.equal(b.run('profile.wins'),1);
+  assert.equal(
+   b.run(`profile.tokens.filter(x=>x===${t}).length`),
+   1
+  );
+ }
+});
+
+test('Valcaron unique challenge defeat charges eighty Kren and preserves the NPC prize',()=>{
+ for(const {id,badge} of VALCARON_UNIQUE_CASES){
+  const b=valcaronUniqueBrowser();
+  const q=JSON.stringify(id);
+  const t=JSON.stringify(badge);
+
+  b.run('profile.coins=100');
+  startValcaronUnique(b,id);
+
+  const before=b.run(`world.accounts[${q}].coins`);
+
+  b.run('finishSettlement("ai")');
+
+  assert.equal(b.run('state.phase'),'done');
+  assert.equal(b.run('profile.coins'),20);
+  assert.equal(b.run('profile.losses'),1);
+  assert.equal(b.run('state.receipt.amount'),-80);
+  assert.equal(b.run(`world.accounts[${q}].coins`),before+80);
+  assert.equal(b.run(`world.accounts[${q}].token`),badge);
+
+  assert.equal(
+   b.run(`world.accounts[${q}].tokens.includes(${t})`),
+   true
+  );
+
+  assert.equal(
+   b.run(`profile.tokens.includes(${t})`),
+   false
+  );
+
+  assert.equal(
+   b.run(`World.tavernNpcs(world).includes(${q})`),
+   false
+  );
+
+  b.els.get('rollBtn').click();
+
+  b.run('World.rest(world,()=>.5);renderWorld()');
+
+  meetValcaronUnique(b,id);
+
+  assert.equal(
+   b.run('selectEncounterOffer("special-badge",80)'),
+   false
+  );
+
+  b.run('profile.coins=80;renderWorld()');
+
+  assert.equal(
+   b.run('selectEncounterOffer("special-badge",80)'),
+   true
+  );
+
+  assert.equal(b.run('openEncounter()'),true);
+  assert.equal(b.run('state.terms.target'),10000);
+  assert.equal(b.run('state.terms.specialBadge'),badge);
+ }
+});
+
+test('Valcaron active unique challenges survive refresh with locked prize and stake',()=>{
+ for(const {id,badge} of VALCARON_UNIQUE_CASES){
+  let b=valcaronUniqueBrowser();
+
+  startValcaronUnique(b,id);
+
+  const terms=b.run('JSON.stringify(state.terms)');
+
+  b=browser(b.storage);
+
+  assert.equal(b.run('state.phase'),'ready');
+  assert.equal(b.run('state.opponentId'),id);
+  assert.equal(b.run('JSON.stringify(state.terms)'),terms);
+  assert.equal(b.run('state.terms.specialBadge'),badge);
+  assert.equal(b.run('state.terms.stake'),80);
+  assert.equal(b.run('state.terms.target'),10000);
+  assert.equal(b.run('profile.coins'),200);
+
+  assert.equal(
+   b.els.get('rivalTableBadge').getAttribute('data-badge'),
+   badge
+  );
+ }
+});
+
+test('Valcaron acquired unique badges survive refresh and remove their challenge offers',()=>{
+ for(const {id,badge} of VALCARON_UNIQUE_CASES){
+  let b=valcaronUniqueBrowser();
+  const q=JSON.stringify(id);
+  const t=JSON.stringify(badge);
+
+  startValcaronUnique(b,id);
+
+  b.run('finishSettlement("player")');
+
+  b=browser(b.storage);
+
+  assert.equal(b.run('profile.coins'),200);
+  assert.equal(b.run('profile.wins'),1);
+
+  assert.equal(
+   b.run(`profile.tokens.filter(x=>x===${t}).length`),
+   1
+  );
+
+  assert.equal(
+   b.run(`world.accounts[${q}].tokens.includes(${t})`),
+   false
+  );
+
+  assert.notEqual(
+   b.run(`world.accounts[${q}].token`),
+   badge
+  );
+
+  b.run('World.rest(world,()=>.5);renderWorld()');
+
+  meetValcaronUnique(b,id);
+
+  assert.equal(
+   b.run(`availableOffers(${q}).some(o=>o.mode==='special-badge')`),
+   false
+  );
+
+  assert.equal(
+   b.run('selectEncounterOffer("special-badge",80)'),
+   false
+  );
+
+  assert.equal(
+   b.els.get('encounterOffers').children.some(
+    x=>x.children[1]?.textContent==='10,000점'
+   ),
+   false
+  );
+ }
+});
+
+test('Valcaron legacy browser saves introduce missing unique badges without resetting assets',()=>{
+ let b=valcaronUniqueBrowser();
+
+ const old=JSON.parse(
+  b.storage.get('ember-farkle-v3')
+ );
+
+ old.profile.coins=137;
+ old.profile.wins=12;
+
+ for(const {id,badge} of VALCARON_UNIQUE_CASES){
+  old.world.accounts[id].tokens=[];
+  old.world.accounts[id].token=null;
+  old.world.accounts[id].coins=173;
+
+  delete old.world.uniqueBadgeIntroduced[badge];
+ }
+
+ b.storage.set('ember-farkle-v3',JSON.stringify(old));
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('profile.coins'),137);
+ assert.equal(b.run('profile.wins'),12);
+ assert.equal(b.run('world.day'),old.world.day);
+ assert.equal(b.run('world.region'),'valcaron');
+
+ for(const {id,badge} of VALCARON_UNIQUE_CASES){
+  const q=JSON.stringify(id);
+  const t=JSON.stringify(badge);
+
+  assert.equal(b.run(`world.accounts[${q}].coins`),173);
+
+  assert.equal(
+   b.run(`world.accounts[${q}].tokens.filter(x=>x===${t}).length`),
+   1
+  );
+
+  assert.equal(b.run(`world.accounts[${q}].token`),badge);
+
+  assert.equal(
+   b.run(`world.uniqueBadgeIntroduced[${t}]`),
+   true
+  );
+ }
+
+ b=browser(b.storage);
+
+ for(const {id,badge} of VALCARON_UNIQUE_CASES){
+  const q=JSON.stringify(id);
+  const t=JSON.stringify(badge);
+
+  assert.equal(
+   b.run(`world.accounts[${q}].tokens.filter(x=>x===${t}).length`),
+   1
+  );
+ }
 });

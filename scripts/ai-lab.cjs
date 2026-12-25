@@ -8,13 +8,21 @@ function battle(a,b,{seed=1,target=2500,decks=null,badges=[null,null]}={}){
  const allDecks=decks||[fallback,fallback],scores={player:0,ai:0},turns={player:0,ai:0};
  const used=[false,false],armed=[null,null],streams=[rng(seed),rng(seed^0x9e3779b9)];
  const metrics=agents.map(()=>({turns:0,busts:0,rolls:0,points:0,badgeUses:0}));
+
+ // Resolve passive badge suppression before the match.
+ const effectiveBadges=badges.map((id,i)=>
+  R.TOKENS[badges[1-i]]?.suppressOpponent
+   ?null
+   :id
+ );
+
  for(let i=0;i<2;i++){
-  const startPoints=R.TOKENS[badges[i]]?.startPoints||0;
+  const startPoints=R.TOKENS[effectiveBadges[i]]?.startPoints||0;
   scores[sides[i]]+=startPoints;
  }
  for(let round=0;round<160;round++){
   for(let i=0;i<2;i++){
-   const side=sides[i],other=sides[1-i],n=agents[i],deck=allDecks[i],m=metrics[i],rand=streams[i],badge=badges[i];
+   const side=sides[i],other=sides[1-i],n=agents[i],deck=allDecks[i],m=metrics[i],rand=streams[i],badge=effectiveBadges[i];
    let points=0,types=deck,dice=null,ended=false;
    const ctx=()=>({dice,deck,points,mine:scores[side],theirs:scores[other],target,
     reply:i===1,badge,used:used[i],armed:armed[i]});
@@ -47,6 +55,30 @@ function battle(a,b,{seed=1,target=2500,decks=null,badges=[null,null]}={}){
      dice[action.index]={...d,value:next};
      continue;
     }
+
+    // Valcaron unique badge: rod
+    if(action.action==='convert-all'){
+     if(used[i]||!R.TOKENS[badge]?.convertAll){
+      throw Error('Invalid AI convert-all: '+badge);
+     }
+
+     const converted=R.convertDice(dice,badge);
+
+     const changed=converted.some(
+      (d,j)=>d.value!==dice[j].value
+     );
+
+     if(!changed){
+      throw Error('AI convert-all changed no dice: '+badge);
+     }
+
+     used[i]=true;
+     m.badgeUses++;
+
+     dice=converted;
+     continue;
+    }
+
 
     if(action.action==='flip-all'){
      if(used[i]||!R.TOKENS[badge]?.flipAll){

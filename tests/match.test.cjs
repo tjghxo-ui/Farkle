@@ -1,6 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const C=require('../dist/core.js');
+const R=require('../dist/rules.js');
 const badges={retry:{kind:'general'},dawn:{kind:'general'},unique:{kind:'unique'}};
 function accounts(){return [
  {coins:100,owned:{bone:6,ember:2,jade:1},deck:['bone','bone','bone','ember','ember','jade'],tokens:['retry','retry'],token:'retry'},
@@ -98,4 +99,188 @@ test('special badge challenge requires unique NPC prize and authorized maximum; 
  assert.throws(()=>C.makeTerms(p,r,'special-badge',10,badges,false,offer),/판돈/);
  p.coins=29;assert.throws(()=>C.makeTerms(p,r,'special-badge',30,badges,false,offer),/판돈/);
  p.coins=100;p.tokens.push('unique');assert.throws(()=>C.makeTerms(p,r,'special-badge',30,badges,false,offer),/특수 징표/);
+});
+
+// Valcaron unique badge challenges
+
+test('Valcaron cash and unique badge challenges use distinct targets',()=>{
+ assert.equal(C.targetFor('cash',80),5000);
+ assert.equal(C.targetFor('special-badge',80),10000);
+});
+
+test('Valcaron unique challenges force the actual prize badge to be equipped',()=>{
+ for(const id of ['rod','libra']){
+  const [p,r]=accounts();
+  r.tokens.push(id);
+  r.token='dawn';
+
+  const offer={badge:id,stake:80};
+  const terms=C.makeTerms(
+   p,r,'special-badge',80,R.TOKENS,false,offer
+  );
+
+  assert.equal(terms.mode,'special-badge');
+  assert.equal(terms.stake,80);
+  assert.equal(terms.target,10000);
+  assert.equal(terms.specialBadge,id);
+  assert.equal(terms.badges.ai,id);
+  assert.equal(r.token,'dawn');
+ }
+});
+
+test('Valcaron unique challenge victory transfers only the prize and preserves both wallets',()=>{
+ for(const id of ['rod','libra']){
+  const [p,r]=accounts();
+  r.tokens.push(id);
+  r.token=id;
+  r.coins=0;
+
+  const terms=C.makeTerms(
+   p,r,'special-badge',80,R.TOKENS,false,
+   {badge:id,stake:80}
+  );
+
+  const result=C.settle(p,r,terms,'player');
+
+  assert.equal(p.coins,100);
+  assert.equal(r.coins,0);
+  assert.deepEqual(result,{coins:0,dice:[],badges:[id]});
+  assert.equal(p.tokens.filter(t=>t===id).length,1);
+  assert.equal(r.tokens.includes(id),false);
+  assert.equal(r.token,null);
+  assert.ok(r.tokens.includes('dawn'));
+  assert.equal(p.token,'retry');
+ }
+});
+
+test('Valcaron unique challenge defeat costs exactly 80 Kren and permits a later retry',()=>{
+ for(const id of ['rod','libra']){
+  const [p,r]=accounts();
+  r.tokens.push(id);
+  r.token=id;
+
+  const offer={badge:id,stake:80};
+  const terms=C.makeTerms(
+   p,r,'special-badge',80,R.TOKENS,false,offer
+  );
+
+  const result=C.settle(p,r,terms,'ai');
+
+  assert.deepEqual(result,{coins:80,dice:[],badges:[]});
+  assert.equal(p.coins,20);
+  assert.equal(r.coins,180);
+  assert.equal(p.tokens.includes(id),false);
+  assert.equal(r.tokens.filter(t=>t===id).length,1);
+  assert.equal(r.token,id);
+
+  assert.throws(
+   ()=>C.makeTerms(p,r,'special-badge',80,R.TOKENS,false,offer),
+   /판돈/
+  );
+
+  p.coins=80;
+
+  const retry=C.makeTerms(
+   p,r,'special-badge',80,R.TOKENS,false,offer
+  );
+
+  assert.equal(retry.target,10000);
+  assert.equal(retry.specialBadge,id);
+ }
+});
+
+test('Valcaron unique challenges reject missing authorization, incorrect stakes and insufficient funds',()=>{
+ for(const id of ['rod','libra']){
+  const [p,r]=accounts();
+  r.tokens.push(id);
+  const offer={badge:id,stake:80};
+
+  assert.throws(
+   ()=>C.makeTerms(p,r,'special-badge',80,R.TOKENS),
+   /특수 징표/
+  );
+
+  for(const stake of [0,60,79,100]){
+   assert.throws(
+    ()=>C.makeTerms(p,r,'special-badge',stake,R.TOKENS,false,offer),
+    /판돈/
+   );
+  }
+
+  p.coins=79;
+  assert.throws(
+   ()=>C.makeTerms(p,r,'special-badge',80,R.TOKENS,false,offer),
+   /판돈/
+  );
+
+  p.coins=80;
+  assert.equal(
+   C.makeTerms(p,r,'special-badge',80,R.TOKENS,false,offer).stake,
+   80
+  );
+ }
+});
+
+test('Valcaron unique prizes cannot be acquired or settled twice',()=>{
+ for(const id of ['rod','libra']){
+  const [p,r]=accounts();
+  r.tokens.push(id);
+  r.token=id;
+  const offer={badge:id,stake:80};
+
+  const terms=C.makeTerms(
+   p,r,'special-badge',80,R.TOKENS,false,offer
+  );
+
+  C.settle(p,r,terms,'player');
+
+  const snapshot=JSON.stringify([p,r]);
+
+  assert.throws(
+   ()=>C.settle(p,r,terms,'player'),
+   /특수 징표/
+  );
+
+  assert.throws(
+   ()=>C.makeTerms(p,r,'special-badge',80,R.TOKENS,false,offer),
+   /특수 징표/
+  );
+
+  assert.equal(JSON.stringify([p,r]),snapshot);
+
+  // Even an inconsistent NPC inventory cannot authorize
+  // a second copy of an already owned unique badge.
+  r.tokens.push(id);
+
+  assert.throws(
+   ()=>C.makeTerms(p,r,'special-badge',80,R.TOKENS,false,offer),
+   /특수 징표/
+  );
+
+  assert.equal(p.tokens.filter(t=>t===id).length,1);
+ }
+});
+
+test('neither Valcaron unique badge can be staked in an ordinary badge wager',()=>{
+ for(const id of ['rod','libra']){
+  for(const side of [0,1]){
+   const pair=accounts();
+   const [p,r]=pair;
+
+   pair[side].tokens.push(id);
+   pair[side].token=id;
+
+   assert.throws(
+    ()=>C.makeTerms(p,r,'badge',0,R.TOKENS),
+    /일반 징표/
+   );
+
+   pair[side].token=side===0?'retry':'dawn';
+
+   const terms=C.makeTerms(p,r,'badge',0,R.TOKENS);
+   assert.equal(terms.target,5000);
+   assert.equal(terms.badges.player,'retry');
+   assert.equal(terms.badges.ai,'dawn');
+  }
+ }
 });

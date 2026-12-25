@@ -199,6 +199,78 @@
   if(won(c,bestBank.total))return bestBank;
   const token=R.TOKENS[c.badge];
 
+  // Valcaron unique badge: rod
+  if(token?.convertAll&&!c.used){
+   const converted=R.convertDice(c.dice,c.badge);
+   const changed=converted.some(
+    (d,i)=>d.value!==c.dice[i].value
+   );
+
+   if(changed){
+    const alts=R.legalChoices(converted,c.badge);
+
+    if(alts.length){
+     const next={...c,dice:converted,used:true};
+     const nextBank=buildBank(next,level,alts[0]);
+
+     // Secure a winning final reply.
+     if(won(next,nextBank.total)){
+      return {action:'convert-all'};
+     }
+
+     if(level<=3){
+      const gain=alts[0].score-best.score;
+      const cost=level<=2?100:50;
+
+      if(gain>cost){
+       return {action:'convert-all'};
+      }
+     }else{
+      // Compare banking and continuing with either roll.
+      const value=(ctx,list)=>{
+       let result=-Infinity;
+
+       for(const choice of list){
+        const bank=buildBank(ctx,level,choice);
+        const types=remaining(
+         ctx.dice,choice,ctx.deck
+        );
+
+        if(!mustContinue(ctx,bank.total)){
+         result=Math.max(
+          result,
+          contextValue(
+           ctx,level,bank.points,bank.extra
+          )
+         );
+        }
+
+        result=Math.max(
+         result,
+         estimate(
+          n,ctx,level,types,bank.points,false,false
+         )
+        );
+       }
+
+       return result;
+      };
+
+      const oldValue=value(
+       {...c,used:true},choices
+      );
+      const newValue=value(next,alts);
+
+      if(newValue>oldValue+60){
+       return {action:'convert-all'};
+      }
+     }
+    }
+   }
+  }
+
+
+
   if((c.badge==='compass'||token?.set||token?.shift)&&!c.used){
    let index=-1,improvement=level<=2?100:50;
 

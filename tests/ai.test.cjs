@@ -378,3 +378,328 @@ test('trinity remains passive throughout headless matches',()=>{
   assert.equal(a.scores.ai,a.metrics[1].points);
  }
 });
+
+// Valcaron unique badge AI: rod
+
+test('rod AI recognizes a large scoring improvement',()=>{
+ const c=context([2,3,5,6,6],{
+  badge:'rod',
+  target:10000
+ });
+
+ for(let level=1;level<=5;level++){
+  const a=AI.decide(npc(level),c);
+
+  assert.equal(a.action,'convert-all',
+   'skill '+level);
+ }
+});
+
+test('lower skill rod AI avoids reducing immediate score',()=>{
+ const c=context([1,1,1,4],{
+  badge:'rod'
+ });
+
+ for(let level=1;level<=3;level++){
+  const a=AI.decide(npc(level),c);
+
+  assert.ok(['bank','roll'].includes(a.action));
+ }
+});
+
+test('rod AI never converts a scoring roll into a bust',()=>{
+ const c=context([1,4],{
+  badge:'rod',
+  points:700
+ });
+
+ for(let level=1;level<=5;level++){
+  const a=AI.decide(npc(level),c);
+
+  assert.ok(['bank','roll'].includes(a.action));
+ }
+});
+
+test('rod AI does not activate without convertible dice',()=>{
+ const c=context([4,5,6],{
+  badge:'rod'
+ });
+
+ for(let level=1;level<=5;level++){
+  const a=AI.decide(npc(level),c);
+
+  assert.ok(['bank','roll'].includes(a.action));
+ }
+});
+
+test('rod AI cannot reuse a consumed badge',()=>{
+ const c=context([2,3,5,6,6],{
+  badge:'rod',
+  used:true
+ });
+
+ for(let level=1;level<=5;level++){
+  const a=AI.decide(npc(level),c);
+
+  assert.ok(['bank','roll'].includes(a.action));
+ }
+});
+
+test('rod AI cannot rescue an already busted roll',()=>{
+ const c=context([2,3,6],{
+  badge:'rod',
+  points:700
+ });
+
+ for(let level=1;level<=5;level++){
+  assert.equal(AI.decide(npc(level),c),null);
+ }
+});
+
+test('rod AI preserves its badge when the current reply wins',()=>{
+ const c=context([1,2,3,5],{
+  badge:'rod',
+  mine:2450,
+  theirs:2500,
+  reply:true
+ });
+
+ for(let level=1;level<=5;level++){
+  const a=AI.decide(npc(level),c);
+
+  assert.equal(a.action,'bank');
+  assert.equal(a.total,2600);
+ }
+});
+
+test('rod AI prioritizes conversion that secures a winning reply',()=>{
+ const c=context([1,2,3,5],{
+  badge:'rod',
+  mine:2000,
+  theirs:2500,
+  reply:true
+ });
+
+ const converted=R.convertDice(c.dice,'rod');
+
+ for(let level=1;level<=5;level++){
+  const a=AI.decide(npc(level),c);
+
+  assert.equal(a.action,'convert-all');
+
+  const after=AI.decide(npc(level),{
+   ...c,
+   dice:converted,
+   used:true
+  });
+
+  assert.equal(after.action,'bank');
+  assert.equal(after.score,650);
+  assert.equal(after.total,2650);
+ }
+});
+
+test('AI cannot convert when the effective badge is suppressed',()=>{
+ const c=context([2,3,5,6,6],{
+  badge:null
+ });
+
+ for(let level=1;level<=5;level++){
+  const a=AI.decide(npc(level),c);
+
+  assert.ok(['bank','roll'].includes(a.action));
+  assert.equal(AI.beforeTurn(npc(level),c),false);
+ }
+});
+
+test('rod AI is deterministic and never mutates actual dice',()=>{
+ const c=context([2,3,5,6,6],{
+  badge:'rod',
+  target:10000,
+  dice:[
+   {type:'marble',value:2},
+   {type:'marble',value:3},
+   {type:'bone',value:5},
+   {type:'lapis',value:6},
+   {type:'lapis',value:6}
+  ]
+ });
+
+ const before=JSON.stringify(c);
+ const random=Math.random;
+
+ try{
+  Math.random=()=>{
+   throw Error('Decision policy must not sample RNG');
+  };
+
+  for(let level=1;level<=5;level++){
+   const n=npc(level,'calculated');
+   const a=AI.decide(n,c);
+
+   assert.deepEqual(a,AI.decide(n,c));
+   assert.equal(JSON.stringify(c),before);
+  }
+ }finally{
+  Math.random=random;
+ }
+
+ assert.equal(JSON.stringify(c),before);
+});
+
+// Valcaron unique badge headless battle tests
+
+test('rod completes deterministic headless matches',()=>{
+ for(let seed=1;seed<=10;seed++){
+  const opts={
+   seed,
+   target:10000,
+   badges:['rod','rod']
+  };
+
+  const a=Lab.battle(npc(3),npc(5),opts);
+
+  assert.equal(a.timeout,false);
+  assert.equal(a.turns.player,a.turns.ai);
+  assert.ok(Math.max(a.scores.player,a.scores.ai)>=10000);
+  assert.ok(a.metrics.every(m=>m.badgeUses<=1));
+
+  assert.deepEqual(a,Lab.battle(npc(3),npc(5),opts));
+ }
+});
+
+test('rod is actually used with Gaston marble dice',()=>{
+ let uses=[0,0];
+ const marble=Array(6).fill('marble');
+
+ for(let seed=1;seed<=20;seed++){
+  const a=Lab.battle(
+   npc(5,'calculated'),
+   npc(5,'calculated'),
+   {
+    seed,
+    target:10000,
+    decks:[marble,marble],
+    badges:['rod','rod']
+   }
+  );
+
+  assert.equal(a.timeout,false);
+
+  for(let i=0;i<2;i++){
+   assert.ok(a.metrics[i].badgeUses<=1);
+   uses[i]+=a.metrics[i].badgeUses;
+  }
+ }
+
+ assert.ok(uses.every(n=>n>0));
+});
+
+test('libra suppresses rod on either side',()=>{
+ for(const badges of [
+  ['libra','rod'],
+  ['rod','libra']
+ ]){
+  for(let seed=1;seed<=10;seed++){
+   const opts={seed,target:10000,badges};
+
+   const a=Lab.battle(npc(5),npc(5),opts);
+   const baseline=Lab.battle(npc(5),npc(5),{
+    ...opts,
+    badges:[null,null]
+   });
+
+   assert.equal(a.timeout,false);
+   assert.ok(a.metrics.every(m=>m.badgeUses===0));
+   assert.deepEqual(a,baseline);
+  }
+ }
+});
+
+test('libra suppresses all other badge effects',()=>{
+ for(const badge of Object.keys(R.TOKENS)){
+  if(badge==='libra')continue;
+
+  for(const badges of [
+   ['libra',badge],
+   [badge,'libra']
+  ]){
+   const opts={
+    seed:2026,
+    target:10000,
+    badges
+   };
+
+   const a=Lab.battle(npc(3),npc(5),opts);
+   const baseline=Lab.battle(npc(3),npc(5),{
+    ...opts,
+    badges:[null,null]
+   });
+
+   assert.equal(a.timeout,false,badge);
+   assert.deepEqual(a,baseline,badge);
+  }
+ }
+});
+
+test('two libra badges suppress each other',()=>{
+ for(let seed=1;seed<=10;seed++){
+  const opts={
+   seed,
+   target:10000,
+   badges:['libra','libra']
+  };
+
+  const a=Lab.battle(npc(4),npc(5),opts);
+  const baseline=Lab.battle(npc(4),npc(5),{
+   ...opts,
+   badges:[null,null]
+  });
+
+  assert.equal(a.timeout,false);
+  assert.deepEqual(a,baseline);
+ }
+});
+
+test('libra preserves weighted dice on both sides',()=>{
+ const marble=Array(6).fill('marble');
+
+ const eloise=[
+  'balance','balance',
+  'engraved','engraved',
+  'lapis','lapis'
+ ];
+
+ for(let seed=1;seed<=10;seed++){
+  for(const decks of [
+   [marble,eloise],
+   [eloise,marble]
+  ]){
+   const badges=decks[0]===marble
+    ?['rod','libra']
+    :['libra','rod'];
+
+   const opts={
+    seed,
+    target:10000,
+    decks,
+    badges
+   };
+
+   const a=Lab.battle(
+    npc(5,'calculated'),
+    npc(4,'calculated'),
+    opts
+   );
+
+   const baseline=Lab.battle(
+    npc(5,'calculated'),
+    npc(4,'calculated'),
+    {...opts,badges:[null,null]}
+   );
+
+   assert.equal(a.timeout,false);
+   assert.deepEqual(a,baseline);
+  }
+ }
+});

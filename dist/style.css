@@ -1393,3 +1393,96 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavio
  z-index:-1;
  pointer-events:none;
 }
+
+/* Suppressed badges */
+.table-badge[data-state="suppressed"] {
+ filter: grayscale(1) brightness(.65);
+ opacity: .65;
+}
+/* Suppressed badges */
+.table-badge[data-state="suppressed"] {
+ filter: grayscale(1) brightness(.65);
+ opacity: .65;
+}
+
+/* Valcaron unique badge artwork */
+
+[data-badge="rod"]{
+ --badge-image:url("assets/badges/rod.webp");
+}
+
+[data-badge="libra"]{
+ --badge-image:url("assets/badges/libra.webp");
+}
+
+/* Temporary unique badge fallback */
+
+:is(.table-badge,.badge-art):is(
+ [data-badge="rod"],
+ [data-badge="libra"]
+){
+ position:relative;
+ isolation:isolate;
+}
+
+.table-badge:is(
+ [data-badge="rod"],
+ [data-badge="libra"]
+){
+ position:absolute;
+}
+
+/* Gaston's ivory-colored sculpture */
+
+:is(.table-badge,.badge-art)[data-badge="rod"]::before{
+ content:"";
+ position:absolute;
+ inset:9% 32%;
+ border-radius:45% 45% 20% 20%;
+ border:1px solid #a39276;
+ background:linear-gradient(
+  100deg,
+  #9e8e72,
+  #e9dfcb 32%,
+  #d6c6a8 65%,
+  #97866b
+ );
+ box-shadow:
+  inset 2px 1px 3px #fff7df80,
+  2px 3px 4px #0008;
+ transform:rotate(17deg);
+ z-index:-2;
+ pointer-events:none;
+}
+
+/* Eloise's golden scales */
+
+:is(.table-badge,.badge-art)[data-badge="libra"]::before{
+ content:"⚖";
+ position:absolute;
+ inset:0;
+ display:grid;
+ place-items:center;
+ color:#e0bd75;
+ font:normal clamp(24px,4vh,40px)/1 Georgia,serif;
+ text-shadow:
+  0 1px #8c6634,
+  0 2px #70502b,
+  2px 3px 4px #0009;
+ z-index:-2;
+ pointer-events:none;
+}
+
+/* Final artwork layer */
+
+:is(.table-badge,.badge-art):is(
+ [data-badge="rod"],
+ [data-badge="libra"]
+)::after{
+ content:"";
+ position:absolute;
+ inset:0;
+ background:var(--badge-image) center/contain no-repeat;
+ z-index:-1;
+ pointer-events:none;
+}

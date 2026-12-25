@@ -16,10 +16,11 @@ const VALCARON={
   lost:'자네에게도 예술적 재능이 있나 보군.',
   away:'오랜만이군! 어디 아름다운 것이라도 보고 왔나?',
   drink:['포도주라! 아름다운 선택이군.','좋아. 영감이 조금 더 필요했거든.'],
-  wagers:{
-   cash:'좋네. 제대로 된 승부를 해 보세.',
-   dice:'흠, 제법 아름다운 주사위군.',
-   badge:'좋아. 걸작은 쉽게 얻는 것이 아니지.'
+ wagers:{
+    cash:'좋네. 제대로 된 승부를 해 보세.',
+    dice:'흠, 제법 아름다운 주사위군.',
+    badge:'좋아. 걸작은 쉽게 얻는 것이 아니지.',
+    unique:'허허! 자네도 내 걸작에 반한 모양이군. 만 점까지 가 보세!'
   },
   reactions:{
    aiBig:'아름답군!',
@@ -184,11 +185,13 @@ const VALCARON={
   lost:'이번에는 조금 더 잘해 볼게요.',
   away:'오랜만이에요. 반갑습니다.',
   drink:['사과주인가요? 감사합니다.','좋아요. 한 판 더 하죠.'],
+
   wagers:{
    cash:'좋습니다. 해보죠.',
    dice:'정교하게 만든 주사위네요.',
    badge:'좋아요. 소중히 다루겠습니다.'
   },
+
   reactions:{
    aiBig:'오, 잘 나왔네요.',
    aiBust:'손이 미끄러졌네요.',
@@ -217,10 +220,11 @@ const VALCARON={
   lost:'지난번에는 제가 한 수 배웠지요.',
   away:'오랜만이군요. 좋은 주사위를 구하셨나요?',
   drink:['좋은 포도주군요. 감사합니다.','그럼 한 판 더 하도록 하지요.'],
-  wagers:{
-   cash:'좋습니다. 실력을 겨뤄 보지요.',
-   dice:'주사위의 상태가 훌륭하군요.',
-   badge:'좋습니다. 정당한 승부를 하지요.'
+   wagers:{
+    cash:'좋습니다. 실력을 겨뤄 보지요.',
+    dice:'주사위의 상태가 훌륭하군요.',
+    badge:'좋습니다. 정당한 승부를 하지요.',
+    unique:'이 징표를 원하시는군요. 좋습니다. 만 점까지 실력을 겨뤄 보지요.'
   },
   reactions:{
    aiBig:'좋은 조합이군요.',
@@ -474,6 +478,8 @@ const VALCARON={
  // Only use prize dialogue for the actual transfer of a designated unique badge.
  function uniquePrizeLine(id,badge,seed){
   if(W.ALL_NPCS[id]?.specialBadge!==badge)return null;
+  if(id==='gaston'&&badge==='rod')return '주사위를 굴릴 때만 사용하게나. 허허!';
+  if(id==='eloise'&&badge==='libra')return '어느 쪽으로 기울게 할지는 이제 그대의 몫이지요.';
   if(id==='edmund')return '별거 아니지만, 가져가게.';
   if(id==='raul')return '잘 간직하게. 그건 나를 한 번도 배신한 적 없는 나침반이라네.';
   if(id==='beggar')return '자네에게 잘 어울리겠군. 가져가게.';
@@ -725,7 +731,8 @@ const VALCARON={
  function wagerReply(w,id,player,offer,offers){
   if(VALCARON[id]){
    const lines=VALCARON[id].wagers;
-   return lines[offer.mode]||lines.cash;
+   const mode=offer.mode==='special-badge'?'unique':offer.mode;
+   return lines[mode]||lines.cash;
   }
     if(W.HAAR_NPCS[id]){
    if(id==='hagen'&&offer.mode==='cash'&&offer.stake>=40)return '그 돈, 잃어도 울지 마라.';

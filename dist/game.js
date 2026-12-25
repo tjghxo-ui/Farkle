@@ -180,7 +180,7 @@ const CONCERNED_EVENTS=new Set(['aiBust','playerBig','playerHot','playerLead','p
 function flavorSeed(){return [world.region,state.sceneDay,state.sceneSlot,npcId(),state.turns.player,state.turns.ai,state.round].join('|');}
 function maybeSmallTalk(){
  if(state.side!=='ai'||state.phase!=='ai-ready'||state.reaction)return false;
- const talk=Dialogue.smallTalk(npcId(),state.chatterUsed,flavorSeed(),{region:world.region,badge:equippedBadge('ai'),playerBadge:equippedBadge('player'),turn:state.turns.ai,lastTurn:state.lastChatterTurn});if(!talk)return false;
+ const talk=Dialogue.smallTalk(npcId(),state.chatterUsed,flavorSeed(),{region:world.region,badge:rawEquippedBadge('ai'),playerBadge:rawEquippedBadge('player'),turn:state.turns.ai,lastTurn:state.lastChatterTurn});if(!talk)return false;
  state.chatterUsed=state.chatterUsed.filter(index=>index!==talk.index);state.chatterUsed.push(talk.index);state.lastChatterTurn=state.turns.ai;state.reaction={event:'chatter',line:talk.line,mood:'neutral'};return true;
 }
 function react(event){
@@ -333,7 +333,30 @@ function offerAssets(id,offer){
  return offer.stake?'각자 '+offer.stake+'크렌':'판돈 없음 · 승리하면 5크렌';
 }
 function target(){return state.terms?.target||Core.targetFor('cash',0);}
-function equippedBadge(side){return state.terms&&state.phase!=='lobby'&&state.phase!=='done'?state.terms.badges[side]:(side==='player'?profile.token:profile.rival.token);}
+
+function rawEquippedBadge(side){
+ return state.terms&&state.phase!=='lobby'&&state.phase!=='done'
+  ?state.terms.badges[side]
+  :(side==='player'?profile.token:profile.rival.token);
+}
+
+function badgeSuppressed(side){
+ if(!state.terms||
+    state.phase==='lobby'||
+    state.phase==='done'){
+  return false;
+ }
+
+ const own=rawEquippedBadge(side);
+ const opponent=rawEquippedBadge(Core.other(side));
+
+ return !!own&&!!TOKENS[opponent]?.suppressOpponent;
+}
+
+function equippedBadge(side){
+ return badgeSuppressed(side)?null:rawEquippedBadge(side);
+}
+
 
 let audio;
 // A short dry contact transient: filtered noise plus rapidly damped, inharmonic
@@ -446,9 +469,18 @@ function canUsePlayerBadge(){
     state.tokenUsed.player||state.side!=='player'){
   return false;
  }
+
  if(id==='amplify'){
   return state.phase==='ready';
  }
+
+ if(token.convertAll){
+  return canSelect()&&state.dice.some(
+   d=>token.convertAll.faces.includes(d.value)&&
+      d.value!==token.convertAll.to
+  );
+ }
+
  if(token.shift){
   if(!canSelect()||state.selection.size!==1)return false;
 
@@ -466,22 +498,64 @@ function canUsePlayerBadge(){
    ?canPickDice()&&state.selection.size===badgeSelectionCount(id)
    :['ready','choosing'].includes(state.phase);
 }
+
 function renderTableBadge(side){
- const id=equippedBadge(side),token=TOKENS[id],player=side==='player',el=$(player?'playerTableBadge':'rivalTableBadge');
- el.hidden=!token||state.phase==='done'||state.phase==='lobby';
+ const id=rawEquippedBadge(side);
+ const token=TOKENS[id];
+ const player=side==='player';
+ const el=$(player?'playerTableBadge':'rivalTableBadge');
+ const suppressed=badgeSuppressed(side);
+
+ el.hidden=!token||
+  state.phase==='done'||
+  state.phase==='lobby';
+
  el.setAttribute('data-badge',id||'');
- const used=state.tokenUsed[side],armed=state.armed[side];
- el.setAttribute('data-state',armed?'armed':used?'used':'ready');
+
+ const used=state.tokenUsed[side];
+ const armed=state.armed[side];
+
+ el.setAttribute(
+  'data-state',
+  suppressed?'suppressed':
+  armed?'armed':
+  used?'used':'ready'
+ );
+
  const available=player&&canUsePlayerBadge();
+
  if(player){
-  const control=$('tokenBtn');control.disabled=!available;
-  control.textContent=token?.passive?'상시 적용':token?'징표 사용':'징표 없음';
+  const control=$('tokenBtn');
+
+  control.disabled=!available;
+
+  control.textContent=
+   suppressed?'효과 무효화':
+   token?.passive?'상시 적용':
+   token?'징표 사용':'징표 없음';
  }
- const status=token?.passive?'상시 적용':armed?'활성화됨':used?'사용 완료':player?(available?'미사용 · Q로 사용':'미사용 · 아직 사용할 수 없음'):'미사용';
- const label=token?(player?'나의 징표: ':rivalName()+'의 징표: ')+token.name+' · '+status+' · '+token.desc:'징표 없음';
- el.title=label;el.setAttribute('aria-label',label);
+
+ const status=
+  suppressed?'천칭자리의 징표에 의해 무효화':
+  token?.passive?'상시 적용':
+  armed?'활성화됨':
+  used?'사용 완료':
+  player
+   ?(available?'미사용 · Q로 사용':
+     '미사용 · 아직 사용할 수 없음')
+   :'미사용';
+
+ const label=token
+  ?(player?'나의 징표: ':rivalName()+'의 징표: ')+
+    token.name+' · '+status+' · '+token.desc
+  :'징표 없음';
+
+ el.title=label;
+ el.setAttribute('aria-label',label);
+
  if(player)$('tokenBtn').title=label;
 }
+
 function renderLoadout(){
  const l=$('loadoutDice');l.replaceChildren();
  profile.deck.forEach((t,i)=>{let w=document.createElement('div');w.className='equip-preview';w.append(cubeNode(t,[1,5,3,4,5,6][i]));let s=document.createElement('span');s.textContent=TYPES[t].name;w.append(s);l.append(w)});
@@ -551,9 +625,25 @@ function startMatch(){
  try{terms=Core.makeTerms(profile,world.accounts[id],mode,stake,TOKENS,false,World.specialOffer(world,id,profile));World.start(world)}
  catch(e){worldMessage(e.message,'bad');renderWorld();return false;}
  state={...newState(state.match+1),phase:'ready',terms,opponentId:id,sceneSlot:encounter.slot,sceneDay:encounter.day,scenePlace:World.encounterPlace(encounter)};
+
+ // Badge suppression
+ for(const side of ['player','ai']){
+  if(badgeSuppressed(side)){
+   const id=rawEquippedBadge(side);
+
+   log(
+    (side==='player'?'나':rivalName())+
+    ' · '+TOKENS[id].name+
+    ' 효과 무효화',
+    'bad'
+   );
+  }
+ }
+
+ 
  // Starting score bonuses
  for(const side of ['player','ai']){
-  const badge=TOKENS[terms.badges[side]];
+  const badge=TOKENS[equippedBadge(side)];
   if(badge?.startPoints){
    state.scores[side]+=badge.startPoints;
    log(
@@ -742,6 +832,61 @@ function flipAllDice(){
  notice('모든 주사위가 뒤집힌다.');redraw();for(const el of $('diceArea').children)el.classList.add('compass-turn');sound('clack');
  later(resolveRoll,350);return true;
 }
+
+function convertAllDice(){
+ const side=state.side;
+ const id=equippedBadge(side);
+ const token=TOKENS[id];
+
+ if(!token?.convertAll||
+    state.tokenUsed[side]||
+    !['choosing','ai-choice'].includes(state.phase)||
+    !state.dice.length){
+  return false;
+ }
+
+ const converted=FarkleRules.convertDice(state.dice,id);
+
+ const changed=converted
+  .map((d,i)=>d.value!==state.dice[i].value?i:-1)
+  .filter(i=>i>=0);
+
+ if(!changed.length)return false;
+
+ state.tokenUsed[side]=true;
+
+ log(
+  (side==='player'?'나':rivalName())+
+  ' · '+token.name+' 사용',
+  'good'
+ );
+
+ state.phase='rolling';
+ state.selection.clear();
+ state.pendingDice=converted;
+
+ rollVisual={
+  stage:'flip',
+  dice:state.dice,
+  only:changed
+ };
+
+ notice('주사위의 눈이 바뀐다.');
+ redraw();
+
+ [...$('diceArea').children].forEach((el,i)=>{
+  if(changed.includes(i)){
+   el.classList.add('compass-turn');
+  }
+ });
+
+ sound('clack');
+ later(resolveRoll,350);
+
+ return true;
+}
+
+
 function flipCompass(index){
  const side=state.side;
  const id=equippedBadge(side);
@@ -784,8 +929,11 @@ function flipCompass(index){
 function aiChoose(){
  if(state.phase!=='ai-choice')return;
  const decision=AI.decide(npc(),aiContext());if(!decision)return;
+
+ if(decision.action==='convert-all')return convertAllDice();
  if(decision.action==='flip-all')return flipAllDice();
  if(decision.action==='flip')return flipCompass(decision.index);
+
  if(decision.action==='reroll'){
   state.tokenUsed.ai=true;log(rivalName()+' · '+TOKENS[equippedBadge('ai')].name+' 사용','good');return roll(null,decision.indexes??decision.index);
  }
@@ -875,11 +1023,18 @@ $('autoBtn').onclick=()=>{
  if(best){state.selection=new Set(best.indexes);sound('select');redraw()}
 };
 $('bankBtn').onclick=()=>{if(waitingForBustChoice())return finalizeBust();if(!canSelect())return;let x=commitSelection();if(x)bank()};
+
 $('tokenBtn').onclick=()=>{
  if(modalType||!canUsePlayerBadge())return;
  let token=equippedBadge('player');
 
+ if(TOKENS[token]?.convertAll){
+  convertAllDice();
+  return;
+ }
+
  if(TOKENS[token]?.flipAll){
+
   flipAllDice();
   return;
  }

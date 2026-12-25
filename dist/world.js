@@ -90,14 +90,17 @@
  for(const [id,n] of Object.entries(HAAR_NPCS))n.portrait='assets/characters/'+id+'.webp';
  
 const VALCARON_NPCS={
+  
   gaston:{
-    name:'가스통',role:'조각가',
-    coins:480,min:20,max:80,
-    extra:[],badges:[],
-    preferredDrinks:['wine'],
-    weight:[2,2,3,5,5],
-    style:'calculated',skill:5
+      name:'가스통',role:'조각가',
+      coins:480,min:20,max:80,
+      extra:[],badges:['rod'],
+      specialBadge:'rod',
+      preferredDrinks:['wine'],
+      weight:[2,2,3,5,5],
+      style:'calculated',skill:5
   },
+
   paul:{
     name:'폴 뱅상',role:'화가',
     coins:90,min:5,max:15,
@@ -138,14 +141,17 @@ const VALCARON_NPCS={
     weight:[2,2,3,4,3],
     style:'steady',skill:3
   },
+
   eloise:{
-    name:'엘로이즈',role:'주사위 장인',
-    coins:500,min:20,max:60,
-    extra:[],badges:[],
-    preferredDrinks:['wine'],
-    weight:[1,1,1,2,5],
-    style:'calculated',skill:4
+      name:'엘로이즈',role:'주사위 장인',
+      coins:500,min:20,max:60,
+      extra:[],badges:['libra'],
+      specialBadge:'libra',
+      preferredDrinks:['wine'],
+      weight:[1,1,1,2,5],
+      style:'calculated',skill:4
   }
+
 };
 
  
@@ -277,19 +283,41 @@ const TRAVEL_FARE=15;
   w.visitedSaltvik=true;ensureTraders(w);E.ensure(w);
  }
  
+
 function introduceValcaron(w,player){
-  if(w.visitedValcaron)return;
+   if(w.visitedValcaron)return;
 
-  w.stocks??={bramfield:w.stock};
-  w.stocks.valcaron={};
+   w.stocks??={bramfield:w.stock};
+   w.stocks.valcaron={};
 
-  for(const [id,n] of Object.entries(VALCARON_NPCS)){
-    w.accounts[id]??=account(n);
-  }
+   for(const [id,n] of Object.entries(VALCARON_NPCS)){
+     w.accounts[id]??=account(n);
+   }
 
-  w.visitedValcaron=true;
-  E.ensure(w);
+   // Unique badges must never be duplicated.
+   w.uniqueBadgeIntroduced??={};
+
+   for(const [id,badge] of [
+     ['gaston','rod'],
+     ['eloise','libra']
+   ]){
+     const a=w.accounts[id];
+
+     if(player.tokens?.includes(badge)){
+       a.tokens=a.tokens.filter(t=>t!==badge);
+
+       if(a.token===badge){
+         a.token=a.tokens[0]||null;
+       }
+     }
+
+     w.uniqueBadgeIntroduced[badge]=true;
+   }
+
+   w.visitedValcaron=true;
+   E.ensure(w);
 }
+
 
  function introduceHaar(w,player){
   if(w.visitedHaarsternort)return;
@@ -652,7 +680,7 @@ E.advanceValcaron(w,next,rng);
  function stakeOptions(npcId,player,rival,region='bramfield'){
   const n=ALL_NPCS[npcId];if(!n)return [];
   const max=npcId==='felix'&&region==='saltvik'?30:n.max;
-  return [0,5,10,15,20,25,30,40,50,60,100].filter(x=>x>=n.min&&x<=max&&x<=player.coins&&x<=rival.coins);
+  return [0,5,10,15,20,25,30,40,50,60,80,100].filter(x=>x>=n.min&&x<=max&&x<=player.coins&&x<=rival.coins);
  }
  function buy(w,player,id,source=null){
   const trader=source&&w.encounter?.npcId===source&&!w.encounter.started&&w.place===encounterPlace(w.encounter);

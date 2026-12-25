@@ -78,8 +78,27 @@ const TOKENS={
  novice:{name:'미숙의 인장',desc:'선택한 주사위 하나를 2로 바꾼다.',price:65,kind:'general',set:2},
  initiative:{name:'선점의 인장',desc:'경기 시작 시 300점의 확정 점수를 획득한다.',price:110,kind:'general',passive:true,startPoints:300},
  amplify:{name:'증폭의 인장',desc:'첫 굴림 이전에 사용한다. 이번 차례에 확정하는 점수가 25% 증가한다.',price:150,kind:'general'},
- trinity:{name:'삼위의 인장',desc:'2·3·4를 200점 조합으로 인정한다. 한 굴림에 한 번, 다른 족보와 중복되지 않는다.',price:180,kind:'general',passive:true,combinations:[{faces:[2,3,4],points:200}]}
+
+ trinity:{name:'삼위의 인장',desc:'2·3·4를 200점 조합으로 인정한다. 한 굴림에 한 번, 다른 족보와 중복되지 않는다.',price:180,kind:'general',passive:true,combinations:[{faces:[2,3,4],points:200}]},
+
+ // Valcaron unique badges
+ rod:{
+  name:'우람한 봉',
+  desc:'한 판에 한 번, 현재 굴린 눈이 3 이하인 주사위를 모두 6으로 바꾼다.',
+  flavor:'작은 주름 하나조차 허투루 다루지 않은 치밀함이 엿보인다.',
+  kind:'unique',
+  convertAll:{faces:[1,2,3],to:6}
+ },
+ libra:{
+  name:'천칭자리의 징표',
+  desc:'대결 내내 상대의 일반 및 특수 징표 효과를 무효화한다.',
+  flavor:'어느 쪽으로도 기울지 않는다.',
+  kind:'unique',
+  passive:true,
+  suppressOpponent:true
+ }
 };
+
 function standardScore(vals){
  if(!vals.length)return 0;
  const c=Array(7).fill(0);for(const v of vals)c[v]++;
@@ -127,5 +146,22 @@ function legalChoices(dice,badge=null){
 function rollValue(type,rng=Math.random){let w=TYPES[type].weights,d=rng()*w.reduce((a,b)=>a+b,0);for(let i=0;i<6;i++){d-=w[i];if(d<0)return i+1;}return 6;}
 // Preserve exact half of the unbanked turn score, including 25-point increments.
 function fishSalvage(points){return Math.floor(Math.max(0,points)/2);}
-return Object.freeze({TYPES,TOKENS,scoring,legalChoices,passiveCombinations,rollValue,fishSalvage});
+
+ // Transform all matching dice without mutating the original roll.
+ function convertDice(dice,badge){
+  const effect=TOKENS[badge]?.convertAll;
+  if(!effect)return dice.map(d=>({...d}));
+
+  return dice.map(d=>({
+   ...d,
+   value:effect.faces.includes(d.value)?effect.to:d.value
+  }));
+ }
+
+ return Object.freeze({
+  TYPES,TOKENS,scoring,legalChoices,
+  passiveCombinations,rollValue,fishSalvage,
+  convertDice
+ });
 });
+

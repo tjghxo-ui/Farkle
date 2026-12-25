@@ -316,3 +316,241 @@ test('retry is 70 Kren in catalog and real Saltvik shop, sold stock persists',()
  assert.equal(w.accounts.hester.coins,before+70);assert.equal(w.stock.retry,0);assert.deepEqual(p.tokens,['retry']);
  const reload=JSON.parse(JSON.stringify(w));W.ensureRegions(reload);assert.equal(reload.stock.retry,0);
 });
+
+// Valcaron unique badge ownership and migration
+
+const VALCARON_PRIZES=[
+ ['gaston','rod'],
+ ['eloise','libra']
+];
+
+function valcaronTrip(w,p,dest){
+ w.place='village';
+ W.travel(w,p,()=>.5,null,dest);
+ while(w.journey){
+  W.advanceJourney(w,p,()=>.5);
+ }
+ assert.equal(w.region,dest);
+}
+
+function valcaronWorld(tokens=[]){
+ const w=W.fresh();
+ const p={
+  coins:1000,
+  owned:{bone:6},
+  deck:Array(6).fill('bone'),
+  tokens:[...tokens],
+  token:null
+ };
+
+ for(const dest of ['saltvik','haarsternort','valcaron']){
+  valcaronTrip(w,p,dest);
+ }
+
+ return {w,p};
+}
+
+test('first arrival in Valcaron introduces both unique badges exactly once',()=>{
+ const {w,p}=valcaronWorld();
+
+ assert.equal(w.visitedValcaron,true);
+ assert.equal(W.regionMaxStake(w),80);
+
+ for(const [id,badge] of VALCARON_PRIZES){
+  const a=w.accounts[id];
+
+  assert.equal(a.tokens.filter(t=>t===badge).length,1);
+  assert.equal(a.token,badge);
+  assert.equal(w.uniqueBadgeIntroduced[badge],true);
+  assert.equal(p.tokens.includes(badge),false);
+ }
+
+ W.ensureSpecialBadges(w,p);
+
+ for(const [id,badge] of VALCARON_PRIZES){
+  assert.equal(
+   w.accounts[id].tokens.filter(t=>t===badge).length,1
+  );
+ }
+});
+
+test('Valcaron first arrival never duplicates unique badges already owned by the player',()=>{
+ const {w,p}=valcaronWorld(['rod','libra']);
+
+ for(const [id,badge] of VALCARON_PRIZES){
+  assert.equal(p.tokens.filter(t=>t===badge).length,1);
+  assert.equal(w.accounts[id].tokens.includes(badge),false);
+  assert.notEqual(w.accounts[id].token,badge);
+  assert.equal(w.uniqueBadgeIntroduced[badge],true);
+  assert.equal(W.specialOffer(w,id,p),null);
+ }
+});
+
+test('Valcaron legacy saves introduce missing unique badges without resetting NPC accounts',()=>{
+ const {w,p}=valcaronWorld();
+
+ for(const [id,badge] of VALCARON_PRIZES){
+  const a=w.accounts[id];
+
+  a.tokens=['retry'];
+  a.token='retry';
+  a.coins=173;
+  a.owned.marble=1;
+  a.deck[0]='marble';
+
+  delete w.uniqueBadgeIntroduced[badge];
+ }
+
+ const reload=JSON.parse(JSON.stringify(w));
+
+ W.ensureRegions(reload);
+ W.ensureSpecialBadges(reload,p);
+
+ for(const [id,badge] of VALCARON_PRIZES){
+  const a=reload.accounts[id];
+
+  assert.equal(a.coins,173);
+  assert.equal(a.owned.marble,1);
+  assert.equal(a.deck[0],'marble');
+  assert.ok(a.tokens.includes('retry'));
+  assert.equal(a.tokens.filter(t=>t===badge).length,1);
+  assert.equal(a.token,badge);
+  assert.equal(reload.uniqueBadgeIntroduced[badge],true);
+ }
+
+ const snapshot=JSON.stringify(reload.accounts);
+
+ W.ensureSpecialBadges(reload,p);
+ W.ensureSpecialBadges(reload,p);
+
+ assert.equal(JSON.stringify(reload.accounts),snapshot);
+});
+
+test('Valcaron legacy migration respects unique badges already owned by the player',()=>{
+ const {w,p}=valcaronWorld();
+
+ for(const [id,badge] of VALCARON_PRIZES){
+  const a=w.accounts[id];
+
+  a.tokens=['retry'];
+  a.token='retry';
+  p.tokens.push(badge);
+
+  delete w.uniqueBadgeIntroduced[badge];
+ }
+
+ const reload=JSON.parse(JSON.stringify(w));
+
+ W.ensureRegions(reload);
+ W.ensureSpecialBadges(reload,p);
+
+ for(const [id,badge] of VALCARON_PRIZES){
+  assert.equal(p.tokens.filter(t=>t===badge).length,1);
+  assert.equal(reload.accounts[id].tokens.includes(badge),false);
+  assert.equal(reload.accounts[id].token,'retry');
+  assert.equal(reload.uniqueBadgeIntroduced[badge],true);
+ }
+});
+
+test('Valcaron special offers require 80 Kren regardless of ordinary NPC stake limits',()=>{
+ const {w,p}=valcaronWorld();
+
+ for(const [id,badge] of VALCARON_PRIZES){
+  p.coins=79;
+  assert.equal(W.specialOffer(w,id,p),null);
+
+  p.coins=80;
+
+  assert.deepEqual(
+   W.specialOffer(w,id,p),
+   {mode:'special-badge',stake:80,badge}
+  );
+
+  w.accounts[id].coins=0;
+
+  assert.deepEqual(
+   W.specialOffer(w,id,p),
+   {mode:'special-badge',stake:80,badge}
+  );
+
+  p.tokens.push(badge);
+  assert.equal(W.specialOffer(w,id,p),null);
+
+  p.tokens=p.tokens.filter(t=>t!==badge);
+ }
+
+ assert.equal(W.specialOffer(w,'marcel',p),null);
+});
+
+test('Valcaron ordinary stakes remain within each NPC personal limits',()=>{
+ const {w,p}=valcaronWorld();
+
+ p.coins=1000;
+ w.accounts.gaston.coins=1000;
+ w.accounts.eloise.coins=1000;
+
+ assert.deepEqual(
+  W.stakeOptions('gaston',p,w.accounts.gaston,'valcaron'),
+  [20,25,30,40,50,60,80]
+ );
+
+ assert.deepEqual(
+  W.stakeOptions('eloise',p,w.accounts.eloise,'valcaron'),
+  [20,25,30,40,50,60]
+ );
+
+ p.coins=59;
+
+ assert.deepEqual(
+  W.stakeOptions('gaston',p,w.accounts.gaston,'valcaron'),
+  [20,25,30,40,50]
+ );
+});
+
+test('won Valcaron unique badges never respawn after reload, rest or regional travel',()=>{
+ const C=require('../dist/core.js');
+ const R=require('../dist/rules.js');
+ const {w,p}=valcaronWorld();
+
+ for(const [id,badge] of VALCARON_PRIZES){
+  const a=w.accounts[id];
+  const offer=W.specialOffer(w,id,p);
+
+  const terms=C.makeTerms(
+   p,a,'special-badge',80,R.TOKENS,false,offer
+  );
+
+  C.settle(p,a,terms,'player');
+
+  assert.equal(p.tokens.filter(t=>t===badge).length,1);
+  assert.equal(a.tokens.includes(badge),false);
+  assert.equal(W.specialOffer(w,id,p),null);
+ }
+
+ const reload=JSON.parse(JSON.stringify(w));
+
+ W.ensureRegions(reload);
+ W.ensureSpecialBadges(reload,p);
+
+ for(let i=0;i<30;i++){
+  W.rest(reload,()=>.5);
+  W.ensureSpecialBadges(reload,p);
+ }
+
+ valcaronTrip(reload,p,'haarsternort');
+
+ for(const [id] of VALCARON_PRIZES){
+  assert.equal(W.specialOffer(reload,id,p),null);
+ }
+
+ valcaronTrip(reload,p,'valcaron');
+ W.ensureSpecialBadges(reload,p);
+
+ for(const [id,badge] of VALCARON_PRIZES){
+  assert.equal(p.tokens.filter(t=>t===badge).length,1);
+  assert.equal(reload.accounts[id].tokens.includes(badge),false);
+  assert.notEqual(reload.accounts[id].token,badge);
+  assert.equal(reload.uniqueBadgeIntroduced[badge],true);
+  assert.equal(W.specialOffer(reload,id,p),null);
+ }
+});
