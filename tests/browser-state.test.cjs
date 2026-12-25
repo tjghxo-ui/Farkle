@@ -12,6 +12,7 @@ class Element {
  replaceChildren(...values){this.children=[...values]}
  set innerHTML(value){this._html=value;this.children=[];}
  get innerHTML(){return this._html;}
+ removeAttribute(key){if(this.attrs)delete this.attrs[key];}
  setAttribute(key,value){this.attrs??={};this.attrs[key]=String(value)} getAttribute(key){return this.attrs?.[key]??null} addEventListener(name,fn){this.handlers??={};this.handlers[name]=fn;} click(){if(!this.disabled){this.onclick?.();this.handlers?.click?.();}} focus(){}
 }
 function browser(storage=new Map()){
@@ -1443,8 +1444,9 @@ test('every implemented character shows its own selected wager acceptance throug
  for(const [id,n] of Object.entries(W.ALL_NPCS)){
   let b=browser();gear(b);
   const quoted=JSON.stringify(id),place=id==='marta'||id==='hester'?'shop':'tavern';
-  if(W.SALT_NPCS[id]||W.HAAR_NPCS[id])b.run('World.travel(world,profile,()=>.5);');
-  if(W.HAAR_NPCS[id])b.run('World.travel(world,profile,()=>.5,1,"haarsternort");');
+  if(W.SALT_NPCS[id]||W.HAAR_NPCS[id]||W.VALCARON_NPCS[id])b.run('World.travel(world,profile,()=>.5);');
+  if(W.HAAR_NPCS[id]||W.VALCARON_NPCS[id])b.run('World.travel(world,profile,()=>.5,1,"haarsternort");');
+  if(W.VALCARON_NPCS[id])b.run('profile.coins=1000;World.travel(world,profile,()=>.5,1,"valcaron");');
   b.run('profile.coins=1000;world.day=3;world.slot=1;world.place='+JSON.stringify(place)+';world.encounter={npcId:'+quoted+',day:3,slot:0,place:world.place,started:false,offer:null};renderWorld()');
   const all=JSON.parse(b.run('JSON.stringify(availableOffers('+quoted+'))'));
   assert.ok(all.some(o=>o.mode==='cash'),id);
@@ -1524,10 +1526,10 @@ test('rest is a tavern action only and local shops and return actions share a si
 test('map hides names of unvisited regions, then reveals the visited region without spending money or time',()=>{
  const b=browser();b.els.get('mapNav').click();
  const nodes=()=>b.els.get('modalBody').children[0].children[0].children[0].children;
- assert.deepEqual(nodes().map(n=>n.children[1].textContent),['브램필드','미발견 지역','미발견 지역']);
+ assert.deepEqual(nodes().map(n=>n.children[1].textContent),['브램필드','미발견 지역','미발견 지역','미발견 지역']);
  assert.equal(nodes()[0].children[2].textContent,'현재 위치');b.els.get('closeModal').click();
  travelUI(b);finishTransition(b);b.els.get('mapNav').click();
- assert.deepEqual(nodes().map(n=>n.children[1].textContent),['브램필드','살트비크','미발견 지역']);
+ assert.deepEqual(nodes().map(n=>n.children[1].textContent),['브램필드','살트비크','미발견 지역','미발견 지역']);
  assert.equal(nodes()[1].children[2].textContent,'현재 위치');assert.equal(b.run('world.day'),2);
 });
 test('travel popup lists actual neighbors, costs and stops; cancellation and insufficient money never depart',()=>{
