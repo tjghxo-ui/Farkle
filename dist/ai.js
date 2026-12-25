@@ -60,6 +60,10 @@
   return Math.max(100,t);
  }
  function badgeExtra(c,level,points){
+  if(c.armed==='amplify'){
+   return Math.floor(points*.25/50)*50;
+  } 
+
   if(c.armed==='dawn')return 250;
   if(c.badge!=='dawn'||c.used)return 0;
   const total=c.mine+points;
@@ -68,9 +72,28 @@
   if(level<=2||points>=500||total+250>=c.target||c.reply&&total+250>=c.theirs)return 250;
   return 0;
  }
- function beforeTurn(n,c){
-  return skill(n)<=2&&c.badge==='retry'&&!c.used;
- }
+  function beforeTurn(n,c){
+   if(c.used)return false;
+
+   if(c.badge==='retry'){
+    return skill(n)<=2;
+   }
+
+   if(c.badge==='amplify'){
+    const level=skill(n);
+
+    if(level<=2)return true;
+
+    if(c.reply&&c.theirs>=c.target)return true;
+
+    if(level===3)return c.mine>=c.target*.3;
+
+    return c.mine>=c.target*.5||
+           c.theirs>=c.target*.6;
+   }
+
+   return false;
+  }
  function contextValue(c,level,points,extra=0){
   const total=scoreAfter(c,points,extra);
   // Only reply turns have final, known outcomes; no premature win on first turn.
@@ -90,7 +113,7 @@
  function mustContinue(c,total){return terminal(c,total)&&total<c.theirs;}
  function buildBank(c,level,choice){
   const points=c.points+choice.score,extra=badgeExtra(c,level,points);
-  return {action:'bank',indexes:choice.indexes,score:choice.score,armDawn:extra>0&&c.armed!=='dawn',points,total:scoreAfter(c,points,extra),extra};
+  return {action:'bank',indexes:choice.indexes,score:choice.score,armDawn:c.badge==='dawn'&&extra>0&&c.armed!=='dawn',points,total:scoreAfter(c,points,extra),extra};
  }
  function estimate(n,c,level,types,points,protect=false,salvage=false){
   const d=distribution(types,level>=3,c.badge),risk=(STYLES[n.style]||STYLES.steady).risk;
@@ -174,14 +197,33 @@
   const best=choices[0],bestBank=buildBank(c,level,best);
   // Avoid deliberately banking a loss or rolling away a completed winning reply.
   if(won(c,bestBank.total))return bestBank;
-  if((c.badge==='compass'||R.TOKENS[c.badge]?.set)&&!c.used){
+  const token=R.TOKENS[c.badge];
+
+  if((c.badge==='compass'||token?.set||token?.shift)&&!c.used){
    let index=-1,improvement=level<=2?100:50;
+
    for(let i=0;i<c.dice.length;i++){
-    const changed=c.dice.map((d,j)=>j===i?{...d,value:R.TOKENS[c.badge]?.set||7-d.value}:d);
+    const current=c.dice[i].value;
+    const next=token.shift
+     ?current+token.shift
+     :token.set||7-current;
+
+    if(next<1||next>6||next===current)continue;
+
+    const changed=c.dice.map((d,j)=>
+     j===i?{...d,value:next}:d
+    );
+
     const score=R.legalChoices(changed,c.badge)[0]?.score||0;
     const gain=score?score-best.score:-c.points-best.score;
-    if(gain>improvement||(score&&won(c,c.mine+c.points+score))){improvement=gain;index=i;if(won(c,c.mine+c.points+score))break;}
+
+    if(gain>improvement||(score&&won(c,c.mine+c.points+score))){
+     improvement=gain;
+     index=i;
+     if(won(c,c.mine+c.points+score))break;
+    }
    }
+
    if(index>=0)return {action:'flip',index};
   }
   if(R.TOKENS[c.badge]?.flipAll&&!c.used){

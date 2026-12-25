@@ -8,6 +8,10 @@ function battle(a,b,{seed=1,target=2500,decks=null,badges=[null,null]}={}){
  const allDecks=decks||[fallback,fallback],scores={player:0,ai:0},turns={player:0,ai:0};
  const used=[false,false],armed=[null,null],streams=[rng(seed),rng(seed^0x9e3779b9)];
  const metrics=agents.map(()=>({turns:0,busts:0,rolls:0,points:0,badgeUses:0}));
+ for(let i=0;i<2;i++){
+  const startPoints=R.TOKENS[badges[i]]?.startPoints||0;
+  scores[sides[i]]+=startPoints;
+ }
  for(let round=0;round<160;round++){
   for(let i=0;i<2;i++){
    const side=sides[i],other=sides[1-i],n=agents[i],deck=allDecks[i],m=metrics[i],rand=streams[i],badge=badges[i];
@@ -15,10 +19,10 @@ function battle(a,b,{seed=1,target=2500,decks=null,badges=[null,null]}={}){
    const ctx=()=>({dice,deck,points,mine:scores[side],theirs:scores[other],target,
     reply:i===1,badge,used:used[i],armed:armed[i]});
    const arm=id=>{used[i]=true;armed[i]=id;m.badgeUses++;};
-   if(AI.beforeTurn(n,ctx()))arm('retry');
+   if(AI.beforeTurn(n,ctx()))arm(badge);
    for(let step=0;step<200;step++){
     if(!dice){dice=types.map(type=>({type,value:R.rollValue(type,rand)}));m.rolls++;}
-    if(!R.legalChoices(dice).length){
+    if(!R.legalChoices(dice,badge).length){
      if(armed[i]==='retry'){armed[i]=null;types=dice.map(d=>d.type);dice=null;continue;}
      const rescue=R.TOKENS[badge]?.bustRescue&&!used[i]?AI.decide(n,ctx()):null;
      if(rescue?.action==='reroll'){used[i]=true;m.badgeUses++;const d=dice[rescue.index];dice[rescue.index]={...d,value:R.rollValue(d.type,rand)};m.rolls++;continue;}
@@ -26,17 +30,60 @@ function battle(a,b,{seed=1,target=2500,decks=null,badges=[null,null]}={}){
      armed[i]=null;m.busts++;ended=true;break;
     }
     const action=AI.decide(n,ctx());
-    if(action.action==='flip'){used[i]=true;m.badgeUses++;dice[action.index]={...dice[action.index],value:7-dice[action.index].value};continue;}
+    if(action.action==='flip'){
+     const token=R.TOKENS[badge];
+     const d=dice[action.index];
+     const next=token.shift
+      ?d.value+token.shift
+      :token.set||7-d.value;
+
+     if(used[i]||next<1||next>6||next===d.value){
+      throw Error('Invalid AI badge manipulation: '+badge);
+     }
+
+     used[i]=true;
+     m.badgeUses++;
+
+     dice[action.index]={...d,value:next};
+     continue;
+    }
+
+    if(action.action==='flip-all'){
+     if(used[i]||!R.TOKENS[badge]?.flipAll){
+      throw Error('Invalid AI flip-all: '+badge);
+     }
+
+     used[i]=true;
+     m.badgeUses++;
+
+     dice=dice.map(d=>({...d,value:7-d.value}));
+     continue;
+    }
     if(action.action==='reroll'){
      used[i]=true;m.badgeUses++;
      for(const i of action.indexes??[action.index]){const d=dice[i];dice[i]={...d,value:R.rollValue(d.type,rand)};}m.rolls++;continue;
     }
-    points+=R.scoring(action.indexes.map(j=>dice[j].value));
+    points+=R.scoring(action.indexes.map(j=>dice[j].value),badge);
+
     if(action.action==='bank'){
      if(action.armDawn)arm('dawn');
-     if(armed[i]==='dawn'){points+=250;armed[i]=null;}
+
+     if(armed[i]==='dawn'){
+      points+=250;
+      armed[i]=null;
+     }
+
+     if(armed[i]==='amplify'){
+      points+=Math.floor(points*.25/50)*50;
+      armed[i]=null;
+     }
+
      if(armed[i]==='fish')armed[i]=null;
-     scores[side]+=points;m.points+=points;ended=true;break;
+
+     scores[side]+=points;
+     m.points+=points;
+     ended=true;
+     break;
     }
     if(action.armRetry)arm('retry');
     if(action.armFish)arm('fish');

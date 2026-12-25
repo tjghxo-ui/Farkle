@@ -92,7 +92,10 @@ function npc(){return World.ALL_NPCS[npcId()]}
 function rivalName(){return npc().name}
 Object.defineProperty(profile,'rival',{enumerable:false,get:()=>world.accounts[npcId()]});
 function rerollBadge(id){return TOKENS[id]?.reroll||0}
-function badgeSelectionCount(id){return TOKENS[id]?.set?1:TOKENS[id]?.flip||rerollBadge(id)}
+function badgeSelectionCount(id){
+ const token=TOKENS[id];
+ return token?.set||token?.shift?1:token?.flip||rerollBadge(id);
+}
 // Portraits authored with seated knees/lap visible need a closer camera.
  // Legacy village portraits already use a bust composition and stay untouched.
  // x is the face anchor as a percentage of the unmodified square image.
@@ -437,8 +440,31 @@ function renderDice(rolling=false,only=null){
 }
 function canUsePlayerBadge(){
  const id=equippedBadge('player');
- return inMatchView&&!!TOKENS[id]&&!TOKENS[id].passive&&!state.tokenUsed.player&&state.side==='player'&&
-  (TOKENS[id]?.flipAll?canSelect():badgeSelectionCount(id)?canPickDice()&&state.selection.size===badgeSelectionCount(id):['ready','choosing'].includes(state.phase));
+ const token=TOKENS[id];
+
+ if(!inMatchView||!token||token.passive||
+    state.tokenUsed.player||state.side!=='player'){
+  return false;
+ }
+ if(id==='amplify'){
+  return state.phase==='ready';
+ }
+ if(token.shift){
+  if(!canSelect()||state.selection.size!==1)return false;
+
+  const index=[...state.selection][0];
+  const die=state.dice[index];
+  if(!die)return false;
+
+  const next=die.value+token.shift;
+  return next>=1&&next<=6;
+ }
+
+ return token.flipAll
+  ?canSelect()
+  :badgeSelectionCount(id)
+   ?canPickDice()&&state.selection.size===badgeSelectionCount(id)
+   :['ready','choosing'].includes(state.phase);
 }
 function renderTableBadge(side){
  const id=equippedBadge(side),token=TOKENS[id],player=side==='player',el=$(player?'playerTableBadge':'rivalTableBadge');
@@ -525,6 +551,18 @@ function startMatch(){
  try{terms=Core.makeTerms(profile,world.accounts[id],mode,stake,TOKENS,false,World.specialOffer(world,id,profile));World.start(world)}
  catch(e){worldMessage(e.message,'bad');renderWorld();return false;}
  state={...newState(state.match+1),phase:'ready',terms,opponentId:id,sceneSlot:encounter.slot,sceneDay:encounter.day,scenePlace:World.encounterPlace(encounter)};
+ // Starting score bonuses
+ for(const side of ['player','ai']){
+  const badge=TOKENS[terms.badges[side]];
+  if(badge?.startPoints){
+   state.scores[side]+=badge.startPoints;
+   log(
+    (side==='player'?'나':rivalName())+
+    ' · '+badge.name+' +'+badge.startPoints+'점',
+    'good'
+   );
+  }
+ }
  inMatchView=true;companion(null,null,'','encounterParrot');clearArrival();$('worldView').hidden=true;$('matchView').hidden=false;$('matchDetails').open=false;
  window.scrollTo?.(0,0);
  $('rollBtn').focus({preventScroll:true});
@@ -541,7 +579,9 @@ function beginSide(side){
   const reply=state.turns.player>state.turns.ai&&state.scores.player>=state.terms.target;
   notice(reply?rivalName()+'의 응수.':rivalName()+'의 차례.');
   if(reply)react('aiReply');
-  if(AI.beforeTurn(npc(),aiContext()))armAiBadge('retry');
+  if(AI.beforeTurn(npc(),aiContext())){
+   armAiBadge(equippedBadge('ai'));
+  }
   const id=equippedBadge('ai');if(['courage','abundance','applause'].includes(id))armAiBadge(id);
  }
  redraw();
@@ -654,6 +694,17 @@ function bank(){
  if(state.armed[side]==='temperance'){score+=Math.min(250,(state.bankRemaining||0)*50);state.armed[side]=null;}
  if(['fish','patience','applause','harmony'].includes(state.armed[side]))state.armed[side]=null;
  if(state.armed[side]==='dawn'){score+=250;state.armed[side]=null;log((side==='player'?'나':rivalName())+' · 여명의 인장 +250점','good')}
+ if(state.armed[side]==='amplify'){
+  const bonus=Math.floor(score*.25/50)*50;
+  score+=bonus;
+  state.armed[side]=null;
+
+  log(
+   (side==='player'?'나':rivalName())+
+   ' · 증폭의 인장 +'+bonus+'점',
+   'good'
+  );
+ } 
  const opponent=Core.other(side),before=state.scores[side]-state.scores[opponent];
  state.scores[side]+=score;
  if(score>=1000)react(side+'Big');
@@ -693,11 +744,42 @@ function flipAllDice(){
 }
 function flipCompass(index){
  const side=state.side;
- const id=equippedBadge(side),fixed=TOKENS[id]?.set;
- if((id!=='compass'&&!fixed)||state.tokenUsed[side]||!Number.isInteger(index)||!state.dice[index]||!['choosing','ai-choice'].includes(state.phase))return;
- state.tokenUsed[side]=true;log((side==='player'?'나':rivalName())+' · '+TOKENS[id].name+' 사용','good');
- state.phase='rolling';state.selection.clear();state.pendingDice=state.dice.map((d,i)=>i===index?{...d,value:fixed||7-d.value}:d);
+ const id=equippedBadge(side);
+ const token=TOKENS[id];
+
+ if(!token||(!token.flip&&!token.set&&!token.shift)||
+    state.tokenUsed[side]||
+    !Number.isInteger(index)||
+    !state.dice[index]||
+    !['choosing','ai-choice'].includes(state.phase)){
+  return false;
+ }
+
+ const current=state.dice[index].value;
+
+ const next=token.shift
+  ?current+token.shift
+  :token.set||7-current;
+
+ if(next<1||next>6)return false;
+
+ state.tokenUsed[side]=true;
+
+ log(
+  (side==='player'?'나':rivalName())+
+  ' · '+token.name+' 사용',
+  'good'
+ );
+
+ state.phase='rolling';
+ state.selection.clear();
+
+ state.pendingDice=state.dice.map((d,i)=>
+  i===index?{...d,value:next}:d
+ );
+
  resolveRoll();
+ return true;
 }
 function aiChoose(){
  if(state.phase!=='ai-choice')return;
@@ -795,7 +877,19 @@ $('autoBtn').onclick=()=>{
 $('bankBtn').onclick=()=>{if(waitingForBustChoice())return finalizeBust();if(!canSelect())return;let x=commitSelection();if(x)bank()};
 $('tokenBtn').onclick=()=>{
  if(modalType||!canUsePlayerBadge())return;
- let token=equippedBadge('player');if(TOKENS[token]?.flipAll){flipAllDice();return;}if(token==='compass'||TOKENS[token]?.set){flipCompass([...state.selection][0]);sound('ui');return;}state.tokenUsed.player=true;
+ let token=equippedBadge('player');
+
+ if(TOKENS[token]?.flipAll){
+  flipAllDice();
+  return;
+ }
+
+ if(token==='compass'||TOKENS[token]?.set||TOKENS[token]?.shift){
+  if(flipCompass([...state.selection][0]))sound('ui');
+  return;
+ }
+
+ state.tokenUsed.player=true;
  if(rerollBadge(token)){let idx=[...state.selection];log(TOKENS[token].name+' 사용','good');roll(null,idx)}
  else{state.armed.player=token;notice(TOKENS[token].name+' 활성화','good');log(TOKENS[token].name+' 활성화','good');redraw()}
  sound('ui')
@@ -885,7 +979,28 @@ window.addEventListener?.('resize',()=>{
  }
 });
 function itemCard(type,shop,source=null){
- let t=TYPES[type],c=div('item-card'),top=div('item-top');if(t.image){const art=document.createElement('img');art.className='die-catalog-art';art.src=t.image;art.alt=t.name;top.append(art);}else top.append(cubeNode(type,type==='jade'?5:1));let info=div('');info.append(div('item-name',t.name),div('item-detail',t.material));top.append(info);c.append(top,div('item-detail',t.desc));
+ let t=TYPES[type],c=div('item-card'),top=div('item-top');
+
+ if(t.image){
+  const art=document.createElement('img');
+  art.className='die-catalog-art';
+  art.alt=t.name;
+
+  art.onerror=()=>{
+   art.onerror=null;
+   art.replaceWith(cubeNode(type,type==='jade'?5:1));
+  };
+
+  top.append(art);
+  art.src=t.image;
+ }else{
+  top.append(cubeNode(type,type==='jade'?5:1));
+ }
+
+ let info=div('');
+ info.append(div('item-name',t.name),div('item-detail',t.material));
+ top.append(info);
+ c.append(top,div('item-detail',t.desc));
  let max=Math.max(...t.weights),bars=div('weight-bars'),labels=div('weight-labels');t.weights.forEach((w,i)=>{let bar=div('');bar.style.height=(w/max*100)+'%';bar.title=(i+1)+'눈: '+(w/t.weights.reduce((a,b)=>a+b,0)*100).toFixed(1)+'%';bars.append(bar);labels.append(div('',String(i+1)))});c.append(bars,labels);
  let actions=div('item-actions');
  if(shop){

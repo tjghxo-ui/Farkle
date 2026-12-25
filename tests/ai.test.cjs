@@ -134,3 +134,247 @@ test('smith chooses a valid weighted rescue after farkle only when unused, witho
  const opts={seed:1301,target:2500,badges:['smith','smith']},a=Lab.battle(npc(3),npc(5),opts);
  assert.equal(a.timeout,false);assert.deepEqual(a,Lab.battle(npc(3),npc(5),opts));assert.ok(a.metrics.every(m=>m.badgeUses<=1));
 });
+
+// Valcaron general badge AI tests
+
+test('ascend AI completes a useful triple of fives',()=>{
+ const c=context([5,5,4],{badge:'ascend'});
+ const before=JSON.stringify(c);
+
+ for(let level=1;level<=5;level++){
+  const a=AI.decide(npc(level),c);
+  assert.equal(a.action,'flip');
+  assert.equal(a.index,2);
+ }
+
+ assert.equal(JSON.stringify(c),before);
+});
+
+test('descend AI completes a useful triple of ones',()=>{
+ const c=context([1,1,2],{badge:'descend'});
+
+ for(let level=1;level<=5;level++){
+  const a=AI.decide(npc(level),c);
+  assert.equal(a.action,'flip');
+  assert.equal(a.index,2);
+ }
+});
+
+test('novice AI completes a useful triple of twos',()=>{
+ const c=context([2,2,3,5],{badge:'novice'});
+
+ for(let level=1;level<=5;level++){
+  const a=AI.decide(npc(level),c);
+  assert.equal(a.action,'flip');
+  assert.equal(a.index,2);
+ }
+});
+
+test('Valcaron manipulation AI avoids invalid or unprofitable changes',()=>{
+ const cases=[
+  ['ascend',[1,6]],
+  ['descend',[1,3]],
+  ['novice',[1,5]]
+ ];
+
+ for(const [badge,values] of cases){
+  for(let level=1;level<=5;level++){
+   const a=AI.decide(npc(level),context(values,{badge}));
+   assert.ok(['bank','roll'].includes(a.action),badge);
+  }
+ }
+});
+
+test('Valcaron manipulation AI cannot rescue a bust or reuse a badge',()=>{
+ const cases=[
+  ['ascend',[5,5,4]],
+  ['descend',[1,1,2]],
+  ['novice',[2,2,3,5]]
+ ];
+
+ for(const [badge,values] of cases){
+  for(let level=1;level<=5;level++){
+   const used=AI.decide(npc(level),
+    context(values,{badge,used:true}));
+
+   assert.notEqual(used.action,'flip',badge);
+
+   const bust=AI.decide(npc(level),
+    context([2,3,4],{badge,points:700}));
+
+   assert.equal(bust,null,badge);
+  }
+ }
+});
+
+test('manipulation AI preserves its badge when the current reply already wins',()=>{
+ for(const badge of ['ascend','descend','novice']){
+  for(let level=1;level<=5;level++){
+   const a=AI.decide(npc(level),context([1],{
+    badge,mine:2450,theirs:2500,reply:true
+   }));
+
+   assert.equal(a.action,'bank');
+  }
+ }
+});
+
+test('amplify AI activates according to skill and match progress',()=>{
+ const c=context([],{badge:'amplify',target:10000});
+
+ assert.equal(AI.beforeTurn(npc(1),c),true);
+ assert.equal(AI.beforeTurn(npc(2),c),true);
+
+ assert.equal(AI.beforeTurn(npc(3),c),false);
+ assert.equal(AI.beforeTurn(npc(3),{...c,mine:2950}),false);
+ assert.equal(AI.beforeTurn(npc(3),{...c,mine:3000}),true);
+
+ for(const level of [4,5]){
+  assert.equal(AI.beforeTurn(npc(level),c),false);
+  assert.equal(AI.beforeTurn(npc(level),{...c,mine:4950}),false);
+  assert.equal(AI.beforeTurn(npc(level),{...c,mine:5000}),true);
+  assert.equal(AI.beforeTurn(npc(level),{...c,theirs:5950}),false);
+  assert.equal(AI.beforeTurn(npc(level),{...c,theirs:6000}),true);
+ }
+
+ for(let level=1;level<=5;level++){
+  const reply={...c,theirs:10000,reply:true};
+
+  assert.equal(AI.beforeTurn(npc(level),reply),true);
+  assert.equal(AI.beforeTurn(npc(level),{
+   ...reply,used:true
+  }),false);
+ }
+});
+
+test('amplify AI includes rounded bonus when banking a winning reply',()=>{
+ const c=context([1],{
+  badge:'amplify',
+  armed:'amplify',
+  used:true,
+  points:650,
+  mine:1700,
+  theirs:2500,
+  reply:true
+ });
+
+ for(let level=1;level<=5;level++){
+  const a=AI.decide(npc(level),c);
+
+  assert.equal(a.action,'bank');
+  assert.equal(a.points,750);
+  assert.equal(a.extra,150);
+  assert.equal(a.total,2600);
+  assert.equal(a.armDawn,false);
+ }
+});
+
+test('trinity AI recognizes its passive combination and exact bust reduction',()=>{
+ const types=Array(3).fill('bone');
+
+ const normal=AI.distribution(types,true);
+ const trinity=AI.distribution(types,true,'trinity');
+
+ near(normal.bust-trinity.bust,6/216);
+ near(trinity.mean-normal.mean,200*6/216);
+ near(trinity.bust+trinity.events.reduce((n,e)=>n+e.p,0),1);
+
+ const c=context([2,3,4],{
+  badge:'trinity',
+  mine:2400,
+  theirs:2500,
+  reply:true
+ });
+
+ for(let level=1;level<=5;level++){
+  const a=AI.decide(npc(level),c);
+
+  assert.equal(a.action,'bank');
+  assert.equal(a.score,200);
+  assert.equal(a.total,2600);
+ }
+
+ assert.equal(AI.distribution(types,true),normal);
+});
+
+// Valcaron badge headless battle tests
+
+test('Valcaron general badges complete deterministic headless matches',()=>{
+ const badges=[
+  'ascend','descend','novice',
+  'initiative','amplify','trinity'
+ ];
+
+ for(const badge of badges){
+  for(let seed=1;seed<=10;seed++){
+   const opts={
+    seed,
+    target:10000,
+    badges:[badge,badge]
+   };
+
+   const a=Lab.battle(npc(3),npc(5),opts);
+
+   assert.equal(a.timeout,false,badge);
+   assert.equal(a.turns.player,a.turns.ai,badge);
+   assert.ok(Math.max(a.scores.player,a.scores.ai)>=10000);
+   assert.ok(a.metrics.every(m=>m.badgeUses<=1));
+   assert.deepEqual(a,Lab.battle(npc(3),npc(5),opts));
+  }
+ }
+});
+
+test('initiative grants exactly 300 initial points to either side',()=>{
+ const cases=[
+  ['initiative',null],
+  [null,'initiative'],
+  ['initiative','initiative']
+ ];
+
+ for(const badges of cases){
+  const a=Lab.battle(npc(3),npc(4),{
+   seed:2026,target:10000,badges
+  });
+
+  assert.equal(a.timeout,false);
+
+  for(const [i,side] of ['player','ai'].entries()){
+   const expected=badges[i]==='initiative'?300:0;
+
+   assert.equal(a.scores[side]-a.metrics[i].points,expected);
+   assert.equal(a.metrics[i].badgeUses,0);
+  }
+ }
+});
+
+test('Valcaron active badges are actually used during headless matches',()=>{
+ for(const badge of ['ascend','descend','novice','amplify']){
+  let uses=0;
+
+  for(let seed=1;seed<=20;seed++){
+   const a=Lab.battle(npc(3),npc(5),{
+    seed,target:10000,badges:[badge,badge]
+   });
+
+   assert.equal(a.timeout,false,badge);
+   assert.ok(a.metrics.every(m=>m.badgeUses<=1));
+
+   uses+=a.metrics.reduce((sum,m)=>sum+m.badgeUses,0);
+  }
+
+  assert.ok(uses>0,badge+' was never used');
+ }
+});
+
+test('trinity remains passive throughout headless matches',()=>{
+ for(let seed=1;seed<=10;seed++){
+  const a=Lab.battle(npc(3),npc(5),{
+   seed,target:10000,badges:['trinity','trinity']
+  });
+
+  assert.equal(a.timeout,false);
+  assert.ok(a.metrics.every(m=>m.badgeUses===0));
+  assert.equal(a.scores.player,a.metrics[0].points);
+  assert.equal(a.scores.ai,a.metrics[1].points);
+ }
+});

@@ -1740,3 +1740,421 @@ test('patience salvage uses its own name and cap, not the old fish effect name',
  assert.equal(b.els.get('notice').textContent,'인내의 인장 · 500점 확정');
  assert.ok(b.run('state.logs[0].msg.includes("인내의 인장")'));
 });
+// Valcaron general badge tests
+
+function valcaronBadgeMatch(id){
+ const b=browser();
+ b.run('profile.tokens='+JSON.stringify([id])+
+ ';profile.token='+JSON.stringify(id));
+ encounter(b,'oswin','cash',5);
+ return b;
+}
+
+test('Valcaron six general badges have correct prices',()=>{
+ const {TOKENS}=require('../dist/rules.js');
+ const expected={
+  ascend:100,
+  descend:110,
+  novice:65,
+  initiative:110,
+  amplify:150,
+  trinity:180
+ };
+ for(const [id,price] of Object.entries(expected)){
+  assert.ok(TOKENS[id],id);
+  assert.equal(TOKENS[id].price,price,id);
+ }
+});
+
+test('ascend increases one selected die and cannot increase six',()=>{
+ const b=valcaronBadgeMatch('ascend');
+ keyboardChoice(b,[1,4,6]);
+
+ b.key('3');
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+
+ b.key('3');
+ b.key('2');
+ assert.equal(b.els.get('tokenBtn').disabled,false);
+
+ b.key('q');
+ assert.equal(b.run('state.dice[1].value'),5);
+ assert.equal(b.run('state.dice[0].value'),1);
+ assert.equal(b.run('state.dice[2].value'),6);
+ assert.equal(b.run('state.tokenUsed.player'),true);
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+});
+
+test('descend decreases one selected die and cannot decrease one',()=>{
+ const b=valcaronBadgeMatch('descend');
+ keyboardChoice(b,[1,2,6]);
+
+ b.key('1');
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+
+ b.key('1');
+ b.key('2');
+ assert.equal(b.els.get('tokenBtn').disabled,false);
+
+ b.key('q');
+ assert.equal(b.run('state.dice[1].value'),1);
+ assert.equal(b.run('state.tokenUsed.player'),true);
+});
+
+test('novice changes a selected die to two',()=>{
+ const b=valcaronBadgeMatch('novice');
+ keyboardChoice(b,[1,5,6]);
+
+ b.key('3');
+ b.key('q');
+
+ assert.equal(b.run('state.dice[2].value'),2);
+ assert.equal(b.run('state.dice[0].value'),1);
+ assert.equal(b.run('state.dice[1].value'),5);
+ assert.equal(b.run('state.tokenUsed.player'),true);
+});
+
+test('Valcaron manipulation badges cannot rescue a bust',()=>{
+ for(const id of ['ascend','descend','novice']){
+  const b=valcaronBadgeMatch(id);
+
+  smithBust(b,[2,3,4],500);
+
+  assert.equal(b.run('state.phase'),'bust',id);
+  assert.equal(b.run('state.points'),0,id);
+  assert.equal(b.run('state.tokenUsed.player'),false,id);
+  assert.equal(b.els.get('tokenBtn').disabled,true,id);
+ }
+});
+
+test('initiative grants 300 points once and survives reload',()=>{
+ let b=valcaronBadgeMatch('initiative');
+
+ assert.equal(b.run('state.scores.player'),300);
+ assert.equal(b.run('state.scores.ai'),0);
+
+ b=browser(b.storage);
+ assert.equal(b.run('state.scores.player'),300);
+
+ b.run('beginSide("player")');
+ assert.equal(b.run('state.scores.player'),300);
+});
+
+test('trinity recognizes two three four as a passive scoring combination',()=>{
+ const b=valcaronBadgeMatch('trinity');
+
+ b.run('state.phase="rolling";state.pendingDice=[2,3,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+
+ assert.equal(b.run('state.phase'),'choosing');
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+
+ b.key('a');
+ assert.equal(b.run('selectScore()'),200);
+
+ b.key('Enter');
+ assert.equal(b.run('state.scores.player'),200);
+});
+// Amplify badge tests
+
+test('amplify can only be activated before the first roll',()=>{
+ const b=valcaronBadgeMatch('amplify');
+
+ assert.equal(b.els.get('tokenBtn').disabled,false);
+
+ keyboardChoice(b,[1,5,6]);
+
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+
+ b.key('q');
+
+ assert.equal(b.run('state.tokenUsed.player'),false);
+ assert.equal(b.run('state.armed.player'),null);
+});
+
+test('amplify increases banked score by 25 percent rounded down',()=>{
+ const cases=[
+  [150,150],
+  [200,250],
+  [350,400],
+  [750,900],
+  [1000,1250],
+  [1500,1850]
+ ];
+
+ for(const [points,expected] of cases){
+  const b=valcaronBadgeMatch('amplify');
+
+  b.key('q');
+
+  assert.equal(b.run('state.armed.player'),'amplify');
+  assert.equal(b.run('state.tokenUsed.player'),true);
+
+  b.run('state.points='+points+';bank()');
+
+  assert.equal(b.run('state.scores.player'),expected);
+  assert.equal(b.run('state.armed.player'),null);
+  assert.equal(b.run('state.tokenUsed.player'),true);
+ }
+});
+
+test('amplify survives hot dice and applies to the entire turn',()=>{
+ const b=valcaronBadgeMatch('amplify');
+
+ b.key('q');
+
+ keyboardChoice(b,[1,1,1,5,5,5]);
+ b.key('a');
+
+ b.run('commitSelection();redraw()');
+
+ assert.equal(b.run('state.points'),2500);
+ assert.equal(b.run('state.armed.player'),'amplify');
+ assert.equal(b.run('state.scores.player'),0);
+
+ b.run('state.phase="rolling";state.pendingDice=[1,5,2,3,4,6].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+
+ b.key('1');
+ b.key('2');
+ b.key('Enter');
+
+ assert.equal(b.run('state.scores.player'),3300);
+ assert.equal(b.run('state.armed.player'),null);
+});
+
+test('amplify is consumed when the player busts',()=>{
+ const b=valcaronBadgeMatch('amplify');
+
+ b.key('q');
+
+ b.run('state.points=800;state.phase="rolling";state.pendingDice=[2,3,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+
+ assert.equal(b.run('state.phase'),'bust');
+ assert.equal(b.run('state.points'),0);
+ assert.equal(b.run('state.scores.player'),0);
+ assert.equal(b.run('state.armed.player'),null);
+ assert.equal(b.run('state.tokenUsed.player'),true);
+
+ b.run('beginSide("player")');
+
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+});
+
+test('amplify activation survives reload',()=>{
+ let b=valcaronBadgeMatch('amplify');
+
+ b.key('q');
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.armed.player'),'amplify');
+ assert.equal(b.run('state.tokenUsed.player'),true);
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+
+ b.run('state.points=1000;bank()');
+
+ assert.equal(b.run('state.scores.player'),1250);
+ assert.equal(b.run('state.armed.player'),null);
+});
+
+test('amplify cannot be activated twice in one match',()=>{
+ const b=valcaronBadgeMatch('amplify');
+
+ b.key('q');
+ b.run('state.points=400;bank()');
+
+ assert.equal(b.run('state.scores.player'),500);
+
+ b.run('beginSide("player")');
+
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+
+ b.key('q');
+
+ assert.equal(b.run('state.armed.player'),null);
+
+ b.run('state.points=400;bank()');
+
+ assert.equal(b.run('state.scores.player'),900);
+});
+
+// Valcaron NPC badge integration tests
+
+function valcaronNpcBadgeMatch(id){
+ const b=browser();
+
+ b.run('world.accounts.oswin.tokens='+JSON.stringify([id])+
+ ';world.accounts.oswin.token='+JSON.stringify(id));
+
+ encounter(b,'oswin','cash',5);
+
+ return b;
+}
+
+function valcaronNpcRoll(b,values){
+ b.run(
+  'state.side="ai";state.phase="rolling";'+
+  'state.pendingDice='+JSON.stringify(values)+
+  '.map(value=>({type:"bone",value,rot:0}));'+
+  'resolveRoll()'
+ );
+}
+
+test('NPC ascend changes the correct die to five',()=>{
+ const b=valcaronNpcBadgeMatch('ascend');
+
+ valcaronNpcRoll(b,[5,5,4]);
+
+ assert.equal(b.run('state.phase'),'ai-choice');
+
+ b.run('aiChoose()');
+
+ assert.equal(b.run('state.dice[2].value'),5);
+ assert.equal(b.run('state.tokenUsed.ai'),true);
+ assert.equal(b.run('state.tokenUsed.player'),false);
+});
+
+test('NPC descend changes the correct die to one',()=>{
+ const b=valcaronNpcBadgeMatch('descend');
+
+ valcaronNpcRoll(b,[1,1,2]);
+ b.run('aiChoose()');
+
+ assert.equal(b.run('state.dice[2].value'),1);
+ assert.equal(b.run('state.tokenUsed.ai'),true);
+});
+
+test('NPC novice changes the correct die to two',()=>{
+ const b=valcaronNpcBadgeMatch('novice');
+
+ valcaronNpcRoll(b,[2,2,3,5]);
+ b.run('aiChoose()');
+
+ assert.equal(b.run('state.dice[2].value'),2);
+ assert.equal(b.run('state.tokenUsed.ai'),true);
+});
+
+test('NPC manipulation badges cannot rescue a bust',()=>{
+ for(const id of ['ascend','descend','novice']){
+  const b=valcaronNpcBadgeMatch(id);
+
+  b.run('state.points=700');
+  valcaronNpcRoll(b,[2,3,4]);
+
+  assert.equal(b.run('state.phase'),'bust',id);
+  assert.equal(b.run('state.points'),0,id);
+  assert.equal(b.run('state.scores.ai'),0,id);
+  assert.equal(b.run('state.tokenUsed.ai'),false,id);
+ }
+});
+
+test('NPC initiative grants 300 points exactly once',()=>{
+ let b=valcaronNpcBadgeMatch('initiative');
+
+ assert.equal(b.run('state.scores.ai'),300);
+ assert.equal(b.run('state.scores.player'),0);
+ assert.equal(b.run('state.tokenUsed.ai'),false);
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.scores.ai'),300);
+
+ b.run('beginSide("ai")');
+
+ assert.equal(b.run('state.scores.ai'),300);
+});
+
+test('NPC amplify activates and applies its rounded bank bonus',()=>{
+ const b=valcaronNpcBadgeMatch('amplify');
+
+ b.run('beginSide("ai")');
+
+ assert.equal(b.run('state.armed.ai'),null);
+ assert.equal(b.run('state.tokenUsed.ai'),false);
+
+ b.run('state.scores.ai=1000;beginSide("ai")');
+
+ assert.equal(b.run('state.armed.ai'),'amplify');
+ assert.equal(b.run('state.tokenUsed.ai'),true);
+
+ b.run('state.points=750;bank()');
+
+ assert.equal(b.run('state.scores.ai'),1900);
+ assert.equal(b.run('state.armed.ai'),null);
+
+ b.run('beginSide("ai")');
+
+ assert.equal(b.run('state.armed.ai'),null);
+ assert.equal(b.run('state.tokenUsed.ai'),true);
+});
+
+test('NPC amplify is consumed on bust without granting points',()=>{
+ const b=valcaronNpcBadgeMatch('amplify');
+
+ b.run('state.scores.ai=1000;beginSide("ai")');
+
+ assert.equal(b.run('state.armed.ai'),'amplify');
+
+ b.run('state.points=800');
+ valcaronNpcRoll(b,[2,3,4]);
+
+ assert.equal(b.run('state.phase'),'bust');
+ assert.equal(b.run('state.scores.ai'),1000);
+ assert.equal(b.run('state.points'),0);
+ assert.equal(b.run('state.armed.ai'),null);
+ assert.equal(b.run('state.tokenUsed.ai'),true);
+});
+
+test('NPC trinity recognizes and scores its passive combination',()=>{
+ const b=valcaronNpcBadgeMatch('trinity');
+
+ valcaronNpcRoll(b,[2,3,4]);
+
+ assert.equal(b.run('state.phase'),'ai-choice');
+
+ b.run('state.selection=new Set([0,1,2]);commitSelection();bank()');
+
+ assert.equal(b.run('state.scores.ai'),200);
+ assert.equal(b.run('state.tokenUsed.ai'),false);
+});
+
+test('NPC used manipulation badge survives reload',()=>{
+ let b=valcaronNpcBadgeMatch('ascend');
+
+ valcaronNpcRoll(b,[5,5,4]);
+ b.run('aiChoose()');
+
+ assert.equal(b.run('state.tokenUsed.ai'),true);
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.tokenUsed.ai'),true);
+ assert.equal(b.run('state.dice[2].value'),5);
+
+ b.run('beginSide("ai")');
+ valcaronNpcRoll(b,[5,5,4]);
+
+ assert.equal(b.run('flipCompass(2)'),false);
+ assert.equal(b.run('state.dice[2].value'),4);
+});
+
+test('NPC armed amplify survives reload and applies only once',()=>{
+ let b=valcaronNpcBadgeMatch('amplify');
+
+ b.run('state.scores.ai=1000;beginSide("ai")');
+
+ assert.equal(b.run('state.armed.ai'),'amplify');
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.armed.ai'),'amplify');
+ assert.equal(b.run('state.tokenUsed.ai'),true);
+
+ b.run('state.points=1000;bank()');
+
+ assert.equal(b.run('state.scores.ai'),2250);
+ assert.equal(b.run('state.armed.ai'),null);
+
+ b.run('beginSide("ai");state.points=400;bank()');
+
+ assert.equal(b.run('state.scores.ai'),2650);
+});

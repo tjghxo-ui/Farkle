@@ -70,7 +70,15 @@ const TOKENS={
  anchor:{name:'닻의 인장',desc:'한 판에 한 번, 선택한 주사위 하나를 4로 바꾼다.',price:95,kind:'general',set:4},
  pact:{name:'밀약의 인장',desc:'4·4·5를 350점 조합으로 인정한다. 한 굴림에 한 번, 다른 족보와 중복되지 않는다.',flavor:'서로의 이름을 모르는 편이 오래 거래할 수 있는 법이다.',price:180,kind:'general',passive:true,combinations:[{faces:[4,4,5],points:350}]},
  piratecompass:{name:'해적의 나침반',desc:'한 판에 한 번, 현재 굴려둔 모든 주사위를 반대 눈으로 뒤집는다. (1↔6, 2↔5, 3↔4)',flavor:'자침이 항상 서쪽을 가리킨다면 북쪽도 알 수 있다.',kind:'unique',flipAll:true},
- twins:{name:'쌍환의 인장',desc:'2와 5를 200점 조합으로 인정한다. 한 번의 굴림에서 한 조합만 적용하며 기존 족보와 중복 계산하지 않는다.',price:180,kind:'general',passive:true,combinations:[{faces:[2,5],points:200}]}
+ twins:{name:'쌍환의 인장',desc:'2와 5를 200점 조합으로 인정한다. 한 번의 굴림에서 한 조합만 적용하며 기존 족보와 중복 계산하지 않는다.',price:180,kind:'general',passive:true,combinations:[{faces:[2,5],points:200}]},
+
+ // Valcaron general badges
+ ascend:{name:'상승의 인장',desc:'선택한 주사위 하나의 눈을 1 증가시킨다. 6에는 사용할 수 없다.',price:100,kind:'general',shift:1,icon:'↑'},
+ descend:{name:'하강의 인장',desc:'선택한 주사위 하나의 눈을 1 감소시킨다. 1에는 사용할 수 없다.',price:110,kind:'general',shift:-1,icon:'↓'},
+ novice:{name:'미숙의 인장',desc:'선택한 주사위 하나를 2로 바꾼다.',price:65,kind:'general',set:2},
+ initiative:{name:'선점의 인장',desc:'경기 시작 시 300점의 확정 점수를 획득한다.',price:110,kind:'general',passive:true,startPoints:300},
+ amplify:{name:'증폭의 인장',desc:'첫 굴림 이전에 사용한다. 이번 차례에 확정하는 점수가 25% 증가한다.',price:150,kind:'general'},
+ trinity:{name:'삼위의 인장',desc:'2·3·4를 200점 조합으로 인정한다. 한 굴림에 한 번, 다른 족보와 중복되지 않는다.',price:180,kind:'general',passive:true,combinations:[{faces:[2,3,4],points:200}]}
 };
 function standardScore(vals){
  if(!vals.length)return 0;

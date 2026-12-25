@@ -1203,7 +1203,7 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavio
 }
 
 /* 인형 장인의 주사위 */
-.die-doll {
+.die-dollmaker {
   --light:#f1cfa0;
   --base:#d4a16b;
   --shade:#946238;
@@ -1211,7 +1211,7 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavio
   --piplight:#a77c51;
 }
 
-.die-doll .face {
+.die-dollmaker .face {
   border-radius:20%;
 }
 
@@ -1288,4 +1288,108 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavio
     inset 0 0 0 4px #e5d4ae,
     inset 0 0 0 5px #8e795380,
     inset -3px -3px 5px #0004;
+}
+/* Valcaron general badges */
+
+[data-badge="ascend"]{
+ --badge-image:url("assets/badges/ascend.webp");
+ --badge-symbol:"↑";
+}
+
+[data-badge="descend"]{
+ --badge-image:url("assets/badges/descend.webp");
+ --badge-symbol:"↓";
+}
+
+[data-badge="novice"]{
+ --badge-image:url("assets/badges/novice.webp");
+ --badge-symbol:"Ⅱ";
+}
+
+[data-badge="initiative"]{
+ --badge-image:url("assets/badges/initiative.webp");
+ --badge-symbol:"⚑";
+}
+
+[data-badge="amplify"]{
+ --badge-image:url("assets/badges/amplify.webp");
+ --badge-symbol:"×";
+}
+
+[data-badge="trinity"]{
+ --badge-image:url("assets/badges/trinity.webp");
+ --badge-symbol:"△";
+}
+
+/* Temporary metal seal fallback */
+
+:is(.table-badge,.badge-art):is(
+ [data-badge="ascend"],
+ [data-badge="descend"],
+ [data-badge="novice"],
+ [data-badge="initiative"],
+ [data-badge="amplify"],
+ [data-badge="trinity"]
+){
+ position:relative;
+ isolation:isolate;
+}
+
+.table-badge:is(
+ [data-badge="ascend"],
+ [data-badge="descend"],
+ [data-badge="novice"],
+ [data-badge="initiative"],
+ [data-badge="amplify"],
+ [data-badge="trinity"]
+){
+ position:absolute;
+}
+
+:is(.table-badge,.badge-art):is(
+ [data-badge="ascend"],
+ [data-badge="descend"],
+ [data-badge="novice"],
+ [data-badge="initiative"],
+ [data-badge="amplify"],
+ [data-badge="trinity"]
+)::before{
+ content:var(--badge-symbol);
+ position:absolute;
+ inset:6%;
+ display:grid;
+ place-items:center;
+ border-radius:50%;
+ border:2px solid #bba173;
+ background:radial-gradient(
+  circle at 32% 25%,
+  #e2cca0,
+  #a58a5c 55%,
+  #695235
+ );
+ box-shadow:
+  inset 0 0 0 3px #79613f,
+  inset 0 0 0 5px #bba173,
+  0 2px 3px #0008;
+ color:#59432b;
+ font:bold 25px Georgia,serif;
+ text-shadow:0 1px #e2c89b;
+ z-index:-2;
+ pointer-events:none;
+}
+
+:is(.table-badge,.badge-art):is(
+ [data-badge="ascend"],
+ [data-badge="descend"],
+ [data-badge="novice"],
+ [data-badge="initiative"],
+ [data-badge="amplify"],
+ [data-badge="trinity"]
+)::after{
+ content:"";
+ position:absolute;
+ inset:0;
+ background:var(--badge-image) center/contain no-repeat;
+ z-index:-1;
+ pointer-events:none;
 }
