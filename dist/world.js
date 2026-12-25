@@ -16,6 +16,16 @@
   if(stop){const i=Math.max(0,Math.min(stop==='camp'?2:3,slot||0)),night=stop==='camp'?i>=1:i>=2;return {slot:i,time:night?'밤':i?'저녁':'오후',light:night?'night':'evening',image:'assets/scenes/'+stop+'-'+(night?'night':'dusk')+'.webp'};}
   const i=Math.max(0,Math.min(SLOTS,Number.isInteger(slot)?slot:0));
   const location=['village','tavern','shop'].includes(place)?place:'village';
+  
+  if(region==='valcaron'){
+   const scene=location==='village'?'city':location;
+   return {
+    slot:i,
+    time:TIMES[i]||'밤',
+    light:LIGHTS[i],
+    image:'assets/scenes/valcaron-'+scene+'-'+SCENES[i]+'.webp'
+   };
+  }
   if(region==='haarsternort'){
    const scene=location==='tavern'?(venue==='big-tooth'?'big-tooth':'tavern'):location==='shop'?(venue==='gold-shop'?'gold-shop':'dock-shop'):'city';
    return {slot:i,time:TIMES[i]||'밤',light:LIGHTS[i],image:'assets/scenes/haarsternort-'+scene+'-'+(location==='shop'?'day':SCENES[i])+'.webp'};
@@ -78,7 +88,75 @@
   casano:{"name":"카사노","role":"전문 파클꾼","coins":900,"min":30,"max":100,"extra":["rose","rose","rose","silver","brass","brass"],"badges":["retry"],"preferredDrinks":["wine"],"weight":[2,3,4,6,7],"style":"calculated","skill":5,"line":"아름다운 여인을 기다리고 있었는데, 자네라도 좋지."}
  };
  for(const [id,n] of Object.entries(HAAR_NPCS))n.portrait='assets/characters/'+id+'.webp';
- const ALL_NPCS={...NPCS,...SALT_NPCS,...HAAR_NPCS,...TRAVEL_NPCS};
+ 
+const VALCARON_NPCS={
+  gaston:{
+    name:'가스통',role:'조각가',
+    coins:480,min:20,max:80,
+    extra:[],badges:[],
+    preferredDrinks:['wine'],
+    weight:[2,2,3,5,5],
+    style:'calculated',skill:5
+  },
+  paul:{
+    name:'폴 뱅상',role:'화가',
+    coins:90,min:5,max:15,
+    extra:[],badges:[],
+    preferredDrinks:['wine'],
+    weight:[1,1,2,4,4],
+    style:'bold',skill:2
+  },
+  marcel:{
+    name:'마르셀',role:'선술집 주인',
+    coins:350,min:10,max:30,
+    extra:[],badges:[],
+    preferredDrinks:['wine'],
+    weight:[4,4,4,4,4],
+    style:'steady',skill:3
+  },
+  colette:{
+    name:'코레트',role:'빵집 딸',
+    coins:100,min:5,max:15,
+    extra:[],badges:[],
+    preferredDrinks:['cider'],
+    weight:[1,2,3,4,2],
+    style:'cautious',skill:2
+  },
+  remi:{
+    name:'레미',role:'성벽 경비병',
+    coins:150,min:5,max:20,
+    extra:[],badges:[],
+    preferredDrinks:['beer'],
+    weight:[1,1,2,4,5],
+    style:'bold',skill:2
+  },
+  bastien:{
+    name:'바스티앙',role:'인형 제작 견습생',
+    coins:120,min:5,max:20,
+    extra:[],badges:[],
+    preferredDrinks:['cider'],
+    weight:[2,2,3,4,3],
+    style:'steady',skill:3
+  },
+  eloise:{
+    name:'엘로이즈',role:'주사위 장인',
+    coins:500,min:20,max:60,
+    extra:[],badges:[],
+    preferredDrinks:['wine'],
+    weight:[1,1,1,2,5],
+    style:'calculated',skill:4
+  }
+};
+
+ 
+const ALL_NPCS={
+  ...NPCS,
+  ...SALT_NPCS,
+  ...HAAR_NPCS,
+  ...VALCARON_NPCS,
+  ...TRAVEL_NPCS
+};
+
  const SALT_SHOP={bone:{stock:8,price:6},wetwood:{stock:3,price:32},sinker:{stock:2,price:40},shell:{stock:2,price:55},luck:{stock:1,price:48,badge:true},retry:{stock:1,price:70,badge:true}};
  const HAAR_SHOPS={"dock-shop":{"name":"부두의 교역소","merchant":"sabina","shop":{"bone":{"stock":8,"price":6},"sinker":{"stock":3,"price":40},"shell":{"stock":2,"price":55},"sailor":{"stock":2,"price":65},"leadweight":{"stock":2,"price":65},"whalebone":{"stock":1,"price":80},"coral":{"stock":1,"price":100},"anchor":{"stock":1,"price":95,"badge":true},"courage":{"stock":1,"price":120,"badge":true}},"rare":["whalebone","coral","anchor","courage"]},"gold-shop":{"name":"황금 저울","merchant":"katharina","shop":{"navigator":{"stock":2,"price":110},"ivorytusk":{"stock":1,"price":110},"amethyst":{"stock":1,"price":150},"rose":{"stock":1,"price":220},"silver":{"stock":1,"price":225},"golden":{"stock":1,"price":300},"harmony":{"stock":1,"price":150,"badge":true},"abundance":{"stock":1,"price":150,"badge":true},"inspection":{"stock":1,"price":180,"badge":true}},"rare":["rose","silver","golden","inspection","harmony","abundance"]}};
  const TRADER_SHOPS={
@@ -95,12 +173,28 @@
   wine:{name:'포도주',price:5},
   moonshine:{name:'밀주',price:4},milk:{name:'우유',price:2},darkbeer:{name:'흑맥주',price:3},rum:{name:'럼주',price:6}
  });
- const REGIONS={
+ 
+const REGIONS={
   bramfield:{name:'브램필드',tavern:'오스윈의 선술집',shopName:'마르타의 잡화점',merchant:'marta',tavernKeeper:'oswin',drinks:['beer','cider','mead','wine'],npcs:Object.keys(NPCS),shop:SHOP,maxStake:30,workPay:5,workName:'밀 수확하기',tavernDescription:'장작불과 주사위'},
   saltvik:{name:'살트비크',tavern:'로언의 야외 선술집',shopName:'헤스터의 잡화점',merchant:'hester',tavernKeeper:'rowan',drinks:['beer','cider','wine','moonshine'],npcs:[...Object.keys(SALT_NPCS),'felix'],shop:SALT_SHOP,maxStake:50,workPay:7,workName:'생선 분류하기',tavernDescription:'바닷바람과 주사위'},
-  haarsternort:{name:'하르슈테른오르트',hub:'도심',tavern:'비린내',additionalTaverns:[{id:'big-tooth',name:'큰 이빨',available:true}],additionalShops:[{id:'gold-shop',name:'황금 저울'}],shopName:'부두의 교역소',merchant:'sabina',tavernKeeper:'hagen',drinks:['darkbeer','rum','wine','cider'],npcs:[...Object.keys(HAAR_NPCS),'felix'],shop:HAAR_SHOPS['dock-shop'].shop,maxStake:100,workPay:10,workName:'화물 선적하기',tavernDescription:'젖은 나무와 짠 바람'}
- };
- const TRAVEL_FARE=15;
+  haarsternort:{name:'하르슈테른오르트',hub:'도심',tavern:'비린내',additionalTaverns:[{id:'big-tooth',name:'큰 이빨',available:true}],additionalShops:[{id:'gold-shop',name:'황금 저울'}],shopName:'부두의 교역소',merchant:'sabina',tavernKeeper:'hagen',drinks:['darkbeer','rum','wine','cider'],npcs:[...Object.keys(HAAR_NPCS),'felix'],shop:HAAR_SHOPS['dock-shop'].shop,maxStake:100,workPay:10,workName:'화물 선적하기',tavernDescription:'젖은 나무와 짠 바람'},
+  valcaron:{
+    name:'발카론',
+    hub:'도심',
+    tavern:'빈 액자',
+    shopName:'여섯 면',
+    merchant:'eloise',
+    tavernKeeper:'marcel',
+    drinks:['beer','cider','wine'],
+    npcs:Object.keys(VALCARON_NPCS),
+    shop:{},
+    maxStake:80,
+    workPay:10,
+    workName:'안료 갈기',
+    tavernDescription:'그림과 포도주'
+  }
+};
+const TRAVEL_FARE=15;
  function stopKind(w){return w.journey?.stop||null;}
  function slotsFor(w){return stopKind(w)==='camp'?2:stopKind(w)==='inn'?3:SLOTS;}
  function baseRegionInfo(w){const stop=stopKind(w);return stop?{name:stop==='camp'?'야영지':'길목의 여관',tavern:stop==='camp'?'야영지':'길목의 여관',shopName:'',shop:{},npcs:[],maxStake:50,workPay:0,workName:''}:REGIONS[w.region]||REGIONS.bramfield;}
@@ -182,6 +276,21 @@
   w.uniqueBadgeIntroduced??={};w.uniqueBadgeIntroduced.fish=true;w.uniqueBadgeIntroduced.compass=true;
   w.visitedSaltvik=true;ensureTraders(w);E.ensure(w);
  }
+ 
+function introduceValcaron(w,player){
+  if(w.visitedValcaron)return;
+
+  w.stocks??={bramfield:w.stock};
+  w.stocks.valcaron={};
+
+  for(const [id,n] of Object.entries(VALCARON_NPCS)){
+    w.accounts[id]??=account(n);
+  }
+
+  w.visitedValcaron=true;
+  E.ensure(w);
+}
+
  function introduceHaar(w,player){
   if(w.visitedHaarsternort)return;
   w.stocks??={bramfield:w.stock};w.stocks.haarsternort={};
@@ -201,10 +310,13 @@
   return REGIONS[region]?.npcs.includes(id)||false;
  }
  // Undirected road graph: each connection is declared once.
+ 
  const ROADS=Object.freeze([
   {from:'bramfield',to:'saltvik',days:1,fare:TRAVEL_FARE},
-  {from:'saltvik',to:'haarsternort',days:5,fare:35}
+  {from:'saltvik',to:'haarsternort',days:5,fare:35},
+  {from:'haarsternort',to:'valcaron',days:3,fare:25}
  ]);
+
  function travelRoutes(w){return ROADS.filter(r=>r.from===w.region||r.to===w.region).map(r=>({to:r.from===w.region?r.to:r.from,days:r.days,fare:r.fare}));}
  function discoveredRegions(w){return Object.keys(REGIONS).filter(id=>id==='bramfield'||id===w.region||(id==='saltvik'&&w.visitedSaltvik)||(id==='haarsternort'&&w.visitedHaarsternort)||w.discoveredRegions?.includes(id));}
  function hubName(w){return REGIONS[w.region]?.hub||'마을';}
@@ -214,7 +326,24 @@
  function canTravel(w,player,dest=travelDestination(w)){const route=travelRoutes(w).find(r=>r.to===dest);return !!route&&!w.journey&&w.place==='village'&&!w.activeWork&&!w.encounter&&player.coins>=route.fare;}
  function routeStops(days){return days>=5?[{offset:2,kind:'camp'},{offset:days-1,kind:'inn'}]:days>=3?[{offset:days-1,kind:'camp'}]:[];}
  function drawDrinks(rng){const all=Object.keys(DRINKS),out=[];while(out.length<4){out.push(all.splice(Math.min(all.length-1,Math.floor(rng()*all.length)),1)[0]);}return out;}
- function arrive(w,player,dest){if(dest==='saltvik')introduceSaltvik(w,player);if(dest==='haarsternort')introduceHaar(w,player);w.stocks??={bramfield:w.stock};w.stocks[w.region]=w.stock;w.region=dest;w.discoveredRegions=[...new Set([...discoveredRegions(w),dest])];w.stock=w.stocks[dest];w.place='village';delete w.journey;return dest;}
+ 
+function arrive(w,player,dest){
+  if(dest==='saltvik')introduceSaltvik(w,player);
+  if(dest==='haarsternort')introduceHaar(w,player);
+  if(dest==='valcaron')introduceValcaron(w,player);
+
+  w.stocks??={bramfield:w.stock};
+  w.stocks[w.region]=w.stock;
+  w.region=dest;
+  w.discoveredRegions=[
+    ...new Set([...discoveredRegions(w),dest])
+  ];
+  w.stock=w.stocks[dest];
+  w.place='village';
+  delete w.journey;
+  return dest;
+}
+
  function advanceJourney(w,player,rng=Math.random){
   if(!w.journey||w.encounter||w.activeWork)throw Error('지금은 여정을 이어갈 수 없다.');
   const j=w.journey,next=j.stops[j.index],day=next?j.departDay+next.offset:j.arrivalDay;
@@ -229,13 +358,35 @@
   w.journey={from:w.region,to:dest,route:routeKey(w.region,dest),departDay:w.day,arrivalDay:w.day+days,stops:routeStops(days),index:0,stop:null,drinks:[]};
   return advanceJourney(w,player,rng);
  }
- function ensureRegions(w){
+ 
+function ensureRegions(w){
   ensureTravelAccounts(w);ensureTraders(w);
-  if(!w.visitedSaltvik&&!w.visitedHaarsternort)return;
+
+  if(!w.visitedSaltvik&&!w.visitedHaarsternort&&!w.visitedValcaron)return;
+
   w.stocks??={bramfield:stockFor(SHOP),saltvik:stockFor(SALT_SHOP)};
-  if(w.visitedHaarsternort){w.stocks.haarsternort??={};for(const [id,n] of Object.entries(HAAR_NPCS))w.accounts[id]??=account(n);ensureHaarShops(w);if(w.encounter?.venue){if(w.encounter.place==='tavern')w.tavernId=w.encounter.venue;else if(w.encounter.place==='shop')w.shopId=w.encounter.venue;}}
-  w.stocks[w.region]=w.stock||w.stocks[w.region];w.stock=w.stocks[w.region];
- }
+
+  if(w.visitedHaarsternort){
+    w.stocks.haarsternort??={};
+    for(const [id,n] of Object.entries(HAAR_NPCS))w.accounts[id]??=account(n);
+    ensureHaarShops(w);
+    if(w.encounter?.venue){
+      if(w.encounter.place==='tavern')w.tavernId=w.encounter.venue;
+      else if(w.encounter.place==='shop')w.shopId=w.encounter.venue;
+    }
+  }
+
+  if(w.visitedValcaron){
+    w.stocks.valcaron??={};
+    for(const [id,n] of Object.entries(VALCARON_NPCS)){
+      w.accounts[id]??=account(n);
+    }
+  }
+
+  w.stocks[w.region]=w.stock||w.stocks[w.region];
+  w.stock=w.stocks[w.region];
+}
+
  function account(n){
   const owned={bone:6};for(const type of n.extra)owned[type]=(owned[type]||0)+1;
   return {coins:n.coins,owned,deck:[...Array(6-n.extra.length).fill('bone'),...n.extra],tokens:[...n.badges],token:n.badges[0]||null};
@@ -414,10 +565,18 @@
   E.advanceTraders(w,next,TRADER_SHOPS,rng);
   ensureTravelAccounts(w);
   // Small off-screen earnings cover future stakes without replenishing lost prizes.
-  E.advanceTravel(w,next,rng);E.advanceHaar(w,next,rng,HAAR_SHOPS);
+  
+E.advanceTravel(w,next,rng);
+E.advanceHaar(w,next,rng,HAAR_SHOPS);
+E.advanceValcaron(w,next,rng);
+
   w.day=next;w.slot=0;w.met={};w.drinkMet={};w.tableDrink=null;w.matches=0;w.workCount=0;w.encounter=null;w.place='village';}
  // Work dice are fair six-sided dice, independent of the player's equipment.
  const WORK_JOBS=Object.freeze({
+  valcaron:Object.freeze({
+   count:6,
+   faces:['ore','ore','ore','ore','powder','powder']
+  }),
   bramfield:Object.freeze({count:5,faces:['stone','stone','wheat','wheat','wheat','bundle']}),
   saltvik:Object.freeze({count:6,faces:['herring','cod','flounder','sardine','mackerel','mullet']}),
   haarsternort:Object.freeze({count:6,faces:['crate','crate','barrel','barrel','sack','sack']})
@@ -450,7 +609,10 @@
  function workResult(w){
   const a=w.activeWork;if(!a)return null;
   let amount,bonus;
-  if(a.region==='saltvik'){
+    if(a.region==='valcaron'){
+   amount=a.dice.filter(n=>n>=4).length;
+   bonus=amount*2;
+  }else if(a.region==='saltvik'){
    const counts=Array(6).fill(0);for(const n of a.dice)counts[n]++;
    amount=counts.reduce((sum,n)=>sum+Math.floor(n/2),0);bonus=[0,1,2,4][amount];
   }else if(a.region==='haarsternort'){
@@ -502,5 +664,5 @@
   if(item.badge)player.tokens.push(id);else player.owned[id]=(player.owned[id]||0)+1;
   return item.price;
  }
- return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,TRAVEL_NPCS,ALL_NPCS,SALT_NPCS,HAAR_NPCS,SHOP,SALT_SHOP,HAAR_SHOPS,REGIONS,ROADS,DRINKS,TRAVEL_FARE,discoveredRegions,hubName,canRest,regionInfo,venueId,selectVenue,tavernForNpc,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelRoutes,travelDestination,canTravel,travel,advanceJourney,routeStops,stopKind,slotsFor,stopDue,travellerPosition,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,regionMaxStake,specialOffer,canSpend,workCount,canWork,workJob,beginWork,ensureWork,toggleWork,rerollWork,workResult,finishWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
+ return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,TRAVEL_NPCS,ALL_NPCS,SALT_NPCS,HAAR_NPCS,VALCARON_NPCS,SHOP,HAAR_NPCS,SHOP,SALT_SHOP,HAAR_SHOPS,REGIONS,ROADS,DRINKS,TRAVEL_FARE,discoveredRegions,hubName,canRest,regionInfo,venueId,selectVenue,tavernForNpc,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelRoutes,travelDestination,canTravel,travel,advanceJourney,routeStops,stopKind,slotsFor,stopDue,travellerPosition,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,regionMaxStake,specialOffer,canSpend,workCount,canWork,workJob,beginWork,ensureWork,toggleWork,rerollWork,workResult,finishWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
 });

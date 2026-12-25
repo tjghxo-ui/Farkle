@@ -43,7 +43,8 @@ function loadGame(){
   world.tableDrink=world.place==='tavern'&&World.canSpend(world)&&World.drinkCount(profile,world.tableDrink)?world.tableDrink:null;
   World.ensureRegions(world);
   for(const [id,n] of Object.entries(World.HAAR_NPCS))if(world.accounts[id])world.accounts[id]=normalizeAccount(world.accounts[id],{coins:n.coins,owned:{bone:6},deck:Array(6).fill('bone'),tokens:[],token:null});
-   for(const id of Object.keys(World.TRAVEL_NPCS))world.accounts[id]=normalizeAccount(world.accounts[id],defaults.accounts[id]);
+  for(const [id,n] of Object.entries(World.VALCARON_NPCS))if(world.accounts[id])world.accounts[id]=normalizeAccount(world.accounts[id],{coins:n.coins,owned:{bone:6},deck:Array(6).fill('bone'),tokens:[],token:null});
+  for(const id of Object.keys(World.TRAVEL_NPCS))world.accounts[id]=normalizeAccount(world.accounts[id],defaults.accounts[id]);
   World.ensureWork(world);
   World.ensureEconomy(world);World.ensureSpecialBadges(world,profile);
   return {profile,world,match:raw?.match||null};
@@ -84,7 +85,9 @@ if(inMatchView){
  state.scenePlace=world.encounter?World.encounterPlace(world.encounter):loaded.match?.scenePlace==='shop'?'shop':'tavern';
 }
 if(world.encounter?.started&&!inMatchView)world.encounter.started=false;
-function npcId(){return state.opponentId||world.encounter?.npcId||(world.region==='haarsternort'?'hagen':world.region==='saltvik'?'rowan':'oswin')}
+function npcId(){
+ return state.opponentId||world.encounter?.npcId||World.REGIONS[world.region]?.tavernKeeper||'oswin';
+}
 function npc(){return World.ALL_NPCS[npcId()]}
 function rivalName(){return npc().name}
 Object.defineProperty(profile,'rival',{enumerable:false,get:()=>world.accounts[npcId()]});
@@ -129,7 +132,18 @@ function framePortrait(element,id){
  element.style.setProperty('--portrait-match',f?f.match+'%':'100%');
  element.style.setProperty('--portrait-journal',f?f.journal+'%':'100%');
 }
-function setPortrait(element,id){const n=World.ALL_NPCS[id];if(element.getAttribute('src')!==n.portrait)element.setAttribute('src',n.portrait);element.setAttribute('alt',n.name+' 일러스트');framePortrait(element,id)}
+function setPortrait(element,id){
+ const n=World.ALL_NPCS[id];
+ const src=n?.portrait;
+ element.style.visibility=src?'':'hidden';
+ if(src){
+  if(element.getAttribute('src')!==src)element.setAttribute('src',src);
+ }else{
+  element.removeAttribute('src');
+ }
+ element.setAttribute('alt',n.name+' 일러스트');
+ framePortrait(element,id);
+}
 // Presentation only: wait for the new image, then play once per new encounter.
 let arrivalTicket=0;
 function clearArrival(){
@@ -263,9 +277,19 @@ function renderSpeech(){
 function renderReaction(){
  const portrait=$('matchPortrait'),reaction=state.reaction;
  const mood=reaction?.mood||'neutral',id=npcId();
- const src=mood==='concerned'?'assets/characters/reactions/'+id+'-concerned.webp':npc().portrait;
- if(portrait.getAttribute('src')!==src)portrait.setAttribute('src',src);
- portrait.setAttribute('alt',npc().name+' 일러스트');framePortrait(portrait,id);
+ const src=npc().portrait
+  ?(mood==='concerned'&&!World.VALCARON_NPCS[id]
+    ?'assets/characters/reactions/'+id+'-concerned.webp'
+    :npc().portrait)
+  :null;
+ portrait.style.visibility=src?'':'hidden';
+ if(src){
+  if(portrait.getAttribute('src')!==src)portrait.setAttribute('src',src);
+ }else{
+  portrait.removeAttribute('src');
+ }
+ portrait.setAttribute('alt',npc().name+' 일러스트');
+ framePortrait(portrait,id);
  portrait.setAttribute('data-mood',mood);
  renderSpeech();
 }
@@ -504,7 +528,7 @@ function startMatch(){
  inMatchView=true;companion(null,null,'','encounterParrot');clearArrival();$('worldView').hidden=true;$('matchView').hidden=false;$('matchDetails').open=false;
  window.scrollTo?.(0,0);
  $('rollBtn').focus({preventScroll:true});
- if(window.Image){const preloader=new window.Image();preloader.src='assets/characters/reactions/'+id+'-concerned.webp';}
+ if(window.Image&&!World.VALCARON_NPCS[id]){const preloader=new window.Image();preloader.src='assets/characters/reactions/'+id+'-concerned.webp';}
  renderLoadout();renderMatchScene();
  log('대결 시작 · '+rivalName()+' · '+MODE_LABELS[mode]+' · '+terms.target.toLocaleString('ko-KR')+'점');
  notice('컵이 놓여 있다.');redraw();syncNav();return true;
@@ -925,7 +949,7 @@ function renderJournal(body){
  body.append(categoryTabs(groups,journalCategory,id=>{journalCategory=id;openModal('journal')}));
  const grid=div('inventory-grid journal-grid'),filtered=ids.filter(id=>journalCategory==='all'||journalGroup(id)===journalCategory);
  for(const id of filtered){
-  const n=World.ALL_NPCS[id],card=div('journal-card'),img=document.createElement('img');img.src=n.portrait;img.alt=n.name;img.className='journal-portrait';framePortrait(img,id);
+  const n=World.ALL_NPCS[id],card=div('journal-card'),img=document.createElement('img');if(n.portrait){img.src=n.portrait;}else{img.style.visibility='hidden';}img.alt=n.name;img.className='journal-portrait';framePortrait(img,id);
   const preview=button('',()=>openModal('journal-detail',{id}),false,'journal-preview');preview.setAttribute('aria-label',n.name+' 원본 일러스트 보기');preview.append(img);
   const info=div('journal-person');info.append(div('item-name',n.name),div('item-detail',n.role),div('journal-drink',(n.preferredDrinks||[]).map(d=>World.DRINKS[d]?.name).filter(Boolean).join(' · ')||'—'));
   card.setAttribute('data-npc',id);card.append(preview,info);grid.append(card);
@@ -936,7 +960,7 @@ function renderJournal(body){
 function renderJournalDetail(body,id){
  const n=World.ALL_NPCS[id];if(!n||!(world.journalKnown||[]).includes(id))return renderJournal(body);
  modalHeader(n.name,n.role);
- const detail=div('journal-detail'),img=document.createElement('img');img.src=n.portrait;img.alt=n.name+' 원본 일러스트';img.className='journal-full-portrait';
+ const detail=div('journal-detail'),img=document.createElement('img');if(n.portrait){img.src=n.portrait;}else{img.style.visibility='hidden';}img.alt=n.name+' 원본 일러스트';img.className='journal-full-portrait';
  detail.append(img);body.append(detail);
  const actions=div('journal-detail-actions');actions.append(div('journal-drink',(n.preferredDrinks||[]).map(d=>World.DRINKS[d]?.name).filter(Boolean).join(' · ')||'—'),button('일지로 돌아가기',()=>openModal('journal'),false,'page-button'));body.append(actions);
 }
@@ -1190,6 +1214,23 @@ function renderShop(show,open){
  }
  paginateGrid($('shopItems'),'shop-'+world.region+'-'+(World.venueId(world,'shop')||''));
 }
+const VALCARON_VILLAGE_ATMOSPHERE=[
+ '성벽 너머로 아침이 밝아온다.',
+ '장인들이 작업장의 문을 연다.',
+ '골목에 갓 구운 빵 냄새가 퍼진다.',
+ '석벽에 따뜻한 햇살이 비친다.',
+ '화가들이 그림을 거두어들인다.',
+ '성벽 아래로 고요한 밤이 찾아왔다.'
+];
+
+const VALCARON_TAVERN_ATMOSPHERE=[
+ '마르셀이 탁자를 닦고 있다.',
+ '벽에 걸린 그림들이 햇빛을 받는다.',
+ '어디선가 그림에 관한 논쟁이 들려온다.',
+ '장인들이 하나둘 자리를 잡는다.',
+ '포도주와 이야기가 오간다.',
+ '빈 액자 아래로 촛불이 흔들린다.'
+];
 function renderWorld(animateArrival=false){
  const place=world.place,encounter=world.encounter,slot=World.sceneSlot(world),region=World.regionInfo(world),salt=world.region==='saltvik',haar=world.region==='haarsternort',stop=World.stopKind(world),limit=World.slotsFor(world);
  $('worldView').setAttribute('data-place',place);$('worldView').setAttribute('data-region',world.region);$('worldView').setAttribute('data-stop',stop||'');
@@ -1214,7 +1255,7 @@ function renderWorld(animateArrival=false){
  extraShops.hidden=!extraShops.children.length;
  $('travelBtn').disabled=!unlocked()||!!stop||!!world.encounter||!World.travelRoutes(world).length;
  $('worldSub').hidden=place!=='village';
- $('worldSub').textContent=place==='village'?(haar?['항구에 아침이 밝아온다.','부두가 분주하다.','화물이 쌓여 있다.','바다 위로 빛이 기운다.','도시의 등불이 켜진다.','항구에도 밤이 찾아왔다.']:salt?Dialogue.saltvik.atmosphere.village:VILLAGE_ATMOSPHERE)[scene.slot]:'';
+ $('worldSub').textContent=place==='village'?(haar?['항구에 아침이 밝아온다.','부두가 분주하다.','화물이 쌓여 있다.','바다 위로 빛이 기운다.','도시의 등불이 켜진다.','항구에도 밤이 찾아왔다.']:world.region==='valcaron'?VALCARON_VILLAGE_ATMOSPHERE:salt?Dialogue.saltvik.atmosphere.village:VILLAGE_ATMOSPHERE)[scene.slot]:'';
  const meeting=!!encounter&&place===World.encounterPlace(encounter);
  const shopOpen=place==='shop'&&World.shopOpen(world),merchant=shopOpen&&!meeting;
  $('worldPortrait').hidden=$('worldForeground').hidden=!(meeting||merchant);
@@ -1226,7 +1267,7 @@ function renderWorld(animateArrival=false){
  const waiting=World.tavernWaitCandidates(world,profile).length>0||!!stop&&!world.tableDrink;
  $('meetBtn').textContent='시간을 보낸다';$('meetBtn').disabled=!World.canSpend(world)||!waiting;$('meetBtn').hidden=meeting||night;
  renderTavernDrinks(place==='tavern'&&!meeting&&!night&&World.canSpend(world));
- $('tavernIntro').textContent=stop?(night?'여정을 이어갈 시간이다.':stop==='camp'?'모닥불 곁에 빈자리가 있다.':'여행자들의 이야기가 들려온다.'):!night&&!waiting&&!encounter?(world.tableDrink?'이 잔을 반길 손님이 보이지 않는다.':'새로운 손님은 보이지 않는다.'):(!night&&scene.slot===0&&!salt&&!haar&&!World.isPresent(world,'felix')&&World.memoryFor(world,'felix').meetings)?'펠릭스의 자리가 비어 있다.':(haar?(World.venueId(world,'tavern')==='big-tooth'?['창가로 아침 햇살이 들어온다.','상인들이 이야기를 나눈다.','벽에 걸린 거대한 이빨이 눈에 띈다.','등불이 하나둘 켜진다.','카타리나가 손님들을 맞는다.','모두가 자리를 떠난 모양이다.']:['하겐이 잔을 닦고 있다.','젖은 나무 냄새가 밴다.','부두에서 소란스러운 소리가 들린다.','노동자들이 하나둘 모여든다.','술잔이 부딪히는 소리가 들린다.','모두가 자리를 떠난 모양이다.']):salt?Dialogue.saltvik.atmosphere.tavern:TAVERN_ATMOSPHERE)[scene.slot];
+ $('tavernIntro').textContent=stop?(night?'여정을 이어갈 시간이다.':stop==='camp'?'모닥불 곁에 빈자리가 있다.':'여행자들의 이야기가 들려온다.'):!night&&!waiting&&!encounter?(world.tableDrink?'이 잔을 반길 손님이 보이지 않는다.':'새로운 손님은 보이지 않는다.'):(!night&&scene.slot===0&&world.region==='bramfield'&&!World.isPresent(world,'felix')&&World.memoryFor(world,'felix').meetings)?'펠릭스의 자리가 비어 있다.':(haar?(World.venueId(world,'tavern')==='big-tooth'?['창가로 아침 햇살이 들어온다.','상인들이 이야기를 나눈다.','벽에 걸린 거대한 이빨이 눈에 띈다.','등불이 하나둘 켜진다.','카타리나가 손님들을 맞는다.','모두가 자리를 떠난 모양이다.']:['하겐이 잔을 닦고 있다.','젖은 나무 냄새가 밴다.','부두에서 소란스러운 소리가 들린다.','노동자들이 하나둘 모여든다.','술잔이 부딪히는 소리가 들린다.','모두가 자리를 떠난 모양이다.']):world.region==='valcaron'?VALCARON_TAVERN_ATMOSPHERE:salt?Dialogue.saltvik.atmosphere.tavern:TAVERN_ATMOSPHERE)[scene.slot];
  $('tavernIntro').hidden=meeting;
  $('encounterCard').hidden=$('declineBtn').hidden=!meeting;
  $('returnHubBtn').hidden=place==='village'||!!stop||meeting;
@@ -1329,39 +1370,79 @@ $('meetBtn').onclick=()=>spendTime();$('challengeBtn').onclick=openEncounter;$('
 $('declineBtn').onclick=()=>{try{World.decline(world);if(World.stopDue(world))return resumeJourney();tradeBrowsing=false;tradeReply='';worldMessage(world.place==='shop'?'':'손님이 자리를 떠났다.');renderWorld()}catch(e){worldMessage(e.message,'bad')}};
 // Painted work dice reuse the match cube geometry without inventory bonuses.
 const WORK_MARKS={
+ lapisOre:{name:'청금석',mark:'◆',color:'#3159a1',image:'lapis-ore.webp'},
+ lapisPowder:{name:'청금석 가루',mark:'≋',color:'#3159a1',image:'lapis-powder.webp'},
+ malachiteOre:{name:'공작석',mark:'◆',color:'#32805a',image:'malachite-ore.webp'},
+ malachitePowder:{name:'공작석 가루',mark:'≋',color:'#32805a',image:'malachite-powder.webp'},
+ cinnabarOre:{name:'진사',mark:'◆',color:'#b84034',image:'cinnabar-ore.webp'},
+ cinnabarPowder:{name:'진사 가루',mark:'≋',color:'#b84034',image:'cinnabar-powder.webp'},
  stone:{name:'돌',mark:'●',color:'#66635a'},wheat:{name:'밀',mark:'♧',color:'#876014'},bundle:{name:'밀단',mark:'≋',color:'#a47828'},
  herring:{name:'청어',mark:'➜',color:'#356b77'},cod:{name:'대구',mark:'✦',color:'#815f37'},flounder:{name:'가자미',mark:'◆',color:'#9b6b41'},
  sardine:{name:'정어리',mark:'◀',color:'#586b82'},mackerel:{name:'고등어',mark:'≋',color:'#446552'},mullet:{name:'숭어',mark:'◉',color:'#825d74'},crate:{name:'상자',mark:'▣',color:'#85582f'},barrel:{name:'나무통',mark:'▰',color:'#9c6334'},sack:{name:'자루',mark:'●',color:'#8a7959'}
 };
+
 function workCube(value,i,held,animate){
- const a=world.activeWork,faces=World.workJob(world).faces,face=WORK_MARKS[faces[value]];
- const el=document.createElement('button');el.type='button';el.className='dice-slot die-bone work-die clickable';
- el.style.setProperty('--orientation',orientation[value+1]);el.style.setProperty('--rot',((i%3)-1)*5+'deg');
- el.setAttribute('aria-label',(i+1)+'번 '+face.name+(held?' 보관됨':''));el.setAttribute('aria-pressed',held);
- el.setAttribute('aria-keyshortcuts',String(i+1));el.title=face.name;el.disabled=a.rerolled;el.addEventListener('click',()=>toggleWorkDie(i));
- el.classList.toggle('selected',held);el.classList.toggle('work-tumble',animate);
- const cube=div('cube');cube.setAttribute('aria-hidden','true');
+ const a=world.activeWork;
+ const mineral=['lapis','malachite','cinnabar'][Math.floor(i/2)];
+ const faces=a.region==='valcaron'
+  ?Array.from({length:6},(_,j)=>mineral+(j<4?'Ore':'Powder'))
+  :World.workJob(world).faces;
+ const face=WORK_MARKS[faces[value]];
+ const el=document.createElement('button');
+ el.type='button';
+ el.className='dice-slot die-bone work-die clickable';
+ el.style.setProperty('--orientation',orientation[value+1]);
+ el.style.setProperty('--rot',((i%3)-1)*5+'deg');
+ el.setAttribute('aria-label',(i+1)+'번 '+face.name+(held?' 보관됨':''));
+ el.setAttribute('aria-pressed',held);
+ el.setAttribute('aria-keyshortcuts',String(i+1));
+ el.title=face.name;
+ el.disabled=a.rerolled;
+ el.addEventListener('click',()=>toggleWorkDie(i));
+ el.classList.toggle('selected',held);
+ el.classList.toggle('work-tumble',animate);
+ const cube=div('cube');
+ cube.setAttribute('aria-hidden','true');
  for(let j=0;j<6;j++){
-  const mark=WORK_MARKS[faces[j]],side=div('face face'+(j+1)+' work-face');
+  const mark=WORK_MARKS[faces[j]];
+  const side=div('face face'+(j+1)+' work-face');
   side.style.setProperty('--mark-color',mark.color);
-  const glyph=div('work-glyph work-mark-'+faces[j],mark.mark);side.append(glyph,div('work-face-label',mark.name));cube.append(side);
+  const glyph=div('work-glyph work-mark-'+faces[j],mark.mark);
+  if(mark.image){
+   const img=document.createElement('img');
+   img.alt=mark.name;
+   img.style.width='100%';
+   img.style.height='100%';
+   img.style.objectFit='contain';
+   img.onload=()=>glyph.replaceChildren(img);
+   img.src='assets/work/'+mark.image;
+  }
+  side.append(glyph,div('work-face-label',mark.name));
+  cube.append(side);
  }
- el.append(cube);return el;
+ el.append(cube);
+ return el;
 }
+
 function renderWork(animated=[]){
  const a=world.activeWork;if(!a)return;
  const fish=a.region==='saltvik',cargo=a.region==='haarsternort',region=World.regionInfo(world),result=World.workResult(world);
  inMatchView=false;$('worldView').hidden=true;$('matchView').hidden=true;$('workView').hidden=false;
  $('workView').setAttribute('data-region',a.region);
  $('workRegion').textContent=region.name;$('workTitle').textContent=region.workName;$('workDay').textContent=a.day+'일차 · '+World.TIMES[a.slot];
- $('workAmountLabel').textContent=cargo?'선적 화물':fish?'생선 상자':'수확량';$('workAmount').textContent=String(result.amount);
+ $('workAmountLabel').textContent=a.region==='valcaron'?'생산한 안료':cargo?'선적 화물':fish?'생선 상자':'수확량';
+ $('workAmount').textContent=String(result.amount);
  $('workPay').textContent=result.pay+' 크렌';
  const dice=$('workDice');dice.replaceChildren();dice.setAttribute('data-count',a.dice.length);
  a.dice.forEach((v,i)=>{
   const held=a.held.includes(i),wrap=div('work-die-wrap');
   wrap.append(workCube(v,i,held,animated.includes(i)),div('work-die-key',String(i+1)));dice.append(wrap);
  });
- $('workLegend').textContent=cargo?'상자 + 나무통 + 자루 = 화물 1묶음':fish?'같은 생선 2개 = 상자 1개':'돌 0 · 밀 1 · 밀단 2';
+ $('workLegend').textContent=a.region==='valcaron'
+ ?'광물 0 · 가루 1 · 가루당 2크렌 추가'
+ :cargo?'상자 + 나무통 + 자루 = 화물 1묶음'
+ :fish?'같은 생선 2개 = 상자 1개'
+ :'돌 0 · 밀 1 · 밀단 2';
  $('workHint').textContent=a.rerolled?'재굴림 완료':'주사위 보관 · 재굴림 1회';
  $('workRerollBtn').disabled=a.rerolled||a.held.length===a.dice.length;
  $('workFinishBtn').disabled=false;

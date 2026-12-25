@@ -30,6 +30,32 @@
  const HAAR_POLICIES={katharina:[[16,24],12,900,5,['amethyst','brass','silver']],leonora:[[13,21],9,750,6,['navigator','whalebone','sailor']],kaspar:[[10,15],7,500,5,['sinker','leadweight']],balthazar:[[18,28],12,1500,6,['golden','amethyst','silver']],zahir:[[14,22],9,850,6,['ivorytusk','coral','sailor']],casano:[[5,11],8,1100,6,['rose','silver','brass']],hagen:[[13,19],8,550,5,['wetwood','sailor','sinker']],ishmael:[[10,16],6,400,3,['whalebone']],nichols:[[11,17],6,250,3,['leadweight','sailor']],raul:[[12,19],7,550,6,['sailor','sinker','whalebone']],sabina:[[14,22],9,650,5,['leadweight','shell']],milo:[[6,10],3,170,2,['trickwood']]};
  const HAAR_IDS=Object.keys(HAAR_POLICIES);
  for(const [id,[earn,upkeep,comfort,dice,prefer]] of Object.entries(HAAR_POLICIES))PEOPLE[id]={income:earn,upkeep,comfort,dice,prefer,badges:1,badge:[],reserve:30};
+ 
+const VALCARON_POLICIES={
+  gaston:  [[15,23],9,650,6,[]],
+  paul:    [[3,8],5,120,1,[]],
+  marcel:  [[12,18],8,450,3,[]],
+  colette: [[5,9],4,150,2,[]],
+  remi:    [[8,12],5,220,2,[]],
+  bastien: [[6,10],4,180,3,[]],
+  eloise:  [[15,22],9,700,5,[]]
+};
+
+const VALCARON_IDS=Object.keys(VALCARON_POLICIES);
+
+for(const [id,[earn,upkeep,comfort,dice,prefer]] of Object.entries(VALCARON_POLICIES)){
+  PEOPLE[id]={
+    income:earn,
+    upkeep,
+    comfort,
+    dice,
+    prefer,
+    badges:1,
+    badge:[],
+    reserve:30
+  };
+}
+
  const TRAVEL_IDS=['lothar','konrad','beggar','adela','albrecht','matthias','bruno','lucian','clara','alonso','beatrice','fortunatus'];
  const TRAVEL_CAP=[2,2,0,2,3,2,2,4,5,2,2,6];
  for(const [i,id] of TRAVEL_IDS.entries())PEOPLE[id]={income:[5,10],upkeep:5,comfort:id==='fortunatus'?650:350,reserve:30,dice:TRAVEL_CAP[i],badges:1,prefer:[],badge:[]};
@@ -45,6 +71,7 @@
   for(const id of IDS)w.economy.people[id]??=record();
   if(w.visitedSaltvik)for(const id of SALT_IDS)w.economy.people[id]??=record();
   if(w.visitedHaarsternort)for(const id of HAAR_IDS)w.economy.people[id]??=record();
+  if(w.visitedValcaron)for(const id of VALCARON_IDS)w.economy.people[id]??=record();
   for(const id of TRAVEL_IDS)if(w.accounts?.[id])w.economy.people[id]??=record();
   return w.economy;
  }
@@ -274,5 +301,35 @@
   for(const id of HAAR_IDS)if(w.accounts[id])equip(w,id,day,false);
   e.haarUpdatedDay=day;return true;
  }
- return Object.freeze({PEOPLE,fresh,ensure,activityFor,isPresent,advance,advanceSalt,advanceTraders,advanceTravel,advanceHaar});
+
+function advanceValcaron(w,day,rng=Math.random){
+  const e=ensure(w);
+
+  if(!w.visitedValcaron||e.valcaronUpdatedDay>=day)return false;
+
+  for(const id of VALCARON_IDS){
+    if(w.accounts[id]){
+      income(w,id,day,rng);
+      equip(w,id,day,false);
+    }
+  }
+
+  e.valcaronUpdatedDay=day;
+  return true;
+}
+
+return Object.freeze({
+  PEOPLE,
+  fresh,
+  ensure,
+  activityFor,
+  isPresent,
+  advance,
+  advanceSalt,
+  advanceTraders,
+  advanceTravel,
+  advanceHaar,
+  advanceValcaron
+});
+
 });
