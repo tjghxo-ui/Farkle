@@ -38,7 +38,16 @@ const TYPES={
  dragonbone:{name:'용골 주사위',desc:'정말 용의 뼈인지는 용만이 알 것이다.',weights:[2, 1, 2, 1, 3, 6],price:140,material:'정체불명의 뼈',image:'assets/dice/dragonbone.webp'},
  leadweight:{name:'납추 주사위',desc:'4가 자주 나온다.',weights:[2,2,2,6,2,2],price:65,material:'무광 회색 금속',image:'assets/dice/leadweight.webp'},
  trickwood:{name:'눈속임 주사위',desc:'훔친 물건이라고 주장하지만 밑면에는 잡화점의 가격표가 남아 있다.',weights:[4,3,2,2,4,3],price:35,material:'낡은 목재',image:'assets/dice/trickwood.webp'},
- mask:{name:'가면의 주사위',desc:'주사위에도 숨기고 싶은 얼굴이 있는 모양이다.',weights:[4, 2, 2, 2, 4, 4],price:90,material:'자주색 목재',image:'assets/dice/mask.webp'}
+ mask:{name:'가면의 주사위',desc:'주사위에도 숨기고 싶은 얼굴이 있는 모양이다.',weights:[4, 2, 2, 2, 4, 4],price:90,material:'자주색 목재',image:'assets/dice/mask.webp'},
+
+ // Valcaron dice
+ marble:{name:'대리석 주사위',desc:'',weights:[2,2,2,1,1,1],price:65,material:'대리석',image:'assets/dice/marble.webp'},
+ painter:{name:'화가의 주사위',desc:'물감이 마르기도 전에 굴린 모양이다.',weights:[1,1,1,1,1,1],price:0,material:'물감이 묻은 목재',image:'assets/dice/painter.webp'},
+ dollmaker:{name:'인형 장인의 주사위',desc:'',weights:[1,1,1,1,2,1],price:35,material:'부드럽게 다듬은 목재',image:'assets/dice/dollmaker.webp'},
+ balance:{name:'균형의 주사위',desc:'',weights:[2,1,1,1,1,2],price:75,material:'금테를 두른 뼈',image:'assets/dice/balance.webp'},
+ lapis:{name:'청금석 주사위',desc:'',weights:[1,1,1,1,1,3],price:90,material:'청금석',image:'assets/dice/lapis.webp'},
+ unfinished:{name:'미완성 주사위',desc:'',weights:[1,3,1,1,1,1],price:15,material:'덜 다듬은 목재',image:'assets/dice/unfinished.webp'},
+ engraved:{name:'세공 주사위',desc:'',weights:[2,1,1,1,2,1],price:100,material:'정교하게 세공한 뼈',image:'assets/dice/engraved.webp'}
 };
 const TOKENS={
  inspection:{name:"검수의 인장",desc:"2·4·6을 200점 조합으로 인정한다. 한 굴림에 한 번, 다른 족보와 중복되지 않는다.",flavor:"모든 물건은 정해진 절차에 따라 확인되어야 한다.",price:180,kind:"general",passive:true,combinations:[{faces:[2,4,6],points:200}]},
