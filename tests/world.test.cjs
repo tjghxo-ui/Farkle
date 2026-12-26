@@ -324,12 +324,14 @@ const VALCARON_PRIZES=[
  ['eloise','libra']
 ];
 
-function valcaronTrip(w,p,dest){
+function valcaronTrip(w,p,dest,rng=()=>.5){
  w.place='village';
- W.travel(w,p,()=>.5,null,dest);
+ W.travel(w,p,rng,null,dest);
+
  while(w.journey){
-  W.advanceJourney(w,p,()=>.5);
+  W.advanceJourney(w,p,rng);
  }
+
  assert.equal(w.region,dest);
 }
 
@@ -692,8 +694,8 @@ test('Valcaron migrated equipment is never granted again after loss, reload or r
 
  assert.equal(W.ensureValcaronLoadouts(reload),false);
 
- valcaronTrip(reload,p,'haarsternort');
- valcaronTrip(reload,p,'valcaron');
+ valcaronTrip(reload,p,'haarsternort',()=>.9999);
+ valcaronTrip(reload,p,'valcaron',()=>.9999);
 
  W.ensureValcaronLoadouts(reload);
 

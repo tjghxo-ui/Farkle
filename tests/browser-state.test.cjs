@@ -3400,10 +3400,10 @@ test('Valcaron loadout version and lost equipment survive departure, return and 
 
   for(const dest of ['haarsternort','valcaron']){
    world.place='village';
-   World.travel(world,profile,()=>.5,1,dest);
+   World.travel(world,profile,()=>.9999,1,dest);
 
    while(world.journey){
-    World.advanceJourney(world,profile,()=>.5);
+    World.advanceJourney(world,profile,()=>.9999);
    }
   }
 

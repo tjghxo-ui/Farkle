@@ -302,7 +302,7 @@ test('Eloise preserves her balanced three-type deck across daily updates',()=>{
  });
 });
 
-test('Valcaron ordinary badges are not recreated after ownership is lost',()=>{
+test('Valcaron ordinary badges are not recreated without a real purchase',()=>{
  const {w}=valcaronEconomyWorld();
 
  for(const [id,badge] of [
@@ -315,7 +315,7 @@ test('Valcaron ordinary badges are not recreated after ownership is lost',()=>{
  }
 
  for(let i=0;i<10;i++){
-  W.rest(w,fixed);
+  W.rest(w,()=>.9999);
   W.ensureValcaronLoadouts(w);
  }
 
@@ -378,32 +378,122 @@ test('720 world days preserve Valcaron equipment and bounded finances without ma
  const {w,p}=valcaronEconomyWorld();
  const savedPlayer=JSON.stringify(p);
 
+ const maxChanges={
+  gaston:0,
+  paul:1,
+  marcel:1,
+  colette:2,
+  remi:3,
+  bastien:1,
+  eloise:3
+ };
+
  let seed=20261226;
+
  const rng=()=>(
-  (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32
+  (seed=(Math.imul(seed,1664525)+1013904223)>>>0)
+   /2**32
  );
 
+ let purchases=0;
+
  while(w.day<720){
+
+  const before=Object.fromEntries(
+   Object.keys(VALCARON_GEAR).map(id=>[
+    id,{
+     owned:{...w.accounts[id].owned},
+     tokens:[...w.accounts[id].tokens]
+    }
+   ])
+  );
+
   W.rest(w,rng);
 
-  assertValcaronGear(w);
-
-  for(const id of Object.keys(VALCARON_GEAR)){
+  for(const [id,initial] of Object.entries(VALCARON_GEAR)){
    const a=w.accounts[id];
+   const activity=W.activityFor(w,id);
 
    assert.ok(Number.isInteger(a.coins),id);
    assert.ok(a.coins>=0,id);
    assert.ok(a.coins<1500,id);
 
-   assert.equal(
-    W.activityFor(w,id).lastWork.day,
-    w.day,
+   assert.equal(activity.lastWork.day,w.day,id);
+
+   // Every equipped die must actually be owned.
+   assert.equal(a.deck.length,6,id);
+
+   const equipped=C.counts(a.deck);
+
+   for(const [type,n] of Object.entries(equipped)){
+    assert.ok(R.TYPES[type],id+' '+type);
+    assert.ok((a.owned[type]||0)>=n,id+' '+type);
+   }
+
+   // Character-specific equipment change limits.
+   let matched=0;
+
+   for(const [type,n] of Object.entries(initial.dice)){
+    matched+=Math.min(n,equipped[type]||0);
+   }
+
+   assert.ok(
+    6-matched<=maxChanges[id],
+    id+' loadout change limit'
+   );
+
+   // Initial badges cannot disappear without a match.
+   if(initial.badge){
+    assert.ok(a.tokens.includes(initial.badge),id);
+   }
+
+   // Equipped badges must be owned.
+   if(a.token){
+    assert.ok(a.tokens.includes(a.token),id);
+    assert.ok(R.TOKENS[a.token],id);
+   }
+
+   // Unique badges retain priority.
+   if(id==='gaston'){
+    assert.equal(a.token,'rod');
+   }
+
+   if(id==='eloise'){
+    assert.equal(a.token,'libra');
+   }
+
+   // Ownership can only increase through a real purchase.
+   const expectedOwned={...before[id].owned};
+   const expectedTokens=[...before[id].tokens];
+
+   const purchase=activity.lastPurchase;
+
+   if(purchase?.day===w.day){
+    purchases++;
+
+    assert.equal(w.day%4,2,id);
+    assert.ok(W.VALCARON_SHOP[purchase.id],id);
+
+    if(purchase.kind==='dice'){
+     expectedOwned[purchase.id]=
+      (expectedOwned[purchase.id]||0)+1;
+    }else{
+     assert.equal(purchase.kind,'badge');
+     expectedTokens.push(purchase.id);
+    }
+   }
+
+   assert.deepEqual(a.owned,expectedOwned,id);
+
+   assert.deepEqual(
+    [...a.tokens].sort(),
+    expectedTokens.sort(),
     id
    );
 
    assert.equal(
-    W.activityFor(w,id).lastPurchase,
-    null,
+    new Set(a.tokens).size,
+    a.tokens.length,
     id
    );
   }
@@ -412,5 +502,11 @@ test('720 world days preserve Valcaron equipment and bounded finances without ma
   assert.equal(w.valcaronLoadoutVersion,1);
  }
 
+ assert.ok(purchases>0);
  assert.equal(JSON.stringify(p),savedPlayer);
+
+ console.log(
+  'Valcaron NPC economy:',
+  {day:w.day,purchases}
+ );
 });
