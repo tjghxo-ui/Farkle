@@ -74,16 +74,63 @@ function rememberDiscoveries(){
  profile.badgeAlbum=[...acquired].filter(id=>TOKENS[id]);
 }
 function save(){try{rememberDiscoveries();const match=state.phase==='lobby'||state.phase==='done'?null:{...state,selection:[...state.selection]};localStorage.setItem(STORAGE,JSON.stringify({profile,world,match}));}catch{}}
-
+// Dialogue history versions for revised NPC dialogue pools.
+const CHATTER_VERSIONS={gaston:1,paul:1,marcel:1,colette:1,bastien:1,remi:1,eloise:1};
 function newState(match=0){
- return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,scenePlace:'tavern',logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,reaction:null,speech:null,chatterUsed:[],lastChatterTurn:null,receipt:null};
+ return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,scenePlace:'tavern',logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,reaction:null,speech:null,chatterUsed:[],chatterVersion:0,lastChatterTurn:null,receipt:null};
 }
+
 function restoreMatch(data){
- if(!data||!data.terms||!World.ALL_NPCS[data.opponentId]||!['ready','rolling','choosing','ai-ready','ai-choice','banked','bust','bust-choice','prize'].includes(data.phase)||!['player','ai'].includes(data.side))return newState();
- return {...newState(data.match),...data,message:(data.message||'').replaceAll('동전','크렌'),logs:(data.logs||[]).map(l=>({...l,msg:l.msg?.replaceAll('동전','크렌')})),selection:new Set(data.selection||[]),chatterUsed:Array.isArray(data.chatterUsed)?[...new Set(data.chatterUsed.filter(x=>Number.isInteger(x)&&x>=0).reverse())].reverse():[],lastChatterTurn:Number.isInteger(data.lastChatterTurn)&&data.lastChatterTurn>=0&&data.lastChatterTurn<=data.turns?.ai?data.lastChatterTurn:data.reaction?.event==='chatter'?data.turns?.ai??null:null};
+ if(!data||
+    !data.terms||
+    !World.ALL_NPCS[data.opponentId]||
+    !['ready','rolling','choosing','ai-ready',
+      'ai-choice','banked','bust','bust-choice',
+      'prize'].includes(data.phase)||
+    !['player','ai'].includes(data.side)){
+  return newState();
+ }
+
+ const chatterVersion=
+  CHATTER_VERSIONS[data.opponentId]??0;
+
+ const sameChatterVersion=
+  (data.chatterVersion??0)===chatterVersion;
+
+ const chatterUsed=
+  sameChatterVersion&&Array.isArray(data.chatterUsed)
+   ?[...new Set(
+     data.chatterUsed.filter(
+      x=>Number.isInteger(x)&&x>=0
+     ).reverse()
+    )].reverse()
+   :[];
+
+ return {
+  ...newState(data.match),
+  ...data,
+  message:(data.message||'').replaceAll('동전','크렌'),
+  logs:(data.logs||[]).map(l=>({
+   ...l,
+   msg:l.msg?.replaceAll('동전','크렌')
+  })),
+  selection:new Set(data.selection||[]),
+  chatterVersion,
+  chatterUsed,
+  lastChatterTurn:
+   Number.isInteger(data.lastChatterTurn)&&
+   data.lastChatterTurn>=0&&
+   data.lastChatterTurn<=data.turns?.ai
+    ?data.lastChatterTurn
+    :data.reaction?.event==='chatter'
+     ?data.turns?.ai??null
+     :null
+ };
 }
+
 let state=restoreMatch(loaded.match);
 let inMatchView=state.phase!=='lobby';
+
 // v0.3 active matches lacked scene fields; keep their original encounter hour.
 if(inMatchView){
  if(!Number.isInteger(state.sceneSlot))state.sceneSlot=World.sceneSlot(world);
@@ -91,6 +138,9 @@ if(inMatchView){
  state.scenePlace=world.encounter?World.encounterPlace(world.encounter):loaded.match?.scenePlace==='shop'?'shop':'tavern';
 }
 if(world.encounter?.started&&!inMatchView)world.encounter.started=false;
+
+
+
 function npcId(){
  return state.opponentId||world.encounter?.npcId||World.REGIONS[world.region]?.tavernKeeper||'oswin';
 }
@@ -184,11 +234,40 @@ const REACTIONS={
 };
 const CONCERNED_EVENTS=new Set(['aiBust','playerBig','playerHot','playerLead','playerWin','aiReply']);
 function flavorSeed(){return [world.region,state.sceneDay,state.sceneSlot,npcId(),state.turns.player,state.turns.ai,state.round].join('|');}
+
 function maybeSmallTalk(){
  if(state.side!=='ai'||state.phase!=='ai-ready'||state.reaction)return false;
- const talk=Dialogue.smallTalk(npcId(),state.chatterUsed,flavorSeed(),{region:world.region,badge:rawEquippedBadge('ai'),playerBadge:rawEquippedBadge('player'),turn:state.turns.ai,lastTurn:state.lastChatterTurn});if(!talk)return false;
- state.chatterUsed=state.chatterUsed.filter(index=>index!==talk.index);state.chatterUsed.push(talk.index);state.lastChatterTurn=state.turns.ai;state.reaction={event:'chatter',line:talk.line,mood:'neutral'};return true;
+
+ const talk=Dialogue.smallTalk(
+  npcId(),
+  state.chatterUsed,
+  flavorSeed(),
+  {
+   region:world.region,
+   badge:rawEquippedBadge('ai'),
+   playerBadge:rawEquippedBadge('player'),
+   playerOwnedBadges:profile.tokens,
+   turn:state.turns.ai,
+   lastTurn:state.lastChatterTurn
+  }
+ );
+
+ if(!talk)return false;
+
+ state.chatterUsed=state.chatterUsed.filter(
+  index=>index!==talk.index
+ );
+ state.chatterUsed.push(talk.index);
+ state.lastChatterTurn=state.turns.ai;
+ state.reaction={
+  event:'chatter',
+  line:talk.line,
+  mood:'neutral'
+ };
+
+ return true;
 }
+
 function react(event){
  let line=Dialogue.portReaction(npcId(),event)||Dialogue.travelReaction(npcId(),event,flavorSeed())||(world.region==='saltvik'?(Dialogue.saltvik.npcs[npcId()]?.reactions?.[event]||Dialogue.saltvik.npcs[npcId()]?.[event]):null)||REACTIONS[npcId()]?.[event];
  if(!line)return;
@@ -630,7 +709,16 @@ function startMatch(){
  const {mode,stake}=offer;let terms;
  try{terms=Core.makeTerms(profile,world.accounts[id],mode,stake,TOKENS,false,World.specialOffer(world,id,profile));World.start(world)}
  catch(e){worldMessage(e.message,'bad');renderWorld();return false;}
- state={...newState(state.match+1),phase:'ready',terms,opponentId:id,sceneSlot:encounter.slot,sceneDay:encounter.day,scenePlace:World.encounterPlace(encounter)};
+ state={
+ ...newState(state.match+1),
+ phase:'ready',
+ terms,
+ opponentId:id,
+ sceneSlot:encounter.slot,
+ sceneDay:encounter.day,
+ scenePlace:World.encounterPlace(encounter),
+ chatterVersion:CHATTER_VERSIONS[id]??0
+};
 
  // Badge suppression
  for(const side of ['player','ai']){
@@ -646,7 +734,21 @@ function startMatch(){
   }
  }
 
+
+  // Eloise's opening dialogue for the Libra badge.
+  if(id==='eloise'){
+   if(rawEquippedBadge('player')==='libra'){
+    react('libraPlayer');
+   }else if(
+    rawEquippedBadge('ai')==='libra'&&
+    badgeSuppressed('player')
+   ){
+    react('libraSuppress');
+   }
+  }
+
  
+
  // Starting score bonuses
  for(const side of ['player','ai']){
   const badge=TOKENS[equippedBadge(side)];
@@ -770,8 +872,16 @@ function resolveRoll(){
  const passiveBadge=equippedBadge(side);
  if(FarkleRules.passiveCombinations(passiveBadge).length&&choices[0].score>scoring(choices[0].indexes.map(i=>state.dice[i].value))){log(TOKENS[passiveBadge].name+' · 추가 족보','good');}
  if(state.armed[side]==='courage'){state.points+=300;state.armed[side]=null;log('용기의 인장 · +300점','good');}
- if(!['aiReply','chatter','badge'].includes(state.reaction?.event))state.reaction=null;
- if(choices[0].score>=1000&&state.reaction?.event!=='badge')react(side+'Big');
+
+ if(!['aiReply','chatter','badge','rodUse'].includes(state.reaction?.event)){
+  state.reaction=null;
+ }
+
+ if(choices[0].score>=1000&&
+    !['badge','rodUse'].includes(state.reaction?.event)){
+  react(side+'Big');
+ }
+
  state.phase=side==='player'?'choosing':'ai-choice';notice(side==='player'?'점수가 되는 눈을 고르자.':rivalName()+'의 선택…');redraw();
  if(side==='ai')later(()=>aiChoose(choices),830);
 }
@@ -857,9 +967,15 @@ function convertAllDice(){
   .map((d,i)=>d.value!==state.dice[i].value?i:-1)
   .filter(i=>i>=0);
 
+
  if(!changed.length)return false;
 
  state.tokenUsed[side]=true;
+
+ if(side==='ai'&&id==='rod'&&npcId()==='gaston'){
+  react('rodUse');
+ }
+
 
  log(
   (side==='player'?'나':rivalName())+

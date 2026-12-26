@@ -1457,7 +1457,21 @@ test('every implemented character shows its own selected wager acceptance throug
    const text=b.els.get('encounterLine').textContent;
    const expected=b.run('Dialogue.wagerReply(world,'+quoted+',profile,world.encounter.offer,availableOffers('+quoted+'))');
    assert.equal(text,'“'+expected+'”',id);
-   if(offer===cash){assert.ok(!seen.has(text),id);seen.add(text);}
+   
+   if(offer===cash){
+    let key=text;
+
+    if(id==='edmund'||id==='marcel'){
+     assert.equal(text,'“좋네.”',id);
+     key=text+'|'+id;
+    }else{
+     assert.notEqual(text,'“좋네.”',id);
+    }
+
+    assert.ok(!seen.has(key),id);
+    seen.add(key);
+   }
+
    b=browser(b.storage);assert.equal(b.els.get('encounterLine').textContent,text,id+' after reload');
    b.run('clearEncounterOffer()');
   }
@@ -3427,5 +3441,810 @@ test('Valcaron loadout version and lost equipment survive departure, return and 
  assert.equal(
   b.run('world.accounts.remi.token'),
   null
+ );
+});
+
+ // Gaston unique badge dialogue integration
+
+ const GASTON_ROD_LINE='크기만큼이나 쓸모도 있다네!';
+
+ function gastonRodDialogueMatch(playerBadge=null){
+  const b=valcaronUniqueBrowser();
+
+  if(playerBadge){
+   b.run(`
+    profile.tokens=[${JSON.stringify(playerBadge)}];
+    profile.token=${JSON.stringify(playerBadge)};
+   `);
+  }
+
+  startValcaronGearMatch(b,'gaston','cash',20);
+
+  assert.equal(b.run('state.terms.badges.ai'),'rod');
+
+  return b;
+ }
+
+ test('Gaston speaks his personal line when successfully using rod',()=>{
+  const b=gastonRodDialogueMatch();
+
+  valcaronNpcRoll(b,[1,2,3,5,6]);
+
+  assert.equal(b.run('convertAllDice()'),true);
+  assert.equal(b.run('state.tokenUsed.ai'),true);
+  assert.equal(b.run('state.reaction.event'),'rodUse');
+  assert.equal(b.run('state.reaction.line'),GASTON_ROD_LINE);
+
+  assert.equal(
+   b.els.get('reactionLine').textContent,
+   '“'+GASTON_ROD_LINE+'”'
+  );
+ });
+
+ test('Gaston rod dialogue survives a high-scoring conversion',()=>{
+  const b=gastonRodDialogueMatch();
+
+  valcaronNpcRoll(b,[1,2,3,6,6,6]);
+
+  assert.equal(b.run('convertAllDice()'),true);
+
+  b.run('resolveRoll()');
+
+  assert.equal(b.run('state.phase'),'ai-choice');
+
+  assert.equal(
+   b.run('JSON.stringify(state.dice.map(d=>d.value))'),
+   '[6,6,6,6,6,6]'
+  );
+
+  assert.equal(b.run('state.reaction.event'),'rodUse');
+  assert.equal(b.run('state.reaction.line'),GASTON_ROD_LINE);
+ });
+
+ test('player rod activation does not trigger Gaston personal dialogue',()=>{
+  const b=valcaronUniqueBrowser();
+
+  b.run(`
+   world.accounts.gaston.tokens=[];
+   world.accounts.gaston.token=null;
+   profile.tokens=['rod'];
+   profile.token='rod';
+  `);
+
+  startValcaronGearMatch(b,'gaston','cash',20);
+
+  keyboardChoice(b,[1,2,3,5]);
+
+  assert.equal(b.run('convertAllDice()'),true);
+  assert.equal(b.run('state.tokenUsed.player'),true);
+
+  assert.notEqual(
+   b.run('state.reaction?.event'),
+   'rodUse'
+  );
+
+  b.run('resolveRoll()');
+
+  assert.notEqual(
+   b.run('state.reaction?.event'),
+   'rodUse'
+  );
+ });
+
+ test('failed or repeated Gaston rod activation does not produce dialogue',()=>{
+  for(const used of [false,true]){
+   const b=gastonRodDialogueMatch();
+
+   valcaronNpcRoll(
+    b,
+    used?[1,2,3,5]:[4,5,6]
+   );
+
+   b.run(`
+    state.tokenUsed.ai=${used};
+    state.reaction=null;
+   `);
+
+   const before=b.run('JSON.stringify(state.speech)');
+
+   assert.equal(b.run('convertAllDice()'),false);
+   assert.equal(b.run('state.tokenUsed.ai'),used);
+   assert.equal(b.run('state.reaction'),null);
+
+   assert.equal(
+    b.run('JSON.stringify(state.speech)'),
+    before
+   );
+  }
+ });
+
+ test('libra suppresses both Gaston rod activation and its personal dialogue',()=>{
+  const b=gastonRodDialogueMatch('libra');
+
+  valcaronNpcRoll(b,[1,2,3,5,6]);
+
+  assert.equal(b.run('badgeSuppressed("ai")'),true);
+  assert.equal(b.run('equippedBadge("ai")'),null);
+
+  const before=b.run('JSON.stringify(state.speech)');
+
+  assert.equal(b.run('convertAllDice()'),false);
+  assert.equal(b.run('state.tokenUsed.ai'),false);
+
+  assert.notEqual(
+   b.run('state.reaction?.event'),
+   'rodUse'
+  );
+
+  assert.equal(
+   b.run('JSON.stringify(state.speech)'),
+   before
+  );
+
+  assert.equal(
+   b.run('JSON.stringify(state.dice.map(d=>d.value))'),
+   '[1,2,3,5,6]'
+  );
+ });
+
+// Gaston chatter ownership and save compatibility
+
+const GASTON_OWNERSHIP_CHATTER='내 작품은 잘 닦아주고 있나?';
+
+function gastonChatterBrowser(owned,equipped=null){
+ const b=valcaronUniqueBrowser();
+
+ if(owned){
+  b.run(`
+   world.accounts.gaston.tokens=[];
+   world.accounts.gaston.token=null;
+  `);
+ }
+
+ const tokens=owned?['rod','luck']:['luck'];
+
+ b.run(`
+  profile.tokens=${JSON.stringify(tokens)};
+  profile.token=${JSON.stringify(equipped)};
+ `);
+
+ startValcaronGearMatch(b,'gaston','cash',20);
+
+ return b;
+}
+
+function collectGastonChatter(b){
+ return JSON.parse(b.run(`
+  (()=>{
+   const lines=[];
+
+   for(let turn=0;turn<300;turn++){
+    state.side='ai';
+    state.phase='ai-ready';
+    state.turns.ai=turn;
+    state.reaction=null;
+
+    if(maybeSmallTalk()){
+     lines.push(state.reaction.line);
+    }
+   }
+
+   return JSON.stringify(lines);
+  })()
+ `));
+}
+
+test('Gaston never mentions the transferred rod before player ownership',()=>{
+ const b=gastonChatterBrowser(false,'luck');
+ const lines=collectGastonChatter(b);
+
+ assert.ok(lines.length>20);
+ assert.ok(!lines.includes(GASTON_OWNERSHIP_CHATTER));
+});
+
+test('Gaston ownership chatter works with equipped or unequipped rod',()=>{
+ for(const equipped of [null,'luck','rod']){
+  const b=gastonChatterBrowser(true,equipped);
+  const lines=collectGastonChatter(b);
+
+  assert.ok(
+   lines.includes(GASTON_OWNERSHIP_CHATTER),
+   'Equipped badge: '+equipped
+  );
+
+  assert.equal(b.run('profile.token'),equipped);
+ }
+});
+
+test('legacy Gaston match resets obsolete chatter indexes without resetting gameplay',()=>{
+ let b=gastonChatterBrowser(false);
+
+ b.run(`
+  state.scores={player:850,ai:650};
+  state.turns={player:4,ai:4};
+  state.round=5;
+  state.chatterUsed=[0,2,4];
+  state.lastChatterTurn=3;
+  state.tokenUsed.ai=true;
+  save();
+ `);
+
+ const legacy=JSON.parse(
+  b.storage.get('ember-farkle-v3')
+ );
+
+ delete legacy.match.chatterVersion;
+
+ const before=legacy.match;
+
+ b.storage.set(
+  'ember-farkle-v3',
+  JSON.stringify(legacy)
+ );
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.chatterVersion'),1);
+ assert.equal(b.run('JSON.stringify(state.chatterUsed)'),'[]');
+ assert.equal(b.run('state.lastChatterTurn'),3);
+ assert.equal(b.run('state.opponentId'),'gaston');
+ assert.equal(b.run('state.phase'),before.phase);
+ assert.equal(b.run('state.round'),5);
+ assert.equal(b.run('state.tokenUsed.ai'),true);
+
+ for(const field of ['scores','turns','terms']){
+  assert.deepEqual(
+   JSON.parse(b.run('JSON.stringify(state.'+field+')')),
+   before[field]
+  );
+ }
+});
+
+test('current Gaston chatter history survives repeated reloads',()=>{
+ let b=gastonChatterBrowser(true,'luck');
+
+ assert.equal(b.run('state.chatterVersion'),1);
+
+ b.run(`
+  state.turns={player:6,ai:6};
+  state.round=7;
+  state.chatterUsed=[2,16,5,20];
+  state.lastChatterTurn=5;
+  save();
+ `);
+
+ for(let i=0;i<3;i++){
+  b=browser(b.storage);
+
+  assert.equal(b.run('state.chatterVersion'),1);
+  assert.equal(
+   b.run('JSON.stringify(state.chatterUsed)'),
+   '[2,16,5,20]'
+  );
+  assert.equal(b.run('state.lastChatterTurn'),5);
+  assert.equal(b.run('profile.tokens.includes("rod")'),true);
+  assert.equal(b.run('profile.token'),'luck');
+
+  b.run('save()');
+ }
+});
+
+test('legacy non-Gaston matches retain their original chatter history',()=>{
+ let b=browser();
+
+ encounter(b,'oswin','cash',5);
+
+ b.run(`
+  state.turns={player:4,ai:4};
+  state.round=5;
+  state.chatterUsed=[2,0,1];
+  state.lastChatterTurn=3;
+  save();
+ `);
+
+ const legacy=JSON.parse(
+  b.storage.get('ember-farkle-v3')
+ );
+
+ delete legacy.match.chatterVersion;
+
+ b.storage.set(
+  'ember-farkle-v3',
+  JSON.stringify(legacy)
+ );
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.chatterVersion'),0);
+ assert.equal(b.run('state.opponentId'),'oswin');
+ assert.equal(
+  b.run('JSON.stringify(state.chatterUsed)'),
+  '[2,0,1]'
+ );
+ assert.equal(b.run('state.lastChatterTurn'),3);
+});
+
+test('legacy Paul match resets obsolete chatter indexes without losing match progress',()=>{
+ let b=valcaronUniqueBrowser();
+
+ startValcaronGearMatch(b,'paul','cash',10);
+
+ b.run(`
+  state.scores={player:750,ai:450};
+  state.turns={player:5,ai:5};
+  state.chatterUsed=[0,2,4];
+  state.lastChatterTurn=4;
+  save();
+ `);
+
+ const legacy=JSON.parse(
+  b.storage.get('ember-farkle-v3')
+ );
+
+ delete legacy.match.chatterVersion;
+
+ b.storage.set(
+  'ember-farkle-v3',
+  JSON.stringify(legacy)
+ );
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.opponentId'),'paul');
+ assert.equal(b.run('state.chatterVersion'),1);
+ assert.equal(b.run('JSON.stringify(state.chatterUsed)'),'[]');
+ assert.equal(b.run('state.lastChatterTurn'),4);
+ assert.equal(b.run('state.phase'),legacy.match.phase);
+
+ for(const field of ['scores','turns','terms']){
+  assert.deepEqual(
+   JSON.parse(b.run('JSON.stringify(state.'+field+')')),
+   legacy.match[field]
+  );
+ }
+});
+
+test('current Paul match preserves chatter history across reloads',()=>{
+ let b=valcaronUniqueBrowser();
+
+ startValcaronGearMatch(b,'paul','cash',15);
+
+ assert.equal(b.run('state.chatterVersion'),1);
+ assert.equal(b.run('state.chatterUsed.length'),0);
+
+ b.run(`
+  state.turns={player:18,ai:18};
+  state.chatterUsed=[0,13,18];
+  state.lastChatterTurn=16;
+  save();
+ `);
+
+ for(let i=0;i<3;i++){
+  b=browser(b.storage);
+
+  assert.equal(b.run('state.opponentId'),'paul');
+  assert.equal(b.run('state.chatterVersion'),1);
+
+  assert.equal(
+   b.run('JSON.stringify(state.chatterUsed)'),
+   '[0,13,18]'
+  );
+
+  assert.equal(b.run('state.lastChatterTurn'),16);
+
+  b.run('save()');
+ }
+});
+
+test('legacy Marcel match resets obsolete chatter indexes without losing match progress',()=>{
+ let b=valcaronUniqueBrowser();
+
+ startValcaronGearMatch(b,'marcel','cash',20);
+
+ b.run(`
+  state.scores={player:950,ai:650};
+  state.turns={player:5,ai:5};
+  state.chatterUsed=[0,2,4];
+  state.lastChatterTurn=4;
+  save();
+ `);
+
+ const legacy=JSON.parse(
+  b.storage.get('ember-farkle-v3')
+ );
+
+ delete legacy.match.chatterVersion;
+
+ b.storage.set(
+  'ember-farkle-v3',
+  JSON.stringify(legacy)
+ );
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.opponentId'),'marcel');
+ assert.equal(b.run('state.chatterVersion'),1);
+ assert.equal(b.run('JSON.stringify(state.chatterUsed)'),'[]');
+ assert.equal(b.run('state.lastChatterTurn'),4);
+ assert.equal(b.run('state.phase'),legacy.match.phase);
+
+ for(const field of ['scores','turns','terms']){
+  assert.deepEqual(
+   JSON.parse(b.run('JSON.stringify(state.'+field+')')),
+   legacy.match[field]
+  );
+ }
+});
+
+test('current Marcel match preserves chatter history across reloads',()=>{
+ let b=valcaronUniqueBrowser();
+
+ startValcaronGearMatch(b,'marcel','cash',30);
+
+ assert.equal(b.run('state.chatterVersion'),1);
+ assert.equal(b.run('state.chatterUsed.length'),0);
+
+ b.run(`
+  state.turns={player:18,ai:18};
+  state.chatterUsed=[0,17,24,26];
+  state.lastChatterTurn=16;
+  save();
+ `);
+
+ for(let i=0;i<3;i++){
+  b=browser(b.storage);
+
+  assert.equal(b.run('state.opponentId'),'marcel');
+  assert.equal(b.run('state.chatterVersion'),1);
+
+  assert.equal(
+   b.run('JSON.stringify(state.chatterUsed)'),
+   '[0,17,24,26]'
+  );
+
+  assert.equal(b.run('state.lastChatterTurn'),16);
+
+  b.run('save()');
+ }
+});
+
+test('legacy Colette match resets obsolete chatter indexes without losing match progress',()=>{
+ let b=valcaronUniqueBrowser();
+
+ startValcaronGearMatch(b,'colette','cash',10);
+
+ b.run(`
+  state.scores={player:750,ai:550};
+  state.turns={player:5,ai:5};
+  state.chatterUsed=[0,2,4];
+  state.lastChatterTurn=4;
+  save();
+ `);
+
+ const legacy=JSON.parse(
+  b.storage.get('ember-farkle-v3')
+ );
+
+ delete legacy.match.chatterVersion;
+
+ b.storage.set(
+  'ember-farkle-v3',
+  JSON.stringify(legacy)
+ );
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.opponentId'),'colette');
+ assert.equal(b.run('state.chatterVersion'),1);
+ assert.equal(b.run('JSON.stringify(state.chatterUsed)'),'[]');
+ assert.equal(b.run('state.lastChatterTurn'),4);
+ assert.equal(b.run('state.phase'),legacy.match.phase);
+
+ for(const field of ['scores','turns','terms']){
+  assert.deepEqual(
+   JSON.parse(b.run('JSON.stringify(state.'+field+')')),
+   legacy.match[field]
+  );
+ }
+});
+
+test('current Colette match preserves chatter history across reloads',()=>{
+ let b=valcaronUniqueBrowser();
+
+ startValcaronGearMatch(b,'colette','cash',15);
+
+ assert.equal(b.run('state.chatterVersion'),1);
+ assert.equal(b.run('state.chatterUsed.length'),0);
+
+ b.run(`
+  state.turns={player:18,ai:18};
+  state.chatterUsed=[0,20,28,39];
+  state.lastChatterTurn=16;
+  save();
+ `);
+
+ for(let i=0;i<3;i++){
+  b=browser(b.storage);
+
+  assert.equal(b.run('state.opponentId'),'colette');
+  assert.equal(b.run('state.chatterVersion'),1);
+
+  assert.equal(
+   b.run('JSON.stringify(state.chatterUsed)'),
+   '[0,20,28,39]'
+  );
+
+  assert.equal(b.run('state.lastChatterTurn'),16);
+
+  b.run('save()');
+ }
+});
+
+test('legacy Bastien match resets obsolete chatter indexes without losing match progress',()=>{
+ let b=valcaronUniqueBrowser();
+
+ startValcaronGearMatch(b,'bastien','cash',10);
+
+ b.run(`
+  state.scores={player:850,ai:700};
+  state.turns={player:5,ai:5};
+  state.chatterUsed=[0,2,4];
+  state.lastChatterTurn=4;
+  save();
+ `);
+
+ const legacy=JSON.parse(
+  b.storage.get('ember-farkle-v3')
+ );
+
+ delete legacy.match.chatterVersion;
+
+ b.storage.set(
+  'ember-farkle-v3',
+  JSON.stringify(legacy)
+ );
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.opponentId'),'bastien');
+ assert.equal(b.run('state.chatterVersion'),1);
+ assert.equal(b.run('JSON.stringify(state.chatterUsed)'),'[]');
+ assert.equal(b.run('state.lastChatterTurn'),4);
+ assert.equal(b.run('state.phase'),legacy.match.phase);
+
+ for(const field of ['scores','turns','terms']){
+  assert.deepEqual(
+   JSON.parse(b.run('JSON.stringify(state.'+field+')')),
+   legacy.match[field]
+  );
+ }
+});
+
+test('current Bastien match preserves chatter history across reloads',()=>{
+ let b=valcaronUniqueBrowser();
+
+ startValcaronGearMatch(b,'bastien','cash',20);
+
+ assert.equal(b.run('state.chatterVersion'),1);
+ assert.equal(b.run('state.chatterUsed.length'),0);
+
+ b.run(`
+  state.turns={player:18,ai:18};
+  state.chatterUsed=[0,17,24,29];
+  state.lastChatterTurn=16;
+  save();
+ `);
+
+ for(let i=0;i<3;i++){
+  b=browser(b.storage);
+
+  assert.equal(b.run('state.opponentId'),'bastien');
+  assert.equal(b.run('state.chatterVersion'),1);
+
+  assert.equal(
+   b.run('JSON.stringify(state.chatterUsed)'),
+   '[0,17,24,29]'
+  );
+
+  assert.equal(b.run('state.lastChatterTurn'),16);
+
+  b.run('save()');
+ }
+});
+
+test('legacy Remi match resets obsolete chatter indexes without losing match progress',()=>{
+ let b=valcaronUniqueBrowser();
+
+ startValcaronGearMatch(b,'remi','cash',10);
+
+ b.run(`
+  state.scores={player:900,ai:750};
+  state.turns={player:5,ai:5};
+  state.chatterUsed=[0,2,4];
+  state.lastChatterTurn=4;
+  save();
+ `);
+
+ const legacy=JSON.parse(
+  b.storage.get('ember-farkle-v3')
+ );
+
+ delete legacy.match.chatterVersion;
+
+ b.storage.set(
+  'ember-farkle-v3',
+  JSON.stringify(legacy)
+ );
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.opponentId'),'remi');
+ assert.equal(b.run('state.chatterVersion'),1);
+ assert.equal(b.run('JSON.stringify(state.chatterUsed)'),'[]');
+ assert.equal(b.run('state.lastChatterTurn'),4);
+ assert.equal(b.run('state.phase'),legacy.match.phase);
+
+ for(const field of ['scores','turns','terms']){
+  assert.deepEqual(
+   JSON.parse(b.run('JSON.stringify(state.'+field+')')),
+   legacy.match[field]
+  );
+ }
+});
+
+test('current Remi match preserves chatter history across reloads',()=>{
+ let b=valcaronUniqueBrowser();
+
+ startValcaronGearMatch(b,'remi','cash',20);
+
+ assert.equal(b.run('state.chatterVersion'),1);
+ assert.equal(b.run('state.chatterUsed.length'),0);
+
+ b.run(`
+  state.turns={player:18,ai:18};
+  state.chatterUsed=[0,19,24,27];
+  state.lastChatterTurn=16;
+  save();
+ `);
+
+ for(let i=0;i<3;i++){
+  b=browser(b.storage);
+
+  assert.equal(b.run('state.opponentId'),'remi');
+  assert.equal(b.run('state.chatterVersion'),1);
+
+  assert.equal(
+   b.run('JSON.stringify(state.chatterUsed)'),
+   '[0,19,24,27]'
+  );
+
+  assert.equal(b.run('state.lastChatterTurn'),16);
+
+  b.run('save()');
+ }
+});
+
+test('legacy Eloise match resets obsolete chatter indexes without losing match progress',()=>{
+ let b=valcaronUniqueBrowser();
+
+ startValcaronGearMatch(b,'eloise','cash',20);
+
+ b.run(`
+  state.scores={player:850,ai:650};
+  state.turns={player:5,ai:5};
+  state.chatterUsed=[0,2,4];
+  state.lastChatterTurn=4;
+  save();
+ `);
+
+ const legacy=JSON.parse(
+  b.storage.get('ember-farkle-v3')
+ );
+
+ delete legacy.match.chatterVersion;
+
+ b.storage.set(
+  'ember-farkle-v3',
+  JSON.stringify(legacy)
+ );
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.opponentId'),'eloise');
+ assert.equal(b.run('state.chatterVersion'),1);
+ assert.equal(b.run('JSON.stringify(state.chatterUsed)'),'[]');
+ assert.equal(b.run('state.lastChatterTurn'),4);
+ assert.equal(b.run('state.phase'),legacy.match.phase);
+
+ for(const field of ['scores','turns','terms']){
+  assert.deepEqual(
+   JSON.parse(b.run('JSON.stringify(state.'+field+')')),
+   legacy.match[field]
+  );
+ }
+});
+
+test('current Eloise match preserves chatter history across reloads',()=>{
+ let b=valcaronUniqueBrowser();
+
+ startValcaronGearMatch(b,'eloise','cash',60);
+
+ assert.equal(b.run('state.chatterVersion'),1);
+ assert.equal(b.run('state.chatterUsed.length'),0);
+
+ b.run(`
+  state.turns={player:18,ai:18};
+  state.chatterUsed=[0,19,22,25];
+  state.lastChatterTurn=16;
+  save();
+ `);
+
+ for(let i=0;i<3;i++){
+  b=browser(b.storage);
+
+  assert.equal(b.run('state.opponentId'),'eloise');
+  assert.equal(b.run('state.chatterVersion'),1);
+
+  assert.equal(
+   b.run('JSON.stringify(state.chatterUsed)'),
+   '[0,19,22,25]'
+  );
+
+  assert.equal(b.run('state.lastChatterTurn'),16);
+
+  b.run('save()');
+ }
+});
+
+test('Eloise speaks when her Libra suppresses the player badge',()=>{
+ const b=valcaronUniqueBrowser();
+
+ b.run(`
+  profile.tokens=['luck'];
+  profile.token='luck';
+ `);
+
+ startValcaronGearMatch(b,'eloise','cash',20);
+
+ assert.equal(b.run('rawEquippedBadge("ai")'),'libra');
+ assert.equal(b.run('rawEquippedBadge("player")'),'luck');
+ assert.equal(b.run('equippedBadge("player")'),null);
+
+ assert.equal(
+  b.run('state.reaction.event'),
+  'libraSuppress'
+ );
+
+ assert.equal(
+  b.run('state.reaction.line'),
+  '이번에는 주사위에만 의지해 보도록 하지요.'
+ );
+});
+
+test('Eloise recognizes the Libra acquired and equipped by the player',()=>{
+ const b=valcaronUniqueBrowser();
+
+ b.run(`
+  world.accounts.eloise.tokens=
+   world.accounts.eloise.tokens.filter(x=>x!=='libra');
+  world.accounts.eloise.token=null;
+
+  profile.tokens=['libra'];
+  profile.token='libra';
+ `);
+
+ startValcaronGearMatch(b,'eloise','cash',20);
+
+ assert.equal(b.run('rawEquippedBadge("player")'),'libra');
+ assert.equal(b.run('rawEquippedBadge("ai")'),null);
+
+ assert.equal(
+  b.run('state.reaction.event'),
+  'libraPlayer'
+ );
+
+ assert.equal(
+  b.run('state.reaction.line'),
+  '그 징표를 가지고 오셨군요. 공평한 경기가 되겠어요.'
  );
 });
