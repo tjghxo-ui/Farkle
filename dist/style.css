@@ -1486,3 +1486,13 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavio
  z-index:-1;
  pointer-events:none;
 }
+/* Loaded Valcaron badge artwork */
+
+:is(.table-badge,.badge-art)[data-art-ready="true"]{
+ background:var(--badge-image) center/contain no-repeat;
+}
+
+:is(.table-badge,.badge-art)[data-art-ready="true"]::before,
+:is(.table-badge,.badge-art)[data-art-ready="true"]::after{
+ content:none;
+}

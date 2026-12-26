@@ -191,18 +191,54 @@ function framePortrait(element,id){
  element.style.setProperty('--portrait-match',f?f.match+'%':'100%');
  element.style.setProperty('--portrait-journal',f?f.journal+'%':'100%');
 }
+
+function loadPortrait(element,src,fallback=null){
+ element.onload=null;
+ element.onerror=null;
+
+ if(!src){
+  element.style.visibility='hidden';
+  element.removeAttribute('src');
+  return;
+ }
+
+ function assignSource(path){
+  element.setAttribute('src',path);
+
+  if(element.src===undefined){
+   element.src=path;
+  }
+ }
+
+ element.onload=()=>{
+  element.style.visibility='';
+ };
+
+ element.onerror=()=>{
+  if(fallback&&element.getAttribute('src')!==fallback){
+   assignSource(fallback);
+  }else{
+   element.style.visibility='hidden';
+  }
+ };
+
+ if(element.getAttribute('src')!==src){
+  element.style.visibility='hidden';
+  assignSource(src);
+ }else if(element.complete){
+  element.style.visibility=element.naturalWidth>0?'':'hidden';
+ }
+}
+
 function setPortrait(element,id){
  const n=World.ALL_NPCS[id];
- const src=n?.portrait;
- element.style.visibility=src?'':'hidden';
- if(src){
-  if(element.getAttribute('src')!==src)element.setAttribute('src',src);
- }else{
-  element.removeAttribute('src');
- }
+
+ loadPortrait(element,n?.portrait);
+
  element.setAttribute('alt',n.name+' 일러스트');
  framePortrait(element,id);
 }
+
 // Presentation only: wait for the new image, then play once per new encounter.
 let arrivalTicket=0;
 function clearArrival(){
@@ -362,25 +398,27 @@ function renderSpeech(){
  // Optional chatter never displaces a meaningful pending game reaction.
  if(entry.event!=='chatter'||!speech.pending)speech.pending=entry;
 }
+
 function renderReaction(){
  const portrait=$('matchPortrait'),reaction=state.reaction;
  const mood=reaction?.mood||'neutral',id=npcId();
- const src=npc().portrait
-  ?(mood==='concerned'&&!World.VALCARON_NPCS[id]
+
+ const base=npc().portrait;
+
+ const src=base
+  ?(mood==='concerned'
     ?'assets/characters/reactions/'+id+'-concerned.webp'
-    :npc().portrait)
+    :base)
   :null;
- portrait.style.visibility=src?'':'hidden';
- if(src){
-  if(portrait.getAttribute('src')!==src)portrait.setAttribute('src',src);
- }else{
-  portrait.removeAttribute('src');
- }
+
+ loadPortrait(portrait,src,base);
+
  portrait.setAttribute('alt',npc().name+' 일러스트');
  framePortrait(portrait,id);
  portrait.setAttribute('data-mood',mood);
  renderSpeech();
 }
+
 function paintScene(element,place,slot,wide=false){
  const scene=World.sceneFor(place,slot,wide,world.region,World.stopKind(world),World.venueId(world,place));
  element.style.setProperty('--scene-bg','url("'+scene.image+'")');
@@ -596,6 +634,7 @@ function renderTableBadge(side){
   state.phase==='lobby';
 
  el.setAttribute('data-badge',id||'');
+ prepareBadgeArt(el,id);
 
  const used=state.tokenUsed[side];
  const armed=state.armed[side];
@@ -764,7 +803,10 @@ function startMatch(){
  inMatchView=true;companion(null,null,'','encounterParrot');clearArrival();$('worldView').hidden=true;$('matchView').hidden=false;$('matchDetails').open=false;
  window.scrollTo?.(0,0);
  $('rollBtn').focus({preventScroll:true});
- if(window.Image&&!World.VALCARON_NPCS[id]){const preloader=new window.Image();preloader.src='assets/characters/reactions/'+id+'-concerned.webp';}
+ if(window.Image&&World.ALL_NPCS[id]?.portrait){
+ const preloader=new window.Image();
+ preloader.src='assets/characters/reactions/'+id+'-concerned.webp';
+}
  renderLoadout();renderMatchScene();
  log('대결 시작 · '+rivalName()+' · '+MODE_LABELS[mode]+' · '+terms.target.toLocaleString('ko-KR')+'점');
  notice('컵이 놓여 있다.');redraw();syncNav();return true;
@@ -1292,8 +1334,77 @@ function itemCard(type,shop,source=null){
  }
  c.append(actions);return c;
 }
+
+const VALCARON_BADGE_ART=new Set([
+ 'ascend','descend','novice',
+ 'initiative','amplify','trinity',
+ 'rod','libra'
+]);
+
+const badgeImageCache=new Map();
+
+function prepareBadgeArt(element,id){
+ element.setAttribute('data-art-ready','false');
+
+ if(!VALCARON_BADGE_ART.has(id)||!window.Image){
+  return;
+ }
+
+ function apply(ready){
+  if(element.getAttribute('data-badge')===id){
+   element.setAttribute(
+    'data-art-ready',
+    ready?'true':'false'
+   );
+  }
+ }
+
+ let entry=badgeImageCache.get(id);
+
+ if(entry){
+  if(entry.ready!==null){
+   apply(entry.ready);
+  }else{
+   entry.listeners.add(apply);
+  }
+  return;
+ }
+
+ entry={
+  ready:null,
+  listeners:new Set([apply])
+ };
+
+ badgeImageCache.set(id,entry);
+
+ const image=new window.Image();
+
+ function finish(ready){
+  entry.ready=ready;
+
+  for(const listener of entry.listeners){
+   listener(ready);
+  }
+
+  entry.listeners.clear();
+ }
+
+ image.onload=()=>finish(true);
+ image.onerror=()=>finish(false);
+
+ image.src='assets/badges/'+id+'.webp';
+}
+
 function badgeArt(id){
- const el=div('badge-art');el.setAttribute('data-badge',id);el.setAttribute('role','img');el.setAttribute('aria-label',TOKENS[id].name);return el;
+ const el=div('badge-art');
+
+ el.setAttribute('data-badge',id);
+ el.setAttribute('role','img');
+ el.setAttribute('aria-label',TOKENS[id].name);
+
+ prepareBadgeArt(el,id);
+
+ return el;
 }
 function tokenCard(id,shop,source=null){
  const t=TOKENS[id];let c=div('item-card'),top=div('item-top');top.append(badgeArt(id));let info=div('');info.append(div('item-name',t.name));top.append(info);c.append(top,div('item-detail',t.desc));if(t.flavor)c.append(div('item-detail item-flavor',t.flavor));
@@ -1353,7 +1464,13 @@ function renderJournal(body){
 function renderJournalDetail(body,id){
  const n=World.ALL_NPCS[id];if(!n||!(world.journalKnown||[]).includes(id))return renderJournal(body);
  modalHeader(n.name,n.role);
- const detail=div('journal-detail'),img=document.createElement('img');if(n.portrait){img.src=n.portrait;}else{img.style.visibility='hidden';}img.alt=n.name+' 원본 일러스트';img.className='journal-full-portrait';
+ const detail=div('journal-detail');
+const img=document.createElement('img');
+
+loadPortrait(img,n.portrait);
+
+img.alt=n.name+' 원본 일러스트';
+img.className='journal-full-portrait';
  detail.append(img);body.append(detail);
  const actions=div('journal-detail-actions');actions.append(div('journal-drink',(n.preferredDrinks||[]).map(d=>World.DRINKS[d]?.name).filter(Boolean).join(' · ')||'—'),button('일지로 돌아가기',()=>openModal('journal'),false,'page-button'));body.append(actions);
 }

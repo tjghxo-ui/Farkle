@@ -164,7 +164,9 @@ const VALCARON_NPCS={
   }
 };
 
-
+for(const [id,n] of Object.entries(VALCARON_NPCS)){
+ n.portrait='assets/characters/'+id+'.webp';
+}
  
 const ALL_NPCS={
   ...NPCS,
