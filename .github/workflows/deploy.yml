@@ -3,7 +3,7 @@ name: Deploy Farkle
 on:
   push:
     branches:
-      - feature/v0.3-bramfield
+      - main
   workflow_dispatch:
 
 permissions:
