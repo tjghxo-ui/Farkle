@@ -192,7 +192,52 @@ function framePortrait(element,id){
  element.style.setProperty('--portrait-journal',f?f.journal+'%':'100%');
 }
 
+const portraitCache=new Map();
+const portraitRequests=new WeakMap();
+
+function preloadPortrait(src){
+ if(!src||!window.Image)return null;
+
+ if(portraitCache.has(src)){
+  return portraitCache.get(src);
+ }
+
+ const image=new window.Image();
+ const entry={
+  image,
+  status:'loading',
+  promise:null
+ };
+
+ entry.promise=new Promise(resolve=>{
+  image.onload=()=>{
+   entry.status='ready';
+   resolve(true);
+  };
+
+  image.onerror=()=>{
+   entry.status='failed';
+   resolve(false);
+  };
+ });
+
+ portraitCache.set(src,entry);
+ image.src=src;
+
+ return entry;
+}
+
 function loadPortrait(element,src,fallback=null){
+ const previous=portraitRequests.get(element);
+
+ if(previous?.src===src&&
+    previous?.fallback===fallback){
+  return;
+ }
+
+ const request={src,fallback};
+ portraitRequests.set(element,request);
+
  element.onload=null;
  element.onerror=null;
 
@@ -202,32 +247,77 @@ function loadPortrait(element,src,fallback=null){
   return;
  }
 
- function assignSource(path){
-  element.setAttribute('src',path);
-
-  if(element.src===undefined){
-   element.src=path;
-  }
+ function current(){
+  return portraitRequests.get(element)===request;
  }
 
- element.onload=()=>{
-  element.style.visibility='';
- };
+ function display(path){
+  if(!current())return;
 
- element.onerror=()=>{
-  if(fallback&&element.getAttribute('src')!==fallback){
-   assignSource(fallback);
+  if(element.getAttribute('src')!==path){
+   element.setAttribute('src',path);
+
+   if(element.src===undefined){
+    element.src=path;
+   }
+  }
+
+  element.style.visibility='';
+ }
+
+ function failed(){
+  if(!current())return;
+
+  if(fallback&&fallback!==src){
+   show(fallback,false);
   }else{
    element.style.visibility='hidden';
   }
- };
-
- if(element.getAttribute('src')!==src){
-  element.style.visibility='hidden';
-  assignSource(src);
- }else if(element.complete){
-  element.style.visibility=element.naturalWidth>0?'':'hidden';
  }
+
+ function show(path,allowFallback){
+  if(!current())return;
+
+  const entry=preloadPortrait(path);
+
+  if(!entry){
+   display(path);
+   return;
+  }
+
+  if(entry.status==='ready'){
+   display(path);
+   return;
+  }
+
+  if(entry.status==='failed'){
+   if(allowFallback)failed();
+   else element.style.visibility='hidden';
+   return;
+  }
+
+  entry.promise.then(ok=>{
+   if(!current())return;
+
+   if(ok){
+    display(path);
+   }else if(allowFallback){
+    failed();
+   }else{
+    element.style.visibility='hidden';
+   }
+  });
+ }
+
+ const visibleSrc=element.getAttribute('src');
+
+ if(!visibleSrc||
+    (visibleSrc!==src&&visibleSrc!==fallback&&
+     previous?.fallback!==src)){
+  element.style.visibility='hidden';
+ }
+
+ show(src,true);
 }
 
 function setPortrait(element,id){
@@ -803,9 +893,11 @@ function startMatch(){
  inMatchView=true;companion(null,null,'','encounterParrot');clearArrival();$('worldView').hidden=true;$('matchView').hidden=false;$('matchDetails').open=false;
  window.scrollTo?.(0,0);
  $('rollBtn').focus({preventScroll:true});
- if(window.Image&&World.ALL_NPCS[id]?.portrait){
- const preloader=new window.Image();
- preloader.src='assets/characters/reactions/'+id+'-concerned.webp';
+ if(World.ALL_NPCS[id]?.portrait){
+ preloadPortrait(World.ALL_NPCS[id].portrait);
+ preloadPortrait(
+  'assets/characters/reactions/'+id+'-concerned.webp'
+ );
 }
  renderLoadout();renderMatchScene();
  log('대결 시작 · '+rivalName()+' · '+MODE_LABELS[mode]+' · '+terms.target.toLocaleString('ko-KR')+'점');
