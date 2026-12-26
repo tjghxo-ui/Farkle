@@ -364,14 +364,107 @@ function equipValcaron(w,id,day){
     };
   }
 } 
-function advanceValcaron(w,day,rng=Math.random){
+
+
+function deliverValcaron(w,day,shop,rareStock,rng){
+  const stock=w.stocks?.valcaron;
+  const owner=w.accounts.eloise;
+
+  if(!stock||!owner)return;
+
+  const reserve=PEOPLE.eloise.reserve;
+  const missing=Object.keys(shop).filter(
+    id=>(stock[id]||0)<shop[id].stock
+  );
+
+  // Select at most one rare item per delivery.
+  const rare=missing.filter(
+    id=>rareStock.includes(id)
+  );
+
+  const picked=rare.length
+    ?rare[rand(rng,rare.length)]
+    :null;
+
+  const items={};
+  let paid=0;
+
+  for(const id of missing){
+    if(rareStock.includes(id)&&id!==picked){
+      continue;
+    }
+
+    const item=shop[id];
+    const unit=Math.ceil(item.price*.6);
+
+    const shortage=Math.max(
+      0,item.stock-(stock[id]||0)
+    );
+
+    const affordableQuantity=Math.max(
+      0,Math.floor((owner.coins-reserve)/unit)
+    );
+
+    const quantity=Math.min(
+      shortage,
+      item.restock??1,
+      affordableQuantity
+    );
+
+    if(quantity<=0)continue;
+
+    stock[id]=(stock[id]||0)+quantity;
+    owner.coins-=quantity*unit;
+
+    paid+=quantity*unit;
+    items[id]=quantity;
+  }
+
+  if(paid>0){
+    w.economy.lastValcaronDelivery={
+      day,
+      items,
+      paid
+    };
+  }
+}
+
+
+
+function advanceValcaron(
+  w,
+  day,
+  rng=Math.random,
+  shop={},
+  rareStock=[]
+){
   const e=ensure(w);
 
-  if(!w.visitedValcaron||e.valcaronUpdatedDay>=day)return false;
+  if(!w.visitedValcaron||e.valcaronUpdatedDay>=day){
+    return false;
+  }
 
+  // Daily income and living expenses.
   for(const id of VALCARON_IDS){
     if(w.accounts[id]){
       income(w,id,day,rng);
+    }
+  }
+
+  // Paid deliveries every fourth world day.
+  const shipmentDay=day%4===0;
+
+  if(shipmentDay){
+    deliverValcaron(
+      w,day,shop,rareStock,rng
+    );
+  }
+
+  // NPC shopping will be added in Stage 8.
+  // Delivery days are reserved for the player.
+
+  for(const id of VALCARON_IDS){
+    if(w.accounts[id]){
       equipValcaron(w,id,day);
     }
   }
@@ -379,6 +472,7 @@ function advanceValcaron(w,day,rng=Math.random){
   e.valcaronUpdatedDay=day;
   return true;
 }
+
 
 return Object.freeze({
   PEOPLE,

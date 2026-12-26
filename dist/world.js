@@ -190,7 +190,43 @@ const ALL_NPCS={
   wine:{name:'포도주',price:5},
   moonshine:{name:'밀주',price:4},milk:{name:'우유',price:2},darkbeer:{name:'흑맥주',price:3},rum:{name:'럼주',price:6}
  });
- 
+
+
+const VALCARON_SHOP={
+  // Dice
+  bone:      {stock:12,price:6,restock:3},
+  unfinished:{stock:6,price:15,restock:3},
+  dollmaker: {stock:6,price:35,restock:2},
+  marble:    {stock:6,price:65,restock:2},
+  painted:   {stock:6,price:65,restock:1},
+  balance:   {stock:6,price:75,restock:2},
+  lapis:     {stock:6,price:90,restock:1},
+  engraved:  {stock:6,price:100,restock:1},
+
+  // General badges
+  luck:      {stock:2,price:48,badge:true,restock:1},
+  novice:    {stock:2,price:65,badge:true,restock:1},
+  retry:     {stock:1,price:70,badge:true,restock:1},
+  smith:     {stock:1,price:90,badge:true,restock:1},
+  temperance:{stock:2,price:95,badge:true,restock:1},
+  ascend:    {stock:2,price:100,badge:true,restock:1},
+  descend:   {stock:2,price:110,badge:true,restock:1},
+  initiative:{stock:2,price:110,badge:true,restock:1},
+  courage:   {stock:1,price:120,badge:true,restock:1},
+  deception: {stock:1,price:125,badge:true,restock:1},
+  amplify:   {stock:1,price:150,badge:true,restock:1},
+  harmony:   {stock:1,price:150,badge:true,restock:1},
+  trinity:   {stock:1,price:180,badge:true,restock:1},
+  inspection:{stock:1,price:180,badge:true,restock:1}
+};
+
+const VALCARON_RARE_STOCK=[
+  'amplify',
+  'trinity',
+  'harmony',
+  'inspection'
+];
+
 const REGIONS={
   bramfield:{name:'브램필드',tavern:'오스윈의 선술집',shopName:'마르타의 잡화점',merchant:'marta',tavernKeeper:'oswin',drinks:['beer','cider','mead','wine'],npcs:Object.keys(NPCS),shop:SHOP,maxStake:30,workPay:5,workName:'밀 수확하기',tavernDescription:'장작불과 주사위'},
   saltvik:{name:'살트비크',tavern:'로언의 야외 선술집',shopName:'헤스터의 잡화점',merchant:'hester',tavernKeeper:'rowan',drinks:['beer','cider','wine','moonshine'],npcs:[...Object.keys(SALT_NPCS),'felix'],shop:SALT_SHOP,maxStake:50,workPay:7,workName:'생선 분류하기',tavernDescription:'바닷바람과 주사위'},
@@ -204,7 +240,7 @@ const REGIONS={
     tavernKeeper:'marcel',
     drinks:['beer','cider','wine'],
     npcs:Object.keys(VALCARON_NPCS),
-    shop:{},
+    shop:VALCARON_SHOP,
     maxStake:80,
     workPay:10,
     workName:'안료 갈기',
@@ -299,7 +335,7 @@ function introduceValcaron(w,player){
    if(w.visitedValcaron)return;
 
    w.stocks??={bramfield:w.stock};
-   w.stocks.valcaron={};
+   w.stocks.valcaron=stockFor(VALCARON_SHOP);
 
    for(const [id,n] of Object.entries(VALCARON_NPCS)){
      w.accounts[id]??=account(n);
@@ -327,6 +363,7 @@ function introduceValcaron(w,player){
 
      w.visitedValcaron=true;
      w.valcaronLoadoutVersion=1;
+     w.valcaronShopVersion=1;
      E.ensure(w);
 }
 
@@ -398,7 +435,32 @@ function arrive(w,player,dest){
   w.journey={from:w.region,to:dest,route:routeKey(w.region,dest),departDay:w.day,arrivalDay:w.day+days,stops:routeStops(days),index:0,stop:null,drinks:[]};
   return advanceJourney(w,player,rng);
  }
+
+
+function ensureValcaronShop(w){
+  if(!w.visitedValcaron)return false;
+  if(w.valcaronShopVersion>=1)return false;
+
+  w.stocks??={};
+  w.stocks.valcaron??={};
+
+  const stock=w.stocks.valcaron;
+
+  for(const [id,item] of Object.entries(VALCARON_SHOP)){
+    if(!Object.hasOwn(stock,id)){
+      stock[id]=item.stock;
+    }
+  }
+
+  if(w.region==='valcaron'){
+    w.stock=stock;
+  }
+
+  w.valcaronShopVersion=1;
+  return true;
+}
  
+
 function ensureRegions(w){
   ensureTravelAccounts(w);ensureTraders(w);
 
@@ -423,8 +485,12 @@ function ensureRegions(w){
     }
   }
 
+  
   w.stocks[w.region]=w.stock||w.stocks[w.region];
   w.stock=w.stocks[w.region];
+
+  ensureValcaronShop(w);
+
 }
 
  function account(n){
@@ -608,7 +674,13 @@ function ensureRegions(w){
   
 E.advanceTravel(w,next,rng);
 E.advanceHaar(w,next,rng,HAAR_SHOPS);
-E.advanceValcaron(w,next,rng);
+E.advanceValcaron(
+  w,
+  next,
+  rng,
+  VALCARON_SHOP,
+  VALCARON_RARE_STOCK
+);
 
   w.day=next;w.slot=0;w.met={};w.drinkMet={};w.tableDrink=null;w.matches=0;w.workCount=0;w.encounter=null;w.place='village';}
  // Work dice are fair six-sided dice, independent of the player's equipment.
@@ -765,5 +837,5 @@ function ensureValcaronLoadouts(w){
   if(item.badge)player.tokens.push(id);else player.owned[id]=(player.owned[id]||0)+1;
   return item.price;
  }
- return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,TRAVEL_NPCS,ALL_NPCS,SALT_NPCS,HAAR_NPCS,VALCARON_NPCS,SHOP,HAAR_NPCS,SHOP,SALT_SHOP,HAAR_SHOPS,REGIONS,ROADS,DRINKS,TRAVEL_FARE,discoveredRegions,hubName,canRest,regionInfo,venueId,selectVenue,tavernForNpc,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelRoutes,travelDestination,canTravel,travel,advanceJourney,routeStops,stopKind,slotsFor,stopDue,travellerPosition,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,ensureValcaronLoadouts,regionMaxStake,specialOffer,canSpend,workCount,canWork,workJob,beginWork,ensureWork,toggleWork,rerollWork,workResult,finishWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
+ return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,TRAVEL_NPCS,ALL_NPCS,SALT_NPCS,HAAR_NPCS,VALCARON_NPCS,SHOP,HAAR_NPCS,SHOP,SALT_SHOP,HAAR_SHOPS,VALCARON_SHOP,VALCARON_RARE_STOCK,REGIONS,ROADS,DRINKS,TRAVEL_FARE,discoveredRegions,hubName,canRest,regionInfo,venueId,selectVenue,tavernForNpc,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelRoutes,travelDestination,canTravel,travel,advanceJourney,routeStops,stopKind,slotsFor,stopDue,travellerPosition,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,ensureValcaronLoadouts,regionMaxStake,specialOffer,canSpend,workCount,canWork,workJob,beginWork,ensureWork,toggleWork,rerollWork,workResult,finishWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
 });
