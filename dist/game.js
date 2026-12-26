@@ -183,12 +183,20 @@ const PORTRAIT_FRAMING=Object.freeze({
 });
 function framePortrait(element,id){
  const f=PORTRAIT_FRAMING[id];
- element.setAttribute('data-framing',f?'seated':'bust');
+ element.setAttribute(
+  'data-framing',
+  (f || (element.id === 'matchPortrait' && World.VALCARON_NPCS[id]))
+    ? 'seated'
+    : 'bust'
+);
  element.setAttribute('data-npc',id);
  // Always reset all values: reused portrait elements may switch NPCs.
  element.style.setProperty('--portrait-shift',f?'-'+f.x+'%':'-50%');
  element.style.setProperty('--portrait-world',f?f.world+'%':'78%');
- element.style.setProperty('--portrait-match',f?f.match+'%':'100%');
+ element.style.setProperty(
+  '--portrait-match',
+  World.VALCARON_NPCS[id] ? '175%' : f ? f.match+'%' : '100%'
+);
  element.style.setProperty('--portrait-journal',f?f.journal+'%':'100%');
 }
 
