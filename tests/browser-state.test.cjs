@@ -2989,3 +2989,443 @@ test('Valcaron legacy browser saves introduce missing unique badges without rese
   );
  }
 });
+
+function makeLegacyValcaronSave(b){
+ const old=JSON.parse(
+  b.storage.get('ember-farkle-v3')
+ );
+
+ delete old.world.valcaronLoadoutVersion;
+
+ for(const id of [
+  'gaston','paul','marcel','colette',
+  'remi','bastien','eloise'
+ ]){
+  const a=old.world.accounts[id];
+
+  a.owned={bone:6};
+  a.deck=Array(6).fill('bone');
+
+  if(id==='marcel'||id==='remi'){
+   a.tokens=[];
+   a.token=null;
+  }
+ }
+
+ return old;
+}
+
+function startValcaronGearMatch(b,id,mode,stake=0){
+ meetValcaronUnique(b,id);
+
+ assert.equal(
+  b.run(`selectEncounterOffer(${JSON.stringify(mode)},${stake})`),
+  true
+ );
+
+ assert.equal(b.run('openEncounter()'),true);
+ assert.equal(b.run('state.opponentId'),id);
+}
+
+test('legacy Valcaron browser saves migrate equipment while preserving player and NPC assets',()=>{
+ let b=valcaronUniqueBrowser();
+ const old=makeLegacyValcaronSave(b);
+
+ old.profile.coins=137;
+ old.profile.wins=12;
+ old.profile.losses=7;
+
+ old.world.accounts.gaston.coins=173;
+ old.world.accounts.paul.coins=27;
+
+ old.world.accounts.paul.owned.ember=1;
+ old.world.accounts.paul.deck[0]='ember';
+
+ b.storage.set(
+  'ember-farkle-v3',
+  JSON.stringify(old)
+ );
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('profile.coins'),137);
+ assert.equal(b.run('profile.wins'),12);
+ assert.equal(b.run('profile.losses'),7);
+
+ assert.equal(b.run('world.day'),old.world.day);
+ assert.equal(b.run('world.region'),'valcaron');
+ assert.equal(b.run('world.valcaronLoadoutVersion'),1);
+
+ assert.equal(b.run('world.accounts.gaston.coins'),173);
+ assert.equal(b.run('world.accounts.paul.coins'),27);
+
+ assert.equal(
+  b.run('world.accounts.gaston.owned.marble'),
+  6
+ );
+
+ assert.equal(
+  b.run('world.accounts.gaston.deck.every(t=>t==="marble")'),
+  true
+ );
+
+ assert.equal(
+  b.run('world.accounts.paul.owned.ember'),
+  1
+ );
+
+ assert.equal(
+  b.run('world.accounts.paul.deck.includes("ember")'),
+  true
+ );
+
+ assert.equal(
+  b.run('world.accounts.paul.deck.includes("painter")'),
+  true
+ );
+
+ assert.equal(
+  b.run('world.accounts.marcel.token'),
+  'temperance'
+ );
+
+ assert.equal(
+  b.run('world.accounts.remi.token'),
+  'courage'
+ );
+
+const accounts=JSON.parse(
+ b.run('JSON.stringify(world.accounts)')
+);
+
+b.run('save()');
+b=browser(b.storage);
+
+assert.deepEqual(
+ JSON.parse(b.run('JSON.stringify(world.accounts)')),
+ accounts
+);
+});
+
+test('unfinished legacy Valcaron matches defer equipment migration until settlement',()=>{
+ let b=valcaronUniqueBrowser();
+
+ const old=makeLegacyValcaronSave(b);
+
+ // Prepare an old-style opponent before creating match terms.
+ b.run(`
+  world.accounts.gaston.owned={bone:6};
+  world.accounts.gaston.deck=Array(6).fill('bone');
+  delete world.valcaronLoadoutVersion;
+ `);
+
+ startValcaronGearMatch(b,'gaston','cash',20);
+
+ const active=JSON.parse(
+  b.storage.get('ember-farkle-v3')
+ );
+
+ active.world.accounts=old.world.accounts;
+ delete active.world.valcaronLoadoutVersion;
+
+ const terms=JSON.stringify(active.match.terms);
+ const rivalCoins=active.world.accounts.gaston.coins;
+ const playerCoins=active.profile.coins;
+
+ b.storage.set(
+  'ember-farkle-v3',
+  JSON.stringify(active)
+ );
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.phase'),'ready');
+
+ assert.equal(
+  b.run('JSON.stringify(state.terms)'),
+  terms
+ );
+
+ assert.equal(
+  b.run('world.valcaronLoadoutVersion'),
+  undefined
+ );
+
+ assert.equal(
+  b.run('world.accounts.gaston.owned.marble'),
+  undefined
+ );
+
+ b.run(`
+  state.scores={player:3100,ai:3000};
+  state.turns={player:5,ai:4};
+  state.side='ai';
+  state.phase='banked';
+  switchTurn();
+ `);
+
+ assert.equal(b.run('state.phase'),'done');
+ assert.equal(b.run('profile.coins'),playerCoins+20);
+
+ assert.equal(
+  b.run('world.accounts.gaston.coins'),
+  rivalCoins-20
+ );
+
+ assert.equal(b.run('world.valcaronLoadoutVersion'),1);
+
+ assert.equal(
+  b.run('world.accounts.gaston.owned.marble'),
+  6
+ );
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.phase'),'lobby');
+ assert.equal(b.run('profile.coins'),playerCoins+20);
+
+ assert.equal(
+  b.run('world.accounts.gaston.owned.marble'),
+  6
+ );
+});
+
+test('winning a marble die from Gaston transfers ownership and survives reload',()=>{
+ let b=valcaronUniqueBrowser();
+
+ b.run(`
+  profile.owned.ember=1;
+  profile.deck[0]='ember';
+ `);
+
+ startValcaronGearMatch(b,'gaston','dice');
+
+ b.run(`
+  state.scores={player:4100,ai:4000};
+  state.turns={player:5,ai:4};
+  state.side='ai';
+  state.phase='banked';
+  switchTurn();
+ `);
+
+ assert.equal(b.run('state.phase'),'prize');
+
+ b=browser(b.storage);
+ assert.equal(b.run('state.phase'),'prize');
+
+ b.run('finishSettlement("player","marble")');
+
+ assert.equal(b.run('state.phase'),'done');
+ assert.equal(b.run('profile.owned.marble'),1);
+
+ assert.equal(
+  b.run('world.accounts.gaston.owned.marble'),
+  5
+ );
+
+ assert.equal(
+  b.run('world.accounts.gaston.deck.filter(t=>t==="marble").length'),
+  5
+ );
+
+ assert.equal(
+  b.run('world.accounts.gaston.deck.length'),
+  6
+ );
+
+ b=browser(b.storage);
+
+ b.run(`
+  World.rest(world,()=>.5);
+  renderWorld();
+  save();
+ `);
+
+ assert.equal(b.run('profile.owned.marble'),1);
+
+ assert.equal(
+  b.run('world.accounts.gaston.owned.marble'),
+  5
+ );
+
+ assert.equal(
+  b.run('world.accounts.gaston.deck.filter(t=>t==="marble").length'),
+  5
+ );
+});
+
+test('losing a special die to Paul preserves his original equipped deck',()=>{
+ let b=valcaronUniqueBrowser();
+
+ b.run(`
+  profile.owned.ember=1;
+  profile.deck[0]='ember';
+ `);
+
+ const before=b.run(
+  'JSON.stringify(world.accounts.paul.deck)'
+ );
+
+ startValcaronGearMatch(b,'paul','dice');
+
+ b.run(`
+  state.scores={player:3900,ai:4100};
+  state.turns={player:5,ai:4};
+  state.side='ai';
+  state.phase='banked';
+  switchTurn();
+ `);
+
+ assert.equal(b.run('state.phase'),'done');
+
+ assert.equal(
+  b.run('profile.owned.ember||0'),
+  0
+ );
+
+ assert.equal(
+  b.run('world.accounts.paul.owned.ember'),
+  1
+ );
+
+ b=browser(b.storage);
+
+ b.run(`
+  World.rest(world,()=>.5);
+  renderWorld();
+  save();
+ `);
+
+ assert.equal(
+  b.run('JSON.stringify(world.accounts.paul.deck)'),
+  before
+ );
+
+ assert.equal(
+  b.run('world.accounts.paul.owned.ember'),
+  1
+ );
+});
+
+test('winning Marcel ordinary badge does not recreate it after settlement or reload',()=>{
+ let b=valcaronUniqueBrowser();
+
+ b.run(`
+  profile.tokens=['luck'];
+  profile.token='luck';
+ `);
+
+ startValcaronGearMatch(b,'marcel','badge');
+
+ b.run(`
+  state.scores={player:5100,ai:5000};
+  state.turns={player:6,ai:5};
+  state.side='ai';
+  state.phase='banked';
+  switchTurn();
+ `);
+
+ assert.equal(b.run('state.phase'),'done');
+
+ assert.equal(
+  b.run('profile.tokens.filter(t=>t==="temperance").length'),
+  1
+ );
+
+ assert.equal(
+  b.run('world.accounts.marcel.tokens.includes("temperance")'),
+  false
+ );
+
+ assert.equal(
+  b.run('world.accounts.marcel.token'),
+  null
+ );
+
+ b=browser(b.storage);
+
+ b.run(`
+  World.rest(world,()=>.5);
+  renderWorld();
+  save();
+ `);
+
+ b=browser(b.storage);
+
+ assert.equal(
+  b.run('profile.tokens.filter(t=>t==="temperance").length'),
+  1
+ );
+
+ assert.equal(
+  b.run('world.accounts.marcel.tokens.includes("temperance")'),
+  false
+ );
+
+ assert.equal(
+  b.run('world.accounts.marcel.token'),
+  null
+ );
+});
+
+test('Valcaron loadout version and lost equipment survive departure, return and reload',()=>{
+ let b=valcaronUniqueBrowser();
+
+ b.run(`
+  profile.coins=1000;
+
+  world.accounts.gaston.owned.marble=5;
+  world.accounts.gaston.deck[0]='bone';
+
+  profile.owned.marble=1;
+
+  world.accounts.remi.tokens=[];
+  world.accounts.remi.token=null;
+
+  profile.tokens.push('courage');
+
+  for(const dest of ['haarsternort','valcaron']){
+   world.place='village';
+   World.travel(world,profile,()=>.5,1,dest);
+
+   while(world.journey){
+    World.advanceJourney(world,profile,()=>.5);
+   }
+  }
+
+  renderWorld();
+  save();
+ `);
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('world.region'),'valcaron');
+ assert.equal(b.run('world.valcaronLoadoutVersion'),1);
+
+ assert.equal(b.run('profile.owned.marble'),1);
+
+ assert.equal(
+  b.run('world.accounts.gaston.owned.marble'),
+  5
+ );
+
+ assert.equal(
+  b.run('world.accounts.gaston.deck.filter(t=>t==="marble").length'),
+  5
+ );
+
+ assert.equal(
+  b.run('profile.tokens.filter(t=>t==="courage").length'),
+  1
+ );
+
+ assert.equal(
+  b.run('world.accounts.remi.tokens.includes("courage")'),
+  false
+ );
+
+ assert.equal(
+  b.run('world.accounts.remi.token'),
+  null
+ );
+});

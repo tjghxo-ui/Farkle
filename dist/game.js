@@ -46,8 +46,14 @@ function loadGame(){
   for(const [id,n] of Object.entries(World.VALCARON_NPCS))if(world.accounts[id])world.accounts[id]=normalizeAccount(world.accounts[id],{coins:n.coins,owned:{bone:6},deck:Array(6).fill('bone'),tokens:[],token:null});
   for(const id of Object.keys(World.TRAVEL_NPCS))world.accounts[id]=normalizeAccount(world.accounts[id],defaults.accounts[id]);
   World.ensureWork(world);
-  World.ensureEconomy(world);World.ensureSpecialBadges(world,profile);
-  return {profile,world,match:raw?.match||null};
+   World.ensureEconomy(world);World.ensureSpecialBadges(world,profile);
+
+   // Do not change equipment during an unfinished match.
+   if(!raw?.match){
+     World.ensureValcaronLoadouts(world);
+   }
+
+   return {profile,world,match:raw?.match||null};
  }catch{return empty();}
 }
 const loaded=loadGame();
@@ -978,6 +984,7 @@ function finishSettlement(side,choice=null){
  World.finish(world,{winner:side,mode:state.terms.mode,stake:state.terms.stake,result,scores:state.scores});
  if(win)profile.wins++;else profile.losses++;
  if(!profile.rival.token&&profile.rival.tokens.length)profile.rival.token=profile.rival.tokens[0];
+ World.ensureValcaronLoadouts(world);
  const names=[...result.dice.map(t=>TYPES[t].name),...result.badges.map(t=>TOKENS[t].name)];
  const amount=win?result.coins:-result.coins;
  const reward=names.length?names.join(' · ')+(win?' 획득':' 상실'):(amount>0?'+':'')+amount+' 크렌';

@@ -89,70 +89,81 @@
  };
  for(const [id,n] of Object.entries(HAAR_NPCS))n.portrait='assets/characters/'+id+'.webp';
  
+
 const VALCARON_NPCS={
-  
   gaston:{
-      name:'가스통',role:'조각가',
-      coins:480,min:20,max:80,
-      extra:[],badges:['rod'],
-      specialBadge:'rod',
-      preferredDrinks:['wine'],
-      weight:[2,2,3,5,5],
-      style:'calculated',skill:5
+    name:'가스통',role:'조각가',
+    coins:480,min:20,max:80,
+    extra:['marble','marble','marble','marble','marble','marble'],
+    badges:['rod'],
+    specialBadge:'rod',
+    preferredDrinks:['wine'],
+    weight:[2,2,3,5,5],
+    style:'calculated',skill:5
   },
 
   paul:{
     name:'폴 뱅상',role:'화가',
     coins:90,min:5,max:15,
-    extra:[],badges:[],
+    extra:['painter'],
+    badges:[],
     preferredDrinks:['wine'],
     weight:[1,1,2,4,4],
     style:'bold',skill:2
   },
+
   marcel:{
     name:'마르셀',role:'선술집 주인',
     coins:350,min:10,max:30,
-    extra:[],badges:[],
+    extra:[],
+    badges:['temperance'],
     preferredDrinks:['wine'],
     weight:[4,4,4,4,4],
     style:'steady',skill:3
   },
+
   colette:{
     name:'코레트',role:'빵집 딸',
     coins:100,min:5,max:15,
-    extra:[],badges:[],
+    extra:[],
+    badges:[],
     preferredDrinks:['cider'],
     weight:[1,2,3,4,2],
     style:'cautious',skill:2
   },
+
   remi:{
     name:'레미',role:'성벽 경비병',
     coins:150,min:5,max:20,
-    extra:[],badges:[],
+    extra:['balance','balance'],
+    badges:['courage'],
     preferredDrinks:['beer'],
     weight:[1,1,2,4,5],
     style:'bold',skill:2
   },
+
   bastien:{
     name:'바스티앙',role:'인형 제작 견습생',
     coins:120,min:5,max:20,
-    extra:[],badges:[],
+    extra:['dollmaker','dollmaker','dollmaker'],
+    badges:[],
     preferredDrinks:['cider'],
     weight:[2,2,3,4,3],
     style:'steady',skill:3
   },
 
   eloise:{
-      name:'엘로이즈',role:'주사위 장인',
-      coins:500,min:20,max:60,
-      extra:[],badges:['libra'],
-      specialBadge:'libra',
-      preferredDrinks:['wine'],
-      weight:[1,1,1,2,5],
-      style:'calculated',skill:4
+    name:'엘로이즈',role:'주사위 장인',
+    coins:500,min:20,max:60,
+    extra:['balance','balance','engraved','engraved','lapis','lapis'],
+    badges:['libra'],
+    specialBadge:'libra',
+    preferredDrinks:['wine'],
+    weight:[1,1,1,2,5],
+    style:'calculated',skill:4
   }
-
 };
+
 
  
 const ALL_NPCS={
@@ -314,8 +325,9 @@ function introduceValcaron(w,player){
      w.uniqueBadgeIntroduced[badge]=true;
    }
 
-   w.visitedValcaron=true;
-   E.ensure(w);
+     w.visitedValcaron=true;
+     w.valcaronLoadoutVersion=1;
+     E.ensure(w);
 }
 
 
@@ -662,6 +674,67 @@ E.advanceValcaron(w,next,rng);
   w.slot++;w.workCount=count+1;const pay=regionInfo(w).workPay;player.coins+=pay;return pay;
  }
  // Special prizes are introduced exactly once, including older saves.
+
+function ensureValcaronLoadouts(w){
+  if(!w.visitedValcaron)return false;
+  if(w.valcaronLoadoutVersion>=1)return false;
+
+  for(const [id,n] of Object.entries(VALCARON_NPCS)){
+    const a=w.accounts[id];
+    if(!a)continue;
+
+    // Restore only the missing part of the initial equipment.
+    const required={};
+
+    for(const type of n.extra){
+      required[type]=(required[type]||0)+1;
+    }
+
+    for(const [type,count] of Object.entries(required)){
+      a.owned[type]=Math.max(a.owned[type]||0,count);
+    }
+
+    // Preserve existing special dice and fill basic-dice slots.
+    const deck=[...a.deck];
+    const equipped={};
+
+    for(const type of deck){
+      equipped[type]=(equipped[type]||0)+1;
+    }
+
+    for(const [type,count] of Object.entries(required)){
+      let missing=Math.max(0,count-(equipped[type]||0));
+
+      while(missing>0){
+        const index=deck.indexOf('bone');
+        if(index<0)break;
+
+        deck[index]=type;
+        missing--;
+      }
+    }
+
+    a.deck=deck;
+
+    // Ordinary starting badges only.
+    // Unique badges are managed separately.
+    for(const badge of n.badges){
+      if(badge===n.specialBadge)continue;
+
+      if(!a.tokens.includes(badge)){
+        a.tokens.push(badge);
+      }
+
+      if(!a.token){
+        a.token=badge;
+      }
+    }
+  }
+
+  w.valcaronLoadoutVersion=1;
+  return true;
+}
+
  function ensureSpecialBadges(w,player){
   w.uniqueBadgeIntroduced??={};
   for(const [id,n] of Object.entries(ALL_NPCS)){
@@ -692,5 +765,5 @@ E.advanceValcaron(w,next,rng);
   if(item.badge)player.tokens.push(id);else player.owned[id]=(player.owned[id]||0)+1;
   return item.price;
  }
- return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,TRAVEL_NPCS,ALL_NPCS,SALT_NPCS,HAAR_NPCS,VALCARON_NPCS,SHOP,HAAR_NPCS,SHOP,SALT_SHOP,HAAR_SHOPS,REGIONS,ROADS,DRINKS,TRAVEL_FARE,discoveredRegions,hubName,canRest,regionInfo,venueId,selectVenue,tavernForNpc,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelRoutes,travelDestination,canTravel,travel,advanceJourney,routeStops,stopKind,slotsFor,stopDue,travellerPosition,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,regionMaxStake,specialOffer,canSpend,workCount,canWork,workJob,beginWork,ensureWork,toggleWork,rerollWork,workResult,finishWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
+ return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,TRAVEL_NPCS,ALL_NPCS,SALT_NPCS,HAAR_NPCS,VALCARON_NPCS,SHOP,HAAR_NPCS,SHOP,SALT_SHOP,HAAR_SHOPS,REGIONS,ROADS,DRINKS,TRAVEL_FARE,discoveredRegions,hubName,canRest,regionInfo,venueId,selectVenue,tavernForNpc,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelRoutes,travelDestination,canTravel,travel,advanceJourney,routeStops,stopKind,slotsFor,stopDue,travellerPosition,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,ensureValcaronLoadouts,regionMaxStake,specialOffer,canSpend,workCount,canWork,workJob,beginWork,ensureWork,toggleWork,rerollWork,workResult,finishWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
 });

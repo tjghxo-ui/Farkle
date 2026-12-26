@@ -131,3 +131,286 @@ test('Felix cannot manufacture fresh merchandise if his trading capital is insuf
  assert.ok(!w.traderDisplay.felix.includes('farmer'));
  assert.equal(w.traderStock.felix.oldwood,1);
 });
+
+const VALCARON_GEAR={
+ gaston:{
+  dice:{marble:6},
+  badge:'rod'
+ },
+ paul:{
+  dice:{bone:5,painter:1},
+  badge:null
+ },
+ marcel:{
+  dice:{bone:6},
+  badge:'temperance'
+ },
+ colette:{
+  dice:{bone:6},
+  badge:null
+ },
+ remi:{
+  dice:{bone:4,balance:2},
+  badge:'courage'
+ },
+ bastien:{
+  dice:{bone:3,dollmaker:3},
+  badge:null
+ },
+ eloise:{
+  dice:{balance:2,engraved:2,lapis:2},
+  badge:'libra'
+ }
+};
+
+function valcaronEconomyWorld(){
+ const w=W.fresh(),p=player();
+ p.coins=1000;
+
+ for(const dest of ['saltvik','haarsternort','valcaron']){
+  w.place='village';
+  W.travel(w,p,fixed,null,dest);
+
+  while(w.journey){
+   W.advanceJourney(w,p,fixed);
+  }
+
+  assert.equal(w.region,dest);
+ }
+
+ return {w,p};
+}
+
+function assertValcaronGear(w){
+ for(const [id,expected] of Object.entries(VALCARON_GEAR)){
+  const a=w.accounts[id];
+
+  assert.equal(a.deck.length,6,id);
+  assert.deepEqual(C.counts(a.deck),expected.dice,id);
+  assert.equal(a.token,expected.badge,id);
+
+  for(const [type,n] of Object.entries(C.counts(a.deck))){
+   assert.ok((a.owned[type]||0)>=n,id+' '+type);
+  }
+
+  if(a.token){
+   assert.ok(a.tokens.includes(a.token),id);
+  }
+ }
+}
+
+test('Valcaron residents start with their intended dice and badges',()=>{
+ const {w}=valcaronEconomyWorld();
+
+ assert.equal(w.valcaronLoadoutVersion,1);
+ assertValcaronGear(w);
+});
+
+test('Valcaron residents receive individual daily income and pay upkeep',()=>{
+ const {w,p}=valcaronEconomyWorld();
+ const savedPlayer=JSON.stringify(p);
+
+ const before=Object.fromEntries(
+  Object.keys(VALCARON_GEAR).map(id=>[
+   id,w.accounts[id].coins
+  ])
+ );
+
+ W.rest(w,fixed);
+
+ for(const id of Object.keys(VALCARON_GEAR)){
+  const work=W.activityFor(w,id).lastWork;
+  const policy=E.PEOPLE[id];
+
+  assert.equal(work.day,w.day,id);
+  assert.ok(work.gross>=policy.income[0],id);
+  assert.ok(work.gross<=policy.income[1],id);
+  assert.equal(work.net,work.gross-work.expense,id);
+  assert.equal(w.accounts[id].coins,before[id]+work.net,id);
+ }
+
+ assert.equal(JSON.stringify(p),savedPlayer);
+ assertValcaronGear(w);
+});
+
+test('Valcaron daily economy cannot advance twice on the same day',()=>{
+ const {w}=valcaronEconomyWorld();
+
+ W.rest(w,fixed);
+
+ const before=JSON.stringify(w);
+
+ assert.equal(E.advanceValcaron(w,w.day,fixed),false);
+ assert.equal(JSON.stringify(w),before);
+});
+
+test('Gaston replaces a lost marble die with a basic die without recreating ownership',()=>{
+ const {w}=valcaronEconomyWorld();
+ const a=w.accounts.gaston;
+
+ a.owned.marble--;
+
+ W.rest(w,fixed);
+
+ assert.equal(a.owned.marble,5);
+ assert.deepEqual(C.counts(a.deck),{
+  marble:5,
+  bone:1
+ });
+
+ assert.equal(a.token,'rod');
+
+ W.rest(w,fixed);
+
+ assert.equal(a.owned.marble,5);
+ assert.deepEqual(C.counts(a.deck),{
+  marble:5,
+  bone:1
+ });
+});
+
+test('Paul preserves his existing deck when acquiring another special die',()=>{
+ const {w}=valcaronEconomyWorld();
+ const a=w.accounts.paul;
+ const before=[...a.deck];
+
+ a.owned.lapis=1;
+
+ W.rest(w,fixed);
+
+ assert.equal(a.owned.lapis,1);
+ assert.deepEqual(a.deck,before);
+ assert.equal(a.token,null);
+});
+
+test('Eloise preserves her balanced three-type deck across daily updates',()=>{
+ const {w}=valcaronEconomyWorld();
+ const a=w.accounts.eloise;
+ const before=[...a.deck];
+
+ for(let i=0;i<30;i++){
+  W.rest(w,fixed);
+
+  assert.deepEqual(a.deck,before);
+  assert.equal(a.token,'libra');
+ }
+
+ assert.deepEqual(C.counts(a.deck),{
+  balance:2,
+  engraved:2,
+  lapis:2
+ });
+});
+
+test('Valcaron ordinary badges are not recreated after ownership is lost',()=>{
+ const {w}=valcaronEconomyWorld();
+
+ for(const [id,badge] of [
+  ['marcel','temperance'],
+  ['remi','courage']
+ ]){
+  const a=w.accounts[id];
+
+  a.tokens=a.tokens.filter(t=>t!==badge);
+ }
+
+ for(let i=0;i<10;i++){
+  W.rest(w,fixed);
+  W.ensureValcaronLoadouts(w);
+ }
+
+ assert.ok(!w.accounts.marcel.tokens.includes('temperance'));
+ assert.equal(w.accounts.marcel.token,null);
+
+ assert.ok(!w.accounts.remi.tokens.includes('courage'));
+ assert.equal(w.accounts.remi.token,null);
+});
+
+test('Valcaron unique badges are not recreated after ownership is lost',()=>{
+ const {w,p}=valcaronEconomyWorld();
+
+ for(const [id,badge] of [
+  ['gaston','rod'],
+  ['eloise','libra']
+ ]){
+  const a=w.accounts[id];
+
+  a.tokens=a.tokens.filter(t=>t!==badge);
+  p.tokens.push(badge);
+ }
+
+ for(let i=0;i<10;i++){
+  W.rest(w,fixed);
+  W.ensureSpecialBadges(w,p);
+  W.ensureValcaronLoadouts(w);
+ }
+
+ for(const [id,badge] of [
+  ['gaston','rod'],
+  ['eloise','libra']
+ ]){
+  assert.ok(!w.accounts[id].tokens.includes(badge));
+  assert.equal(w.accounts[id].token,null);
+  assert.equal(p.tokens.filter(t=>t===badge).length,1);
+ }
+});
+
+test('Valcaron unique badge owners prioritize their unique badge',()=>{
+ const {w}=valcaronEconomyWorld();
+
+ for(const id of ['gaston','eloise']){
+  const a=w.accounts[id];
+
+  a.tokens.push('luck');
+  a.token='luck';
+ }
+
+ W.rest(w,fixed);
+
+ assert.equal(w.accounts.gaston.token,'rod');
+ assert.equal(w.accounts.eloise.token,'libra');
+
+ assert.ok(w.accounts.gaston.tokens.includes('luck'));
+ assert.ok(w.accounts.eloise.tokens.includes('luck'));
+});
+
+test('720 world days preserve Valcaron equipment and bounded finances without matches',()=>{
+ const {w,p}=valcaronEconomyWorld();
+ const savedPlayer=JSON.stringify(p);
+
+ let seed=20261226;
+ const rng=()=>(
+  (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32
+ );
+
+ while(w.day<720){
+  W.rest(w,rng);
+
+  assertValcaronGear(w);
+
+  for(const id of Object.keys(VALCARON_GEAR)){
+   const a=w.accounts[id];
+
+   assert.ok(Number.isInteger(a.coins),id);
+   assert.ok(a.coins>=0,id);
+   assert.ok(a.coins<1500,id);
+
+   assert.equal(
+    W.activityFor(w,id).lastWork.day,
+    w.day,
+    id
+   );
+
+   assert.equal(
+    W.activityFor(w,id).lastPurchase,
+    null,
+    id
+   );
+  }
+
+  assert.equal(w.economy.valcaronUpdatedDay,w.day);
+  assert.equal(w.valcaronLoadoutVersion,1);
+ }
+
+ assert.equal(JSON.stringify(p),savedPlayer);
+});

@@ -554,3 +554,167 @@ test('won Valcaron unique badges never respawn after reload, rest or regional tr
   assert.equal(W.specialOffer(reload,id,p),null);
  }
 });
+
+function legacyValcaronLoadouts(w){
+ delete w.valcaronLoadoutVersion;
+
+ for(const id of Object.keys(W.VALCARON_NPCS)){
+  const a=w.accounts[id];
+
+  a.owned={bone:6};
+  a.deck=Array(6).fill('bone');
+
+  if(id==='marcel'||id==='remi'){
+   a.tokens=[];
+   a.token=null;
+  }
+ }
+}
+
+test('Valcaron loadout migration does nothing before the first visit',()=>{
+ const w=W.fresh();
+ const before=JSON.stringify(w);
+
+ assert.equal(W.ensureValcaronLoadouts(w),false);
+ assert.equal(JSON.stringify(w),before);
+});
+
+test('Valcaron legacy loadouts migrate once without resetting NPC finances',()=>{
+ const {w,p}=valcaronWorld();
+ legacyValcaronLoadouts(w);
+
+ w.accounts.gaston.coins=173;
+ w.accounts.paul.coins=27;
+ w.accounts.eloise.coins=321;
+
+ const coins=Object.fromEntries(
+  Object.keys(W.VALCARON_NPCS).map(id=>[
+   id,w.accounts[id].coins
+  ])
+ );
+
+ const playerBefore=JSON.stringify(p);
+ const reload=JSON.parse(JSON.stringify(w));
+
+ W.ensureRegions(reload);
+
+ assert.equal(W.ensureValcaronLoadouts(reload),true);
+ assert.equal(reload.valcaronLoadoutVersion,1);
+
+ const expected={
+  gaston:['marble','marble','marble','marble','marble','marble'],
+  paul:['painter','bone','bone','bone','bone','bone'],
+  marcel:Array(6).fill('bone'),
+  colette:Array(6).fill('bone'),
+  remi:['balance','balance','bone','bone','bone','bone'],
+  bastien:['dollmaker','dollmaker','dollmaker','bone','bone','bone'],
+  eloise:['balance','balance','engraved','engraved','lapis','lapis']
+ };
+
+ for(const [id,deck] of Object.entries(expected)){
+  const a=reload.accounts[id];
+
+  assert.deepEqual(
+   [...a.deck].sort(),
+   [...deck].sort(),
+   id
+  );
+
+  assert.equal(a.coins,coins[id],id);
+ }
+
+ assert.equal(reload.accounts.marcel.token,'temperance');
+ assert.equal(reload.accounts.remi.token,'courage');
+ assert.equal(reload.accounts.gaston.token,'rod');
+ assert.equal(reload.accounts.eloise.token,'libra');
+
+ assert.equal(JSON.stringify(p),playerBefore);
+
+ const snapshot=JSON.stringify(reload);
+
+ assert.equal(W.ensureValcaronLoadouts(reload),false);
+ assert.equal(JSON.stringify(reload),snapshot);
+});
+
+test('Valcaron migration preserves previously acquired equipment and badges',()=>{
+ const {w}=valcaronWorld();
+ legacyValcaronLoadouts(w);
+
+ const a=w.accounts.paul;
+
+ a.owned.lapis=2;
+ a.deck[0]='lapis';
+ a.deck[1]='lapis';
+ a.tokens=['luck'];
+ a.token='luck';
+
+ w.accounts.gaston.owned.marble=8;
+
+ assert.equal(W.ensureValcaronLoadouts(w),true);
+
+ assert.equal(a.owned.lapis,2);
+ assert.equal(a.owned.painter,1);
+ assert.equal(a.deck.filter(t=>t==='lapis').length,2);
+ assert.equal(a.deck.filter(t=>t==='painter').length,1);
+
+ assert.deepEqual(a.tokens,['luck']);
+ assert.equal(a.token,'luck');
+
+ assert.equal(w.accounts.gaston.owned.marble,8);
+ assert.equal(
+  w.accounts.gaston.deck.filter(t=>t==='marble').length,
+  6
+ );
+});
+
+test('Valcaron migrated equipment is never granted again after loss, reload or return travel',()=>{
+ const {w,p}=valcaronWorld();
+ legacyValcaronLoadouts(w);
+
+ W.ensureValcaronLoadouts(w);
+
+ const g=w.accounts.gaston;
+ const m=w.accounts.marcel;
+
+ g.owned.marble=5;
+ g.deck[0]='bone';
+
+ p.owned.marble=1;
+
+ m.tokens=[];
+ m.token=null;
+ p.tokens.push('temperance');
+
+ const reload=JSON.parse(JSON.stringify(w));
+
+ W.ensureRegions(reload);
+ W.ensureSpecialBadges(reload,p);
+
+ assert.equal(W.ensureValcaronLoadouts(reload),false);
+
+ valcaronTrip(reload,p,'haarsternort');
+ valcaronTrip(reload,p,'valcaron');
+
+ W.ensureValcaronLoadouts(reload);
+
+ assert.equal(reload.valcaronLoadoutVersion,1);
+ assert.equal(reload.accounts.gaston.owned.marble,5);
+
+ assert.equal(
+  reload.accounts.gaston.deck.filter(t=>t==='marble').length,
+  5
+ );
+
+ assert.equal(p.owned.marble,1);
+
+ assert.ok(
+  !reload.accounts.marcel.tokens.includes('temperance')
+ );
+
+ assert.equal(reload.accounts.marcel.token,null);
+
+ assert.equal(
+  p.tokens.filter(t=>t==='temperance').length,
+  1
+ );
+});

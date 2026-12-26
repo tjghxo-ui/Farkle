@@ -32,13 +32,13 @@
  for(const [id,[earn,upkeep,comfort,dice,prefer]] of Object.entries(HAAR_POLICIES))PEOPLE[id]={income:earn,upkeep,comfort,dice,prefer,badges:1,badge:[],reserve:30};
  
 const VALCARON_POLICIES={
-  gaston:  [[15,23],9,650,6,[]],
-  paul:    [[3,8],5,120,1,[]],
-  marcel:  [[12,18],8,450,3,[]],
-  colette: [[5,9],4,150,2,[]],
-  remi:    [[8,12],5,220,2,[]],
-  bastien: [[6,10],4,180,3,[]],
-  eloise:  [[15,22],9,700,5,[]]
+  gaston:  [[15,23],9,650,6,['marble','engraved','lapis']],
+  paul:    [[3,8],5,120,1,['painter','unfinished']],
+  marcel:  [[12,18],8,450,0,[]],
+  colette: [[5,9],4,150,0,['painted','dollmaker']],
+  remi:    [[8,12],5,220,2,['balance','lapis']],
+  bastien: [[6,10],4,180,3,['dollmaker','engraved']],
+  eloise:  [[15,22],9,700,6,['balance','engraved','lapis']]
 };
 
 const VALCARON_IDS=Object.keys(VALCARON_POLICIES);
@@ -302,6 +302,68 @@ for(const [id,[earn,upkeep,comfort,dice,prefer]] of Object.entries(VALCARON_POLI
   e.haarUpdatedDay=day;return true;
  }
 
+function equipValcaron(w,id,day){
+  const a=w.accounts[id];
+  const r=activityFor(w,id);
+  const before=[...a.deck];
+  const oldToken=a.token;
+
+  // Preserve the existing loadout whenever ownership permits.
+  const available={...a.owned};
+  const next=[];
+
+  for(const type of before){
+    if(next.length>=6)break;
+
+    if(R.TYPES[type]&&(available[type]||0)>0){
+      next.push(type);
+      available[type]--;
+    }
+  }
+
+  // Replace missing dice with owned basic dice first.
+  while(next.length<6&&(available.bone||0)>0){
+    next.push('bone');
+    available.bone--;
+  }
+
+  // If basic dice are insufficient, use other owned dice.
+  const candidates=Object.keys(available)
+    .filter(type=>type!=='bone'&&R.TYPES[type])
+    .sort((x,y)=>
+      rank(PEOPLE[id].prefer,x)-rank(PEOPLE[id].prefer,y)
+      ||x.localeCompare(y)
+    );
+
+  for(const type of candidates){
+    while(next.length<6&&available[type]>0){
+      next.push(type);
+      available[type]--;
+    }
+  }
+
+  if(next.length===6)a.deck=next;
+
+  // Unique badges take priority while still owned.
+  const unique=a.tokens.find(
+    type=>R.TOKENS[type]?.kind==='unique'
+  );
+
+  if(unique){
+    a.token=unique;
+  }else if(!a.tokens.includes(a.token)||!R.TOKENS[a.token]){
+    a.token=a.tokens.find(type=>R.TOKENS[type])||null;
+  }
+
+  if(before.join('|')!==a.deck.join('|')||oldToken!==a.token){
+    r.lastLoadout={
+      day,
+      deck:[...a.deck],
+      token:a.token,
+      source:'equipment'
+    };
+  }
+} 
 function advanceValcaron(w,day,rng=Math.random){
   const e=ensure(w);
 
@@ -310,7 +372,7 @@ function advanceValcaron(w,day,rng=Math.random){
   for(const id of VALCARON_IDS){
     if(w.accounts[id]){
       income(w,id,day,rng);
-      equip(w,id,day,false);
+      equipValcaron(w,id,day);
     }
   }
 
