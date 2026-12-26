@@ -183,21 +183,39 @@ const PORTRAIT_FRAMING=Object.freeze({
 });
 function framePortrait(element,id){
  const f=PORTRAIT_FRAMING[id];
+ const valcaron=!!World.VALCARON_NPCS[id];
+
  element.setAttribute(
   'data-framing',
-  (f || (element.id === 'matchPortrait' && World.VALCARON_NPCS[id]))
-    ? 'seated'
-    : 'bust'
-);
+  (f || (
+   valcaron && (
+    element.id==='matchPortrait' ||
+    element.className==='journal-portrait'
+   )
+  )) ? 'seated' : 'bust'
+ );
+
  element.setAttribute('data-npc',id);
- // Always reset all values: reused portrait elements may switch NPCs.
- element.style.setProperty('--portrait-shift',f?'-'+f.x+'%':'-50%');
- element.style.setProperty('--portrait-world',f?f.world+'%':'78%');
+
+ element.style.setProperty(
+  '--portrait-shift',
+  f?'-'+f.x+'%':'-50%'
+ );
+
+ element.style.setProperty(
+  '--portrait-world',
+  f?f.world+'%':'78%'
+ );
+
  element.style.setProperty(
   '--portrait-match',
-  World.VALCARON_NPCS[id] ? '175%' : f ? f.match+'%' : '100%'
-);
- element.style.setProperty('--portrait-journal',f?f.journal+'%':'100%');
+  valcaron?'175%':f?f.match+'%':'100%'
+ );
+
+ element.style.setProperty(
+  '--portrait-journal',
+  valcaron?'185%':f?f.journal+'%':'100%'
+ );
 }
 
 const portraitCache=new Map();
@@ -1956,9 +1974,12 @@ function renderWorld(animateArrival=false){
  $('tavernIntro').hidden=meeting;
  $('encounterCard').hidden=$('declineBtn').hidden=!meeting;
  $('returnHubBtn').hidden=place==='village'||!!stop||meeting;
- $('returnHubBtn').textContent=World.hubName(world)+'로 돌아간다.';
- $('shopReturnBtn').textContent=World.hubName(world)+'로 돌아간다.';
- $('shopLeaveBtn').textContent=World.hubName(world)+'로 돌아간다.';
+ const hub=World.hubName(world);
+ const returnText=hub+(hub==='도심'?'으로':'로')+' 돌아간다.';
+
+ $('returnHubBtn').textContent=returnText;
+ $('shopReturnBtn').textContent=returnText;
+ $('shopLeaveBtn').textContent=returnText;
  // The shop already has a return choice; keep the persistent return when browsing.
  if(place==='shop'&&(!shopBrowsing||!shopOpen)&&!meeting)$('returnHubBtn').hidden=true;
  $('restBtn').hidden=place!=='tavern';$('restBtn').disabled=!unlocked()||(!stop&&!World.canRest(world));

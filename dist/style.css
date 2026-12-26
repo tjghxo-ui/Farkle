@@ -1515,3 +1515,23 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavio
   margin: 0;
   transform: none;
 }
+/* Keep navigation buttons fixed around the status message. */
+.world-view:is([data-place="tavern"],[data-place="shop"])
+.world-rest>#returnHubBtn{
+ order:-2;
+ margin-right:0;
+}
+
+.world-view:is([data-place="tavern"],[data-place="shop"])
+.world-rest>.world-message{
+ order:0;
+ flex:1;
+ margin:0;
+ text-align:center;
+}
+
+.world-view:is([data-place="tavern"],[data-place="shop"])
+.world-rest>#restBtn{
+ order:2;
+ margin-left:auto;
+}
