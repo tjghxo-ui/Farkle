@@ -1916,6 +1916,7 @@ function workCube(value,i,held,animate){
  for(let j=0;j<6;j++){
   const mark=WORK_MARKS[faces[j]];
   const side=div('face face'+(j+1)+' work-face');
+  if(a.region==='valcaron')side.classList.add('pigment-face');
   side.style.setProperty('--mark-color',mark.color);
   const glyph=div('work-glyph work-mark-'+faces[j],mark.mark);
   if(mark.image){
