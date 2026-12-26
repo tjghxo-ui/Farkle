@@ -1095,7 +1095,9 @@ test('ordinary turn starts silently and priority response dialogue survives relo
  assert.equal(b.els.get('reactionLine').textContent,line);
  while(b.speechTimers.length&&b.speechTimers[0].delay!==180)b.speechTimers.shift()();
  assert.equal(b.els.get('matchReaction').getAttribute('data-visible'),'false');b.speechTimers.shift()();
- assert.notEqual(b.els.get('reactionLine').textContent,line);
+ assert.equal(b.els.get('reactionLine').textContent,'');
+assert.equal(b.els.get('matchReaction').hidden,true);
+assert.equal(b.run('state.speech.pending'),null);
 });
 
 test('10,000-point special badge and overtime matches use the same response dialogue trigger',()=>{
@@ -1617,40 +1619,88 @@ test('journal portrait click opens unmodified original image and returns to the 
  b.els.get('closeModal').click();assert.equal(b.run('JSON.stringify({day:world.day,slot:world.slot,encounter:world.encounter,coins:profile.coins})'),before);
 });
 
-test('v0.12.2 dialogue reading times scale with text and preserve game timers',()=>{
- const b=browser();encounter(b,'oswin');
+test('dialogue reading times scale with text and discard overlapping ordinary reactions',()=>{
+ const b=browser();
+ encounter(b,'oswin');
+
  const short=b.run('speechDuration("aiBig","흠.","oswin")');
  const normal=b.run('speechDuration("aiBig","허허, 그 주사위는 정말 잘 나오는구먼.","oswin")');
  const long=b.run('speechDuration("aiBig","가".repeat(150),"oswin")');
- assert.equal(short,2200);assert.ok(normal>short);assert.equal(long,7000);
- const chatter=b.run('speechDuration("chatter","흠.","oswin")');assert.equal(chatter,4000);
+
+ assert.equal(short,2200);
+ assert.ok(normal>short);
+ assert.equal(long,7000);
+
+ const chatter=b.run('speechDuration("chatter","흠.","oswin")');
+ assert.equal(chatter,4000);
+
  const before=b.timers.length;
+
  b.run('react("playerBig");redraw()');
- assert.equal(b.timers.length,before);assert.equal(b.speechTimers.length,1);
+
+ assert.equal(b.timers.length,before);
+ assert.equal(b.speechTimers.length,1);
+
  const first=b.els.get('reactionLine').textContent;
+
  b.run('state.reaction=null;redraw()');
+
  assert.equal(b.els.get('reactionLine').textContent,first);
  assert.equal(b.run('state.phase'),'ready');
+
  b.run('react("aiBust");redraw()');
+
  assert.equal(b.els.get('reactionLine').textContent,first);
- b.speechTimers.shift()();assert.equal(b.els.get('matchReaction').getAttribute('data-visible'),'false');
- b.speechTimers.shift()();assert.equal(b.els.get('reactionLine').textContent,'“이런, 오늘은 주사위가 말을 안 듣는군.”');
- b.speechTimers.shift()();b.speechTimers.shift()();
+ assert.equal(b.run('state.speech.pending'),null);
+
+ b.speechTimers.shift()();
+
+ assert.equal(
+  b.els.get('matchReaction').getAttribute('data-visible'),
+  'false'
+ );
+
+ b.speechTimers.shift()();
+
+ assert.equal(b.els.get('reactionLine').textContent,'');
  assert.equal(b.els.get('matchReaction').hidden,true);
+
+ // 생략한 대사는 이후 redraw에서도 출력되지 않는다.
+ b.run('redraw()');
+
+ assert.equal(b.els.get('matchReaction').hidden,true);
+ assert.equal(b.speechTimers.length,0);
 });
 
-test('v0.12.2 reload preserves visible and pending dialogue; reply and settlement take precedence',()=>{
- let b=browser();encounter(b,'oswin');
+test('reload preserves active dialogue without queued reactions; priority speech takes precedence',()=>{
+ let b=browser();
+ encounter(b,'oswin');
+
  b.run('react("playerBig");redraw();react("aiBust");redraw();state.reaction=null;redraw()');
+
  const first=b.els.get('reactionLine').textContent;
+
  b=browser(b.storage);
+
  assert.equal(b.els.get('reactionLine').textContent,first);
- assert.equal(b.run('state.speech.pending.event'),'aiBust');
- b.run('react("aiReply");redraw()');
- assert.equal(b.els.get('matchReaction').getAttribute('data-event'),'aiReply');
  assert.equal(b.run('state.speech.pending'),null);
+
+ b.run('react("aiReply");redraw()');
+
+ assert.equal(
+  b.els.get('matchReaction').getAttribute('data-event'),
+  'aiReply'
+ );
+
+ assert.equal(b.run('state.speech.pending'),null);
+
  b.run('react("playerWin");redraw()');
- assert.equal(b.els.get('matchReaction').getAttribute('data-event'),'playerWin');
+
+ assert.equal(
+  b.els.get('matchReaction').getAttribute('data-event'),
+  'playerWin'
+ );
+
  assert.equal(b.speechTimers.length,0);
  assert.equal(b.els.get('matchReaction').hidden,false);
 });
@@ -4247,4 +4297,70 @@ test('Eloise recognizes the Libra acquired and equipped by the player',()=>{
   b.run('state.reaction.line'),
   '그 징표를 가지고 오셨군요. 공평한 경기가 되겠어요.'
  );
+});
+test('banking does not repeat a previously recognized big score',()=>{
+ const b=browser();
+ encounter(b,'oswin');
+
+ b.run(`
+  state.bigReactionPoints=1500;
+  state.points=1600;
+  state.reaction=null;
+  bank();
+ `);
+
+ assert.equal(b.run('state.scores.player'),1600);
+ assert.equal(b.run('state.reaction'),null);
+});
+
+test('banking accumulated points can trigger a new big score reaction',()=>{
+ const b=browser();
+ encounter(b,'oswin');
+
+ b.run(`
+  state.bigReactionPoints=0;
+  state.points=1500;
+  bank();
+ `);
+
+ assert.equal(b.run('state.reaction.event'),'playerBig');
+});
+
+test('additional substantial points allow a new banking reaction',()=>{
+ const b=browser();
+ encounter(b,'oswin');
+
+ b.run(`
+  state.bigReactionPoints=1500;
+  state.points=2500;
+  bank();
+ `);
+
+ assert.equal(b.run('state.reaction.event'),'playerBig');
+});
+
+test('suppressing duplicate big reactions preserves lead reactions',()=>{
+ const b=browser();
+ encounter(b,'oswin');
+
+ b.run(`
+  state.scores.ai=1000;
+  state.bigReactionPoints=1500;
+  state.points=1500;
+  bank();
+ `);
+
+ assert.equal(b.run('state.reaction.event'),'playerLead');
+});
+
+test('big score reaction tracking resets on the next turn',()=>{
+ const b=browser();
+ encounter(b,'oswin');
+
+ b.run(`
+  state.bigReactionPoints=1500;
+  beginSide("ai");
+ `);
+
+ assert.equal(b.run('state.bigReactionPoints'),0);
 });

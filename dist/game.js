@@ -77,7 +77,7 @@ function save(){try{rememberDiscoveries();const match=state.phase==='lobby'||sta
 // Dialogue history versions for revised NPC dialogue pools.
 const CHATTER_VERSIONS={gaston:1,paul:1,marcel:1,colette:1,bastien:1,remi:1,eloise:1};
 function newState(match=0){
- return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,scenePlace:'tavern',logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,reaction:null,speech:null,chatterUsed:[],chatterVersion:0,lastChatterTurn:null,receipt:null};
+ return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,scenePlace:'tavern',logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,reaction:null,speech:null,chatterUsed:[],chatterVersion:0,lastChatterTurn:null,bigReactionPoints:0,receipt:null};
 }
 
 function restoreMatch(data){
@@ -435,7 +435,16 @@ function speechDuration(event,line,id){
  // only once the second line has appeared.
  return duration+(second?PARROT_DELAY:0);
 }
-function urgentSpeech(event){return event==='aiReply'||event==='playerWin'||event==='aiWin';}
+function urgentSpeech(event){
+ return [
+  'aiReply',
+  'playerWin',
+  'aiWin',
+  'rodUse',
+  'libraPlayer',
+  'libraSuppress'
+ ].includes(event);
+}
 function terminalSpeech(event){return event==='playerWin'||event==='aiWin';}
 let speechOwner=null,speechTimer=null,speechTicket=0;
 function stopSpeechTimer(){
@@ -452,9 +461,18 @@ function resetReactionSpeech(){
 function validSpeech(entry,id){return entry&&entry.id===id&&typeof entry.key==='string'&&typeof entry.line==='string'&&entry.line.length>0&&typeof entry.event==='string';}
 function ensureSpeech(){
  if(speechOwner===state)return false;
- resetReactionSpeech();speechOwner=state;
+
+ resetReactionSpeech();
+ speechOwner=state;
+
  const id=npcId(),old=state.speech;
- state.speech={active:validSpeech(old?.active,id)?old.active:null,pending:validSpeech(old?.pending,id)?old.pending:null,seen:typeof old?.seen==='string'?old.seen:null};
+
+ state.speech={
+  active:validSpeech(old?.active,id)?old.active:null,
+  pending:null,
+  seen:typeof old?.seen==='string'?old.seen:null
+ };
+
  return true;
 }
 function showSpeech(entry){
@@ -473,28 +491,62 @@ function showSpeech(entry){
   panel.setAttribute('data-visible','false');
   speechTimer=window.setTimeout(()=>{
    if(state!==owner||speechTicket!==ticket||!inMatchView)return;
-   const next=owner.speech.pending;owner.speech.pending=null;
-   showSpeech(next);save();
+   owner.speech.pending=null;
+   showSpeech(null);
+   save();
   },SPEECH_FADE);
  },speechDuration(entry.event,entry.line,entry.id));
 }
 function renderSpeech(){
- if(!inMatchView||state.phase==='lobby'){resetReactionSpeech();return;}
- const fresh=ensureSpeech(),speech=state.speech,reaction=state.reaction;
- const id=npcId();
- if(fresh&&speech.active)showSpeech(speech.active); // a reload allows the line to be read again
- else if(fresh&&speech.pending){const next=speech.pending;speech.pending=null;showSpeech(next);}
- if(!reaction?.line)return; // gameplay clearing a reaction does not cut the dialogue short
- const key=flavorSeed()+'|'+reaction.event+'|'+reaction.line;
- if(speech.seen===key)return;
- speech.seen=key;
- const entry={key,id,event:reaction.event,line:reaction.line,mood:reaction.mood};
- if(!speech.active||urgentSpeech(entry.event)){
-  speech.pending=null;showSpeech(entry);return;
+ if(!inMatchView||state.phase==='lobby'){
+  resetReactionSpeech();
+  return;
  }
- // Keep at most one successor rather than building a backlog of stale lines.
- // Optional chatter never displaces a meaningful pending game reaction.
- if(entry.event!=='chatter'||!speech.pending)speech.pending=entry;
+
+ const fresh=ensureSpeech();
+ const speech=state.speech;
+ const reaction=state.reaction;
+ const id=npcId();
+
+ if(fresh&&speech.active){
+  showSpeech(speech.active);
+ }
+
+ if(!reaction?.line)return;
+
+ const key=flavorSeed()+'|'+reaction.event+'|'+reaction.line;
+
+ if(speech.seen===key)return;
+
+ speech.seen=key;
+ speech.pending=null;
+
+ const entry={
+  key,
+  id,
+  event:reaction.event,
+  line:reaction.line,
+  mood:reaction.mood
+ };
+
+ // 경기 종료 대사는 다른 반응으로 덮어쓰지 않는다.
+ if(speech.active&&terminalSpeech(speech.active.event)){
+  if(terminalSpeech(entry.event)){
+   showSpeech(entry);
+  }
+  return;
+ }
+
+ // 중요한 대사는 즉시 출력한다.
+ if(urgentSpeech(entry.event)){
+  showSpeech(entry);
+  return;
+ }
+
+ // 이미 대사가 출력 중이면 일반 반응은 생략한다.
+ if(speech.active)return;
+
+ showSpeech(entry);
 }
 
 function renderReaction(){
@@ -913,6 +965,7 @@ function startMatch(){
 }
 
 function beginSide(side){
+ state.bigReactionPoints=0;  
  state.reaction=null;state.side=side;state.phase=side==='player'?'ready':'ai-ready';state.points=0;state.held=[];state.dice=[];state.selection=new Set();
  if(side==='player'){state.round++;notice(state.overtime?'아직 승부가 나지 않았다.':'내 차례.');}
  else{
@@ -1022,6 +1075,11 @@ function resolveRoll(){
  if(choices[0].score>=1000&&
     !['badge','rodUse'].includes(state.reaction?.event)){
   react(side+'Big');
+
+  state.bigReactionPoints=Math.max(
+   state.bigReactionPoints||0,
+   state.points+choices[0].score
+  );
  }
 
  state.phase=side==='player'?'choosing':'ai-choice';notice(side==='player'?'점수가 되는 눈을 고르자.':rivalName()+'의 선택…');redraw();
@@ -1055,9 +1113,26 @@ function bank(){
  } 
  const opponent=Core.other(side),before=state.scores[side]-state.scores[opponent];
  state.scores[side]+=score;
- if(score>=1000)react(side+'Big');
- else if(before<=0&&state.scores[side]>state.scores[opponent]&&state.scores[opponent]>0)react(side+'Lead');
- else if(!state.reaction?.event.endsWith('Hot'))state.reaction=null;
+ const reactedPoints=state.bigReactionPoints||0;
+
+ const newBigScore=
+  score>=1000&&
+  (
+   reactedPoints===0||
+   score-reactedPoints>=1000
+  );
+
+ if(newBigScore){
+  react(side+'Big');
+ }else if(
+  before<=0&&
+  state.scores[side]>state.scores[opponent]&&
+  state.scores[opponent]>0
+ ){
+  react(side+'Lead');
+ }else if(!state.reaction?.event.endsWith('Hot')){
+  state.reaction=null;
+ }
  state.points=0;state.selection.clear();state.phase='banked';
  notice((side==='player'?'나':rivalName())+' · '+score+'점 확정','good');log((side==='player'?'나':rivalName())+' · '+score+'점 확정','good');redraw();
  later(switchTurn,1150);
