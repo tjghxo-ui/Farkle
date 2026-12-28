@@ -110,6 +110,31 @@ for(const [id,[earn,upkeep,comfort,dice,prefer]] of Object.entries(VALCARON_POLI
   };
 }
 
+const AURELIUSKLOSTER_POLICIES={
+  otto:   [[12,18],7,450],
+  fritz:  [[13,20],6,450],
+  traube: [[14,21],8,450],
+  kunz:   [[6,10],5,150],
+  thomas: [[8,12],4,300]
+};
+
+const AURELIUSKLOSTER_IDS=
+  Object.keys(AURELIUSKLOSTER_POLICIES);
+
+for(const [id,[earn,upkeep,comfort]]
+  of Object.entries(AURELIUSKLOSTER_POLICIES)){
+  PEOPLE[id]={
+    income:earn,
+    upkeep,
+    comfort,
+    reserve:30,
+    dice:0,
+    badges:0,
+    prefer:[],
+    badge:[]
+  };
+}
+
  const TRAVEL_IDS=['lothar','konrad','beggar','adela','albrecht','matthias','bruno','lucian','clara','alonso','beatrice','fortunatus'];
  const TRAVEL_CAP=[2,2,0,2,3,2,2,4,5,2,2,6];
  for(const [i,id] of TRAVEL_IDS.entries())PEOPLE[id]={income:[5,10],upkeep:5,comfort:id==='fortunatus'?650:350,reserve:30,dice:TRAVEL_CAP[i],badges:1,prefer:[],badge:[]};
@@ -126,6 +151,11 @@ for(const [id,[earn,upkeep,comfort,dice,prefer]] of Object.entries(VALCARON_POLI
   if(w.visitedSaltvik)for(const id of SALT_IDS)w.economy.people[id]??=record();
   if(w.visitedHaarsternort)for(const id of HAAR_IDS)w.economy.people[id]??=record();
   if(w.visitedValcaron)for(const id of VALCARON_IDS)w.economy.people[id]??=record();
+  if(w.visitedAureliuskloster){
+  for(const id of AURELIUSKLOSTER_IDS){
+    w.economy.people[id]??=record();
+  }
+}
   for(const id of TRAVEL_IDS)if(w.accounts?.[id])w.economy.people[id]??=record();
   return w.economy;
  }
@@ -759,7 +789,30 @@ function advanceValcaron(
   return true;
 }
 
+function advanceAureliuskloster(
+  w,
+  day,
+  rng=Math.random
+){
+  const e=ensure(w);
 
+  if(
+    !w.visitedAureliuskloster
+    ||e.aureliusklosterUpdatedDay>=day
+  ){
+    return false;
+  }
+
+  for(const id of AURELIUSKLOSTER_IDS){
+    if(w.accounts[id]){
+      income(w,id,day,rng);
+    }
+  }
+
+  e.aureliusklosterUpdatedDay=day;
+
+  return true;
+}
 return Object.freeze({
   PEOPLE,
   fresh,
@@ -771,7 +824,8 @@ return Object.freeze({
   advanceTraders,
   advanceTravel,
   advanceHaar,
-  advanceValcaron
+  advanceValcaron,
+  advanceAureliuskloster
 });
 
 });

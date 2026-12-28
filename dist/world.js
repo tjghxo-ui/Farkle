@@ -184,12 +184,74 @@ const VALCARON_NPCS={
 for(const [id,n] of Object.entries(VALCARON_NPCS)){
  n.portrait='assets/characters/'+id+'.webp';
 }
- 
+
+const AURELIUSKLOSTER_NPCS={
+ otto:{
+  name:'오토',
+  role:'농장 관리자',
+  coins:300,min:10,max:30,
+  extra:[],
+  badges:['humility'],
+  preferredDrinks:['wine'],
+  weight:[4,4,4,4,4],
+  style:'steady',skill:3
+ },
+
+ fritz:{
+  name:'프리츠',
+  role:'포도 재배업자',
+  coins:280,min:10,max:40,
+  extra:['grapevine','grapevine'],
+  badges:['applause'],
+  preferredDrinks:['grape-moonshine'],
+  weight:[0,0,0,0,5],
+  style:'calculated',skill:3
+ },
+
+ traube:{
+  name:'트라우베',
+  role:'양조업자',
+  coins:320,min:10,max:40,
+  extra:['barrel','barrel','barrel'],
+  badges:['courage'],
+  preferredDrinks:['grape-moonshine'],
+  weight:[0,2,3,4,5],
+  style:'bold',skill:3
+ },
+
+ kunz:{
+  name:'애송이 쿤츠',
+  role:'농노',
+  coins:100,min:5,max:20,
+  extra:[],
+  badges:[],
+  preferredDrinks:['wine'],
+  weight:[0,0,2,3,5],
+  style:'bold',skill:2
+ },
+
+ thomas:{
+  name:'토마스 수사',
+  role:'수도사',
+  coins:200,min:5,max:30,
+  extra:['monastery','monastery'],
+  badges:['temperance'],
+  preferredDrinks:['wine'],
+  weight:[3,3,3,3,4],
+  style:'steady',skill:3
+ }
+};
+
+for(const [id,n] of Object.entries(AURELIUSKLOSTER_NPCS)){
+ n.portrait='assets/characters/'+id+'.webp';
+}
+
 const ALL_NPCS={
   ...NPCS,
   ...SALT_NPCS,
   ...HAAR_NPCS,
   ...VALCARON_NPCS,
+  ...AURELIUSKLOSTER_NPCS,
   ...TRAVEL_NPCS
 };
 
@@ -312,15 +374,15 @@ const REGIONS={
     workName:'안료 갈기',
         tavernDescription:'그림과 포도주'
   },
-  aureliuskloster:{
+    aureliuskloster:{
     name:'아우렐리우스 클로스터',
     hub:'포도밭',
     tavern:'지하 저장고',
     shopName:'헛간',
-    merchant:null,
-    tavernKeeper:null,
+    merchant:'fritz',
+    tavernKeeper:'otto',
     drinks:['wine'],
-    npcs:[],
+    npcs:Object.keys(AURELIUSKLOSTER_NPCS),
     shop:{},
     maxStake:40,
     workPay:0,
@@ -490,9 +552,14 @@ function arrive(w,player,dest){
   if(dest==='saltvik')introduceSaltvik(w,player);
   if(dest==='haarsternort')introduceHaar(w,player);
   if(dest==='valcaron')introduceValcaron(w,player);
-  if(dest==='aureliuskloster'){
+    if(dest==='aureliuskloster'){
     w.stocks??={bramfield:w.stock};
     w.stocks.aureliuskloster??={};
+
+    for(const [id,n] of Object.entries(AURELIUSKLOSTER_NPCS)){
+      w.accounts[id]??=account(n);
+    }
+
     w.visitedAureliuskloster=true;
   }
   w.stocks??={bramfield:w.stock};
@@ -577,7 +644,12 @@ function ensureRegions(w){
      w.region==='aureliuskloster'){
     w.visitedAureliuskloster=true;
     w.stocks.aureliuskloster??={};
+
+    for(const [id,n] of Object.entries(AURELIUSKLOSTER_NPCS)){
+      w.accounts[id]??=account(n);
+    }
   }
+    
   
   w.stocks[w.region]=w.stock||w.stocks[w.region];
   w.stock=w.stocks[w.region];
@@ -613,6 +685,11 @@ function ensureRegions(w){
  // Preserve an already-reserved encounter, including pre-schedule saves.
  function encounterPlace(e){return e?.place==='shop'?'shop':'tavern';}
  function merchantLocation(w,slot=sceneSlot(w),id=merchantId(w)){
+  if(w.region==='aureliuskloster'&&!w.journey){
+   if(w.encounter?.npcId===id)return encounterPlace(w.encounter);
+   if(slot>=SLOTS)return 'home';
+   return slot<4?'shop':'tavern';
+  }
   if(w.region==='haarsternort'&&!w.journey){
    if(w.encounter?.npcId===id)return encounterPlace(w.encounter);
    if(slot>=SLOTS)return 'home';
@@ -780,6 +857,8 @@ E.advanceValcaron(
   VALCARON_RARE_STOCK
 );
 
+E.advanceAureliuskloster(w,next,rng);
+
   w.day=next;w.slot=0;w.met={};w.drinkMet={};w.tableDrink=null;w.matches=0;w.workCount=0;w.encounter=null;w.place='village';}
  // Work dice are fair six-sided dice, independent of the player's equipment.
  const WORK_JOBS=Object.freeze({
@@ -935,5 +1014,5 @@ function ensureValcaronLoadouts(w){
   if(item.badge)player.tokens.push(id);else player.owned[id]=(player.owned[id]||0)+1;
   return item.price;
  }
- return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,TRAVEL_NPCS,ALL_NPCS,SALT_NPCS,HAAR_NPCS,VALCARON_NPCS,SHOP,HAAR_NPCS,SHOP,SALT_SHOP,HAAR_SHOPS,VALCARON_SHOP,VALCARON_RARE_STOCK,REGIONS,ROADS,DRINKS,TRAVEL_FARE,discoveredRegions,hubName,canRest,regionInfo,venueId,selectVenue,tavernForNpc,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelRoutes,travelDestination,canTravel,travel,advanceJourney,routeStops,stopKind,slotsFor,stopDue,travellerPosition,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,ensureValcaronLoadouts,regionMaxStake,specialOffer,canSpend,workCount,canWork,workJob,beginWork,ensureWork,toggleWork,rerollWork,workResult,finishWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
+ return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,TRAVEL_NPCS,ALL_NPCS,SALT_NPCS,HAAR_NPCS,VALCARON_NPCS,AURELIUSKLOSTER_NPCS,SHOP,HAAR_NPCS,SHOP,SALT_SHOP,HAAR_SHOPS,VALCARON_SHOP,VALCARON_RARE_STOCK,REGIONS,ROADS,DRINKS,TRAVEL_FARE,discoveredRegions,hubName,canRest,regionInfo,venueId,selectVenue,tavernForNpc,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelRoutes,travelDestination,canTravel,travel,advanceJourney,routeStops,stopKind,slotsFor,stopDue,travellerPosition,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,ensureValcaronLoadouts,regionMaxStake,specialOffer,canSpend,workCount,canWork,workJob,beginWork,ensureWork,toggleWork,rerollWork,workResult,finishWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
 });

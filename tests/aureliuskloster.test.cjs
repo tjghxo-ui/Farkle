@@ -173,3 +173,168 @@ test('Aureliuskloster unfinished work remains unavailable',()=>{
  assert.equal(W.canWork(w),false);
  assert.throws(()=>W.beginWork(w,()=>0));
 });
+test('Aureliuskloster NPC accounts and equipment are introduced on first visit',()=>{
+ const initial=W.fresh();
+ const ids=['otto','fritz','traube','kunz','thomas'];
+
+ for(const id of ids){
+  assert.equal(initial.accounts[id],undefined);
+ }
+
+ const {w}=visitFarm();
+
+ const expected={
+  otto:[300,[], 'humility'],
+  fritz:[280,['grapevine','grapevine'],'applause'],
+  traube:[320,['barrel','barrel','barrel'],'courage'],
+  kunz:[100,[],null],
+  thomas:[200,['monastery','monastery'],'temperance']
+ };
+
+ for(const [id,[coins,extra,badge]] of Object.entries(expected)){
+  const a=w.accounts[id];
+
+  assert.ok(a,id);
+  assert.equal(a.coins,coins,id);
+  assert.equal(a.deck.length,6,id);
+  assert.deepEqual(
+   a.deck.filter(t=>t!=='bone').sort(),
+   [...extra].sort(),
+   id
+  );
+  assert.equal(a.token,badge,id);
+  assert.equal(a.owned.bone,6,id);
+ }
+});
+test('Aureliuskloster residents earn income and pay living expenses every day',()=>{
+ const E=require('../dist/economy.js');
+ const {w}=visitFarm();
+
+ const expected={
+  otto:5,
+  fritz:7,
+  traube:6,
+  kunz:1,
+  thomas:4
+ };
+
+ const before=Object.fromEntries(
+  Object.keys(expected).map(id=>[
+   id,w.accounts[id].coins
+  ])
+ );
+
+ W.rest(w,()=>0);
+
+ for(const [id,net] of Object.entries(expected)){
+  assert.equal(
+   w.accounts[id].coins,
+   before[id]+net,
+   id
+  );
+
+  const work=E.activityFor(w,id).lastWork;
+
+  assert.equal(work.day,w.day,id);
+  assert.equal(work.net,net,id);
+ }
+
+ const snapshot=JSON.stringify(w.accounts);
+
+ assert.equal(
+  E.advanceAureliuskloster(w,w.day,()=>0),
+  false
+ );
+
+ assert.equal(
+  JSON.stringify(w.accounts),
+  snapshot
+ );
+});
+test('Aureliuskloster economy remains inactive before discovery',()=>{
+ const E=require('../dist/economy.js');
+ const w=W.fresh();
+
+ W.rest(w,()=>0);
+
+ assert.equal(
+  E.advanceAureliuskloster(w,w.day,()=>0),
+  false
+ );
+
+ for(const id of ['otto','fritz','traube','kunz','thomas']){
+  assert.equal(w.accounts[id],undefined);
+  assert.equal(w.economy.people[id],undefined);
+ }
+});
+test('Aureliuskloster reload preserves changed finances and lost equipment',()=>{
+ const {w}=visitFarm();
+
+ w.accounts.fritz.coins=17;
+ w.accounts.fritz.owned.grapevine=1;
+ w.accounts.fritz.deck=[
+  'bone','bone','bone',
+  'bone','bone','grapevine'
+ ];
+ w.accounts.fritz.tokens=[];
+ w.accounts.fritz.token=null;
+
+ const saved=JSON.parse(JSON.stringify(w));
+
+ W.ensureRegions(saved);
+
+ assert.equal(saved.accounts.fritz.coins,17);
+ assert.equal(saved.accounts.fritz.owned.grapevine,1);
+ assert.equal(saved.accounts.fritz.token,null);
+ assert.deepEqual(saved.accounts.fritz.tokens,[]);
+ assert.deepEqual(
+  saved.accounts.fritz.deck,
+  w.accounts.fritz.deck
+ );
+});
+test('Aureliuskloster merchant follows his daily schedule',()=>{
+ const {w}=visitFarm();
+
+ for(let slot=0;slot<5;slot++){
+  w.slot=slot;
+
+  assert.equal(
+   W.merchantLocation(w,slot),
+   slot<4?'shop':'tavern'
+  );
+ }
+
+ w.slot=5;
+
+ assert.equal(
+  W.merchantLocation(w,5),
+  'home'
+ );
+});
+test('Aureliuskloster economy continues while the player is away',()=>{
+ const {w,p}=visitFarm();
+
+ W.travel(w,p,()=>.5,null,'valcaron');
+ finishJourney(w,p);
+
+ assert.equal(w.region,'valcaron');
+
+ const ids=['otto','fritz','traube','kunz','thomas'];
+
+ const before=Object.fromEntries(
+  ids.map(id=>[id,w.accounts[id].coins])
+ );
+
+ W.rest(w,()=>0);
+
+ for(const id of ids){
+  const work=W.activityFor(w,id).lastWork;
+
+  assert.equal(work.day,w.day,id);
+  assert.equal(
+   w.accounts[id].coins,
+   before[id]+work.net,
+   id
+  );
+ }
+});
