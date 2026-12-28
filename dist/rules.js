@@ -47,8 +47,15 @@ const TYPES={
  balance:{name:'균형의 주사위',desc:'',weights:[2,1,1,1,1,2],price:75,material:'금테를 두른 뼈',image:'assets/dice/balance.webp'},
  lapis:{name:'청금석 주사위',desc:'',weights:[1,1,1,1,1,3],price:90,material:'청금석',image:'assets/dice/lapis.webp'},
  unfinished:{name:'미완성 주사위',desc:'',weights:[1,3,1,1,1,1],price:15,material:'덜 다듬은 목재',image:'assets/dice/unfinished.webp'},
- engraved:{name:'세공 주사위',desc:'',weights:[2,1,1,1,2,1],price:100,material:'정교하게 세공한 뼈',image:'assets/dice/engraved.webp'}
+
+ engraved:{name:'세공 주사위',desc:'',weights:[2,1,1,1,2,1],price:100,material:'정교하게 세공한 뼈',image:'assets/dice/engraved.webp'},
+
+ // Aureliuskloster dice
+ grapevine:{name:'포도나무 주사위',desc:'포도를 맺지 못하게 된 가지에도 쓸모는 있다.',weights:[3,2,2,2,2,2],price:30,material:'포도나무',image:'assets/dice/grapevine.webp'},
+ barrel:{name:'술통 주사위',desc:'아직 희미하게 포도주 냄새가 난다.',weights:[2,2,2,2,3,2],price:25,material:'포도주에 물든 목재',image:'assets/dice/barrel.webp'},
+ monastery:{name:'수도원 주사위',desc:'수도사들이 여가 시간에 깎아 만든 주사위.',weights:[3,2,2,2,3,2],price:35,material:'잘 다듬은 목재',image:'assets/dice/monastery.webp'}
 };
+
 const TOKENS={
  inspection:{name:"검수의 인장",desc:"2·4·6을 200점 조합으로 인정한다. 한 굴림에 한 번, 다른 족보와 중복되지 않는다.",flavor:"모든 물건은 정해진 절차에 따라 확인되어야 한다.",price:180,kind:"general",passive:true,combinations:[{faces:[2,4,6],points:200}]},
  retry:{name:'재기의 인장',desc:'활성화 후 다음 파클 1회를 무효화하고 같은 주사위를 다시 던진다.',price:70,kind:'general',icon:'✦'},
@@ -58,9 +65,10 @@ const TOKENS={
  oak:{name:'참나무 징표',desc:'한 판에 한 번, 선택한 주사위 2개를 다시 굴린다.',flavor:'어설픈 솜씨로 깎은 듯하다.',kind:'unique',reroll:2,icon:'◆'},
  fish:{name:'축축한 생선',desc:'활성화한 차례에 파클이 나면 이번 차례에 모은 점수의 절반을 확정한다.',flavor:'징표를 규정하는 법은 아직 없다.',kind:'unique',icon:'◇'},
  compass:{name:'고장 난 나침반',desc:'한 판에 한 번, 선택한 주사위 하나를 정반대 눈으로 바꾼다. (1↔6, 2↔5, 3↔4)',flavor:'가리키지 않더라도, 마음은 길을 안다.',kind:'unique',flip:1,icon:'✦'},
- applause:{name:'갈채의 인장',desc:'활성화 후 이번 차례에 모든 주사위를 사용하면 350점을 더한다.',price:120,kind:'general'},
+ applause:{name:'근면의 인장',desc:'활성화 후 이번 차례에 모든 주사위를 사용하면 350점을 더한다.',price:120,kind:'general'},
  royalring:{name:'낡은 인장 반지',desc:'선택한 주사위 하나를 1로 바꾼다.',flavor:'전설에 따르면, 크렌델레프 1세는 항상 반지를 착용하고 다녔다.',kind:'unique',set:1},
  temperance:{name:'절제의 인장',desc:'활성화 후 다음 점수 확정에 남은 주사위당 50점, 최대 250점을 더한다.',price:95,kind:'general'},
+ humility:{name:'겸손의 인장',desc:'활성화 후 이번 차례에 300점 이하의 양수 점수를 확정하면 150점을 더한다.',price:75,kind:'general'},
  courage:{name:'용기의 인장',desc:'활성화 후 다음 굴림에서 점수가 되는 눈이 나오면 300점을 더한다.',price:120,kind:'general'},
  patience:{name:'인내의 인장',desc:'활성화한 차례에 파클이 나면 이번 차례 점수의 절반을 최대 500점까지 확정한다.',price:110,kind:'general'},
  mercy:{name:'자비의 인장',desc:'선택한 주사위 하나를 5로 바꾼다.',price:135,kind:'general',set:5},

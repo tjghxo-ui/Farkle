@@ -60,6 +60,10 @@
   return Math.max(100,t);
  }
  function badgeExtra(c,level,points){
+  if(c.badge==='humility'){
+   const available=!c.used||c.armed==='humility';
+   return available&&points>0&&points<=300?150:0;
+  }
   if(c.armed==='amplify'){
    return Math.floor(points*.25/50)*50;
   } 

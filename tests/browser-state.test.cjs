@@ -4380,3 +4380,162 @@ test('big score reaction tracking resets on the next turn',()=>{
 
  assert.equal(b.run('state.bigReactionPoints'),0);
 });
+
+ // Aureliuskloster general badge: humility
+
+test('humility grants 150 bonus points on banks up to 300',()=>{
+ for(const points of [50,100,150,200,250,300]){
+  const b=valcaronBadgeMatch('humility');
+
+  b.key('q');
+
+  assert.equal(b.run('state.armed.player'),'humility');
+  assert.equal(b.run('state.tokenUsed.player'),true);
+
+  b.run(`state.points=${points};bank()`);
+
+  assert.equal(b.run('state.scores.player'),points+150);
+  assert.equal(b.run('state.armed.player'),null);
+ }
+});
+
+test('humility grants no bonus above 300 points',()=>{
+ for(const points of [350,500,1000]){
+  const b=valcaronBadgeMatch('humility');
+
+  b.key('q');
+  b.run(`state.points=${points};bank()`);
+
+  assert.equal(b.run('state.scores.player'),points);
+  assert.equal(b.run('state.armed.player'),null);
+  assert.equal(b.run('state.tokenUsed.player'),true);
+ }
+});
+
+test('humility is consumed on bust without granting points',()=>{
+ const b=valcaronBadgeMatch('humility');
+
+ b.key('q');
+
+ b.run(`
+  state.points=150;
+  state.phase="rolling";
+  state.pendingDice=[2,3,4].map(value=>({
+   type:"bone",value,rot:0
+  }));
+  resolveRoll();
+ `);
+
+ assert.equal(b.run('state.phase'),'bust');
+ assert.equal(b.run('state.points'),0);
+ assert.equal(b.run('state.scores.player'),0);
+ assert.equal(b.run('state.armed.player'),null);
+ assert.equal(b.run('state.tokenUsed.player'),true);
+});
+
+test('humility cannot be activated twice in one match',()=>{
+ const b=valcaronBadgeMatch('humility');
+
+ b.key('q');
+ b.run('state.points=150;bank()');
+
+ assert.equal(b.run('state.scores.player'),300);
+
+ b.run('beginSide("player")');
+
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+
+ b.key('q');
+
+ assert.equal(b.run('state.armed.player'),null);
+
+ b.run('state.points=150;bank()');
+
+ assert.equal(b.run('state.scores.player'),450);
+});
+
+test('humility activation survives reload',()=>{
+ let b=valcaronBadgeMatch('humility');
+
+ b.key('q');
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.armed.player'),'humility');
+ assert.equal(b.run('state.tokenUsed.player'),true);
+
+ b.run('state.points=300;bank()');
+
+ assert.equal(b.run('state.scores.player'),450);
+ assert.equal(b.run('state.armed.player'),null);
+});
+
+test('NPC humility grants the same bank bonus as the player',()=>{
+ for(const points of [50,150,300,350,500]){
+  const b=valcaronNpcBadgeMatch('humility');
+
+  b.run(`
+   beginSide("ai");
+   armAiBadge("humility");
+   state.points=${points};
+   bank();
+  `);
+
+  const expected=points<=300?points+150:points;
+
+  assert.equal(b.run('state.scores.ai'),expected);
+  assert.equal(b.run('state.armed.ai'),null);
+  assert.equal(b.run('state.tokenUsed.ai'),true);
+ }
+});
+
+test('NPC humility cannot be armed again after use',()=>{
+ const b=valcaronNpcBadgeMatch('humility');
+
+ b.run(`
+  beginSide("ai");
+  armAiBadge("humility");
+  state.points=150;
+  bank();
+ `);
+
+ assert.equal(b.run('state.scores.ai'),300);
+
+ b.run(`
+  beginSide("ai");
+  armAiBadge("humility");
+ `);
+
+ assert.equal(b.run('state.armed.ai'),null);
+
+ b.run('state.points=150;bank()');
+
+ assert.equal(b.run('state.scores.ai'),450);
+});
+
+test('libra suppresses humility on either side',()=>{
+ const player=libraMatch('humility','libra');
+
+ player.key('q');
+
+ assert.equal(player.run('state.armed.player'),null);
+ assert.equal(player.run('state.tokenUsed.player'),false);
+
+ player.run('state.points=300;bank()');
+
+ assert.equal(player.run('state.scores.player'),300);
+
+ const ai=libraMatch('libra','humility');
+
+ ai.run(`
+  beginSide("ai");
+  armAiBadge("humility");
+ `);
+
+ assert.equal(ai.run('state.armed.ai'),null);
+ assert.equal(ai.run('state.tokenUsed.ai'),false);
+
+ ai.run('state.points=300;bank()');
+
+ assert.equal(ai.run('state.scores.ai'),300);
+});

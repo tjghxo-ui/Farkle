@@ -97,8 +97,19 @@ function battle(a,b,{seed=1,target=2500,decks=null,badges=[null,null]}={}){
     }
     points+=R.scoring(action.indexes.map(j=>dice[j].value),badge);
 
-    if(action.action==='bank'){
+  if(action.action==='bank'){
      if(action.armDawn)arm('dawn');
+
+     if(badge==='humility'&&!used[i]&&points>0&&points<=300){
+      arm('humility');
+     }
+
+     if(armed[i]==='humility'){
+      if(points>0&&points<=300){
+       points+=150;
+      }
+      armed[i]=null;
+     }
 
      if(armed[i]==='dawn'){
       points+=250;

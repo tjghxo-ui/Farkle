@@ -84,3 +84,56 @@ test('Valcaron unique badges retain their intended rule properties',()=>{
  assert.equal(!!R.TOKENS.rod.bustRescue,false);
 });
 
+// Aureliuskloster dice
+
+test('Aureliuskloster dice retain their agreed weights and prices',()=>{
+ const expected={
+  grapevine:{weights:[3,2,2,2,2,2],price:30},
+  barrel:{weights:[2,2,2,2,3,2],price:25},
+  monastery:{weights:[3,2,2,2,3,2],price:35}
+ };
+
+ for(const [id,data] of Object.entries(expected)){
+  assert.ok(TYPES[id]);
+  assert.deepEqual(TYPES[id].weights,data.weights);
+  assert.equal(TYPES[id].price,data.price);
+  assert.equal(TYPES[id].image,'assets/dice/'+id+'.webp');
+ }
+});
+
+test('Aureliuskloster dice use relative weights rather than absolute values',()=>{
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-10);
+
+ for(const [id,expected] of [
+  ['grapevine',5/13],
+  ['barrel',5/13],
+  ['monastery',6/14]
+ ]){
+  const w=TYPES[id].weights;
+  const sum=w.reduce((a,b)=>a+b,0);
+
+  near((w[0]+w[4])/sum,expected);
+ }
+});
+
+test('Aureliuskloster dice are correctly evaluated by the weighted AI engine',()=>{
+ const AI=require('../dist/ai.js');
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-10);
+
+ for(const [id,bust,mean] of [
+  ['grapevine',8/13,400/13],
+  ['barrel',8/13,350/13],
+  ['monastery',8/14,450/14]
+ ]){
+  const d=AI.distribution([id],true);
+
+  near(d.bust,bust);
+  near(d.mean,mean);
+  near(d.bust+d.events.reduce((n,e)=>n+e.p,0),1);
+
+  const fair=AI.distribution([id],false);
+  near(fair.bust,2/3);
+  near(fair.mean,25);
+ }
+});
+

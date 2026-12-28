@@ -1111,10 +1111,24 @@ function finalizeBust(){
  log((side==='player'?'나':rivalName())+' · 파클 ('+state.points+'점 소멸)','bad');
  state.points=0;redraw();later(switchTurn,1450);return true;
 }
+
 function bank(){
  const side=state.side;
  let score=state.points;
  if(!score)return;
+
+ if(state.armed[side]==='humility'){
+  if(score>0&&score<=300){
+   score+=150;
+   log(
+    (side==='player'?'나':rivalName())+
+    ' · 겸손의 인장 +150점',
+    'good'
+   );
+  }
+  state.armed[side]=null;
+ }
+
  if(state.armed[side]==='temperance'){score+=Math.min(250,(state.bankRemaining||0)*50);state.armed[side]=null;}
  if(['fish','patience','applause','harmony'].includes(state.armed[side]))state.armed[side]=null;
  if(state.armed[side]==='dawn'){score+=250;state.armed[side]=null;log((side==='player'?'나':rivalName())+' · 여명의 인장 +250점','good')}
@@ -1299,7 +1313,18 @@ function aiChoose(){
  later(()=>{
   if(state.phase!=='ai-choice')return;
   const d=commitSelection();if(!d)return;
-  if(decision.action==='bank'){if(decision.armDawn)armAiBadge('dawn');bank();}
+  
+  if(decision.action==='bank'){
+   if(decision.armDawn)armAiBadge('dawn');
+
+   if(equippedBadge('ai')==='humility'&&
+      state.points>0&&state.points<=300){
+    armAiBadge('humility');
+   }
+
+   bank();
+  }
+
   else{if(decision.armRetry)armAiBadge('retry');if(decision.armFish)armAiBadge('fish');roll(d.remains,null,d.gather);}
  },720);
 }
