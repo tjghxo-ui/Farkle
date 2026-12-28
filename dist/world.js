@@ -17,6 +17,23 @@
   const i=Math.max(0,Math.min(SLOTS,Number.isInteger(slot)?slot:0));
   const location=['village','tavern','shop'].includes(place)?place:'village';
   
+  if(region==='aureliuskloster'){
+    const scene=location==='village'
+      ?'vineyard'
+      :location==='shop'?'barn':'cellar';
+
+    const phase=scene==='cellar'
+      ?(i>=SLOTS?'unlit':'lit')
+      :SCENES[i];
+
+    return {
+      slot:i,
+      time:TIMES[i]||'밤',
+      light:LIGHTS[i],
+      image:'assets/scenes/aureliuskloster-'+scene+'-'+phase+'.webp'
+    };
+  }
+
   if(region==='valcaron'){
    const scene=location==='village'?'city':location;
    return {
@@ -293,7 +310,22 @@ const REGIONS={
     maxStake:80,
     workPay:10,
     workName:'안료 갈기',
-    tavernDescription:'그림과 포도주'
+        tavernDescription:'그림과 포도주'
+  },
+  aureliuskloster:{
+    name:'아우렐리우스 클로스터',
+    hub:'포도밭',
+    tavern:'지하 저장고',
+    shopName:'헛간',
+    merchant:null,
+    tavernKeeper:null,
+    drinks:['wine'],
+    npcs:[],
+    shop:{},
+    maxStake:40,
+    workPay:0,
+    workName:'포도 수확하기',
+    tavernDescription:'포도주와 서늘한 공기'
   }
 };
 const TRAVEL_FARE=15;
@@ -440,7 +472,8 @@ function introduceValcaron(w,player){
  const ROADS=Object.freeze([
   {from:'bramfield',to:'saltvik',days:1,fare:TRAVEL_FARE},
   {from:'saltvik',to:'haarsternort',days:5,fare:35},
-  {from:'haarsternort',to:'valcaron',days:3,fare:25}
+  {from:'haarsternort',to:'valcaron',days:3,fare:25},
+  {from:'valcaron',to:'aureliuskloster',days:5,fare:35}
  ]);
 
  function travelRoutes(w){return ROADS.filter(r=>r.from===w.region||r.to===w.region).map(r=>({to:r.from===w.region?r.to:r.from,days:r.days,fare:r.fare}));}
@@ -457,7 +490,11 @@ function arrive(w,player,dest){
   if(dest==='saltvik')introduceSaltvik(w,player);
   if(dest==='haarsternort')introduceHaar(w,player);
   if(dest==='valcaron')introduceValcaron(w,player);
-
+  if(dest==='aureliuskloster'){
+    w.stocks??={bramfield:w.stock};
+    w.stocks.aureliuskloster??={};
+    w.visitedAureliuskloster=true;
+  }
   w.stocks??={bramfield:w.stock};
   w.stocks[w.region]=w.stock;
   w.region=dest;
@@ -513,7 +550,10 @@ function ensureValcaronShop(w){
 function ensureRegions(w){
   ensureTravelAccounts(w);ensureTraders(w);
 
-  if(!w.visitedSaltvik&&!w.visitedHaarsternort&&!w.visitedValcaron)return;
+  if(!w.visitedSaltvik&&
+    !w.visitedHaarsternort&&
+    !w.visitedValcaron&&
+    !w.visitedAureliuskloster)return;
 
   w.stocks??={bramfield:stockFor(SHOP),saltvik:stockFor(SALT_SHOP)};
 
@@ -533,7 +573,11 @@ function ensureRegions(w){
       w.accounts[id]??=account(n);
     }
   }
-
+  if(w.visitedAureliuskloster||
+     w.region==='aureliuskloster'){
+    w.visitedAureliuskloster=true;
+    w.stocks.aureliuskloster??={};
+  }
   
   w.stocks[w.region]=w.stock||w.stocks[w.region];
   w.stock=w.stocks[w.region];
@@ -559,7 +603,12 @@ function ensureRegions(w){
   const count=Number.isInteger(w.workCount)?w.workCount:(w.slot||0)-Object.values(w.met||{}).reduce((sum,n)=>sum+(Number.isInteger(n)&&n>0?n:0),0);
   return Math.max(0,Math.min(WORK_LIMIT,count));
  }
- function canWork(w){return !w.journey&&canSpend(w)&&workCount(w)<WORK_LIMIT;}
+  function canWork(w){
+  return w.region!=='aureliuskloster'&&
+    !w.journey&&
+    canSpend(w)&&
+    workCount(w)<WORK_LIMIT;
+ }
  // The same merchant can never be in the shop and tavern simultaneously.
  // Preserve an already-reserved encounter, including pre-schedule saves.
  function encounterPlace(e){return e?.place==='shop'?'shop':'tavern';}

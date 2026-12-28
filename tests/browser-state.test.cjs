@@ -1540,15 +1540,26 @@ test('rest is a tavern action only and local shops and return actions share a si
  b.els.get('returnHubBtn').click();assert.equal(b.run('world.slot'),1);b.els.get('visitTavern').click();assert.equal(b.run('world.slot'),1);
  b.els.get('restBtn').click();finishTransition(b);assert.equal(b.run('world.day'),2);assert.equal(b.run('world.slot'),0);
 });
+
 test('map hides names of unvisited regions, then reveals the visited region without spending money or time',()=>{
  const b=browser();b.els.get('mapNav').click();
  const nodes=()=>b.els.get('modalBody').children[0].children[0].children[0].children;
- assert.deepEqual(nodes().map(n=>n.children[1].textContent),['브램필드','미발견 지역','미발견 지역','미발견 지역']);
- assert.equal(nodes()[0].children[2].textContent,'현재 위치');b.els.get('closeModal').click();
+
+ assert.deepEqual(nodes().map(n=>n.children[1].textContent),
+ ['브램필드','미발견 지역','미발견 지역','미발견 지역','미발견 지역']);
+
+ assert.equal(nodes()[0].children[2].textContent,'현재 위치');
+ b.els.get('closeModal').click();
+
  travelUI(b);finishTransition(b);b.els.get('mapNav').click();
- assert.deepEqual(nodes().map(n=>n.children[1].textContent),['브램필드','살트비크','미발견 지역','미발견 지역']);
- assert.equal(nodes()[1].children[2].textContent,'현재 위치');assert.equal(b.run('world.day'),2);
+
+ assert.deepEqual(nodes().map(n=>n.children[1].textContent),
+ ['브램필드','살트비크','미발견 지역','미발견 지역','미발견 지역']);
+
+ assert.equal(nodes()[1].children[2].textContent,'현재 위치');
+ assert.equal(b.run('world.day'),2);
 });
+
 test('travel popup lists actual neighbors, costs and stops; cancellation and insufficient money never depart',()=>{
  const b=browser();b.run('profile.coins=0;renderWorld()');
  b.els.get('travelBtn').click();let rows=b.els.get('modalBody').children[0].children;

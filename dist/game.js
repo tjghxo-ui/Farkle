@@ -2003,6 +2003,25 @@ const VALCARON_TAVERN_ATMOSPHERE=[
  '포도주와 이야기가 오간다.',
  '빈 액자 아래로 촛불이 흔들린다.'
 ];
+
+const AURELIUSKLOSTER_VILLAGE_ATMOSPHERE=[
+ '포도잎에 이슬이 맺혀 있다.',
+ '농부들이 포도밭을 돌보고 있다.',
+ '포도밭 위로 햇살이 내리쬔다.',
+ '포도를 담은 바구니가 쌓여 있다.',
+ '농부들이 하나둘 일손을 놓는다.',
+ '포도밭 위로 별이 떠오른다.'
+];
+
+const AURELIUSKLOSTER_TAVERN_ATMOSPHERE=[
+ '오토가 등불을 밝힌다.',
+ '포도주 향이 은은하게 감돈다.',
+ '서늘한 공기가 기분 좋다.',
+ '나무 술통 사이로 웃음소리가 들린다.',
+ '하루 일을 마친 사람들이 모여든다.',
+ '저장고의 등불이 꺼졌다.'
+];
+
 function renderWorld(animateArrival=false){
  const place=world.place,encounter=world.encounter,slot=World.sceneSlot(world),region=World.regionInfo(world),salt=world.region==='saltvik',haar=world.region==='haarsternort',stop=World.stopKind(world),limit=World.slotsFor(world);
  $('worldView').setAttribute('data-place',place);$('worldView').setAttribute('data-region',world.region);$('worldView').setAttribute('data-stop',stop||'');
@@ -2027,7 +2046,7 @@ function renderWorld(animateArrival=false){
  extraShops.hidden=!extraShops.children.length;
  $('travelBtn').disabled=!unlocked()||!!stop||!!world.encounter||!World.travelRoutes(world).length;
  $('worldSub').hidden=place!=='village';
- $('worldSub').textContent=place==='village'?(haar?['항구에 아침이 밝아온다.','부두가 분주하다.','화물이 쌓여 있다.','바다 위로 빛이 기운다.','도시의 등불이 켜진다.','항구에도 밤이 찾아왔다.']:world.region==='valcaron'?VALCARON_VILLAGE_ATMOSPHERE:salt?Dialogue.saltvik.atmosphere.village:VILLAGE_ATMOSPHERE)[scene.slot]:'';
+ $('worldSub').textContent=place==='village'?(haar?['항구에 아침이 밝아온다.','부두가 분주하다.','화물이 쌓여 있다.','바다 위로 빛이 기운다.','도시의 등불이 켜진다.','항구에도 밤이 찾아왔다.']:world.region==='aureliuskloster'?AURELIUSKLOSTER_VILLAGE_ATMOSPHERE:world.region==='valcaron'?VALCARON_VILLAGE_ATMOSPHERE:salt?Dialogue.saltvik.atmosphere.village:VILLAGE_ATMOSPHERE)[scene.slot]:'';
  const meeting=!!encounter&&place===World.encounterPlace(encounter);
  const shopOpen=place==='shop'&&World.shopOpen(world),merchant=shopOpen&&!meeting;
  $('worldPortrait').hidden=$('worldForeground').hidden=!(meeting||merchant);
@@ -2039,12 +2058,12 @@ function renderWorld(animateArrival=false){
  const waiting=World.tavernWaitCandidates(world,profile).length>0||!!stop&&!world.tableDrink;
  $('meetBtn').textContent='시간을 보낸다.';$('meetBtn').disabled=!World.canSpend(world)||!waiting;$('meetBtn').hidden=meeting||night;
  renderTavernDrinks(place==='tavern'&&!meeting&&!night&&World.canSpend(world));
- $('tavernIntro').textContent=stop?(night?'여정을 이어갈 시간이다.':stop==='camp'?'모닥불 곁에 빈자리가 있다.':'여행자들의 이야기가 들려온다.'):!night&&!waiting&&!encounter?(world.tableDrink?'이 잔을 반길 손님이 보이지 않는다.':'새로운 손님은 보이지 않는다.'):(!night&&scene.slot===0&&world.region==='bramfield'&&!World.isPresent(world,'felix')&&World.memoryFor(world,'felix').meetings)?'펠릭스의 자리가 비어 있다.':(haar?(World.venueId(world,'tavern')==='big-tooth'?['창가로 아침 햇살이 들어온다.','상인들이 이야기를 나눈다.','벽에 걸린 거대한 이빨이 눈에 띈다.','등불이 하나둘 켜진다.','카타리나가 손님들을 맞는다.','모두가 자리를 떠난 모양이다.']:['하겐이 잔을 닦고 있다.','젖은 나무 냄새가 밴다.','부두에서 소란스러운 소리가 들린다.','노동자들이 하나둘 모여든다.','술잔이 부딪히는 소리가 들린다.','모두가 자리를 떠난 모양이다.']):world.region==='valcaron'?VALCARON_TAVERN_ATMOSPHERE:salt?Dialogue.saltvik.atmosphere.tavern:TAVERN_ATMOSPHERE)[scene.slot];
+ $('tavernIntro').textContent=stop?(night?'여정을 이어갈 시간이다.':stop==='camp'?'모닥불 곁에 빈자리가 있다.':'여행자들의 이야기가 들려온다.'):!night&&!waiting&&!encounter?(world.tableDrink?'이 잔을 반길 손님이 보이지 않는다.':'새로운 손님은 보이지 않는다.'):(!night&&scene.slot===0&&world.region==='bramfield'&&!World.isPresent(world,'felix')&&World.memoryFor(world,'felix').meetings)?'펠릭스의 자리가 비어 있다.':(haar?(World.venueId(world,'tavern')==='big-tooth'?['창가로 아침 햇살이 들어온다.','상인들이 이야기를 나눈다.','벽에 걸린 거대한 이빨이 눈에 띈다.','등불이 하나둘 켜진다.','카타리나가 손님들을 맞는다.','모두가 자리를 떠난 모양이다.']:['하겐이 잔을 닦고 있다.','젖은 나무 냄새가 밴다.','부두에서 소란스러운 소리가 들린다.','노동자들이 하나둘 모여든다.','술잔이 부딪히는 소리가 들린다.','모두가 자리를 떠난 모양이다.']):world.region==='aureliuskloster'?AURELIUSKLOSTER_TAVERN_ATMOSPHERE:world.region==='valcaron'?VALCARON_TAVERN_ATMOSPHERE:salt?Dialogue.saltvik.atmosphere.tavern:TAVERN_ATMOSPHERE)[scene.slot];
  $('tavernIntro').hidden=meeting;
  $('encounterCard').hidden=$('declineBtn').hidden=!meeting;
  $('returnHubBtn').hidden=place==='village'||!!stop||meeting;
  const hub=World.hubName(world);
- const returnText=hub+(hub==='도심'?'으로':'로')+' 돌아간다.';
+ const returnText=hub+(['도심','포도밭'].includes(hub)?'으로':'로')+' 돌아간다.';
 
  $('returnHubBtn').textContent=returnText;
  $('shopReturnBtn').textContent=returnText;
