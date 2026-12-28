@@ -17,6 +17,7 @@ class Element {
 }
 function browser(storage=new Map()){
  const els=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],new Element()]));
+ for(const [id,el] of els)el.id=id;
  const timers=[],speechTimers=[],listeners=new Map(),navigation={reloads:0};
  els.get('worldTransition').hidden=true;
  const document={
@@ -1326,29 +1327,149 @@ test('optional NPC chatter starts with AI roll and survives reload until meaning
 });
 
 test('chatter pacing, late-match repetition and priority survive old and new saves',()=>{
- let b=browser();encounter(b,'edmund','cash',5);
- b.run('delete state.chatterUsed;delete state.lastChatterTurn;save()');b=browser(b.storage);
+ function collectChatter(b,count,longMatch=false){
+  const spoken=[];
+
+  if(longMatch){
+   b.run('state.terms.target=10000');
+  }
+
+  for(let i=0;i<count;i++){
+   b.run(`
+    state.turns.ai=${i};
+    state.turns.player=${i+1};
+   `);
+
+   if(longMatch){
+    b.run(`
+     state.scores.player=${i*220};
+     state.scores.ai=${i*210};
+    `);
+   }
+
+   b.run('beginSide("ai")');
+
+   if(b.run('maybeSmallTalk()')){
+    b.run('redraw()');
+
+    assert.equal(
+     b.els.get('matchReaction').getAttribute('data-event'),
+     'chatter'
+    );
+
+    assert.equal(
+     b.run('state.lastChatterTurn'),
+     i
+    );
+
+    spoken.push({
+     turn:i,
+     index:b.run('state.chatterUsed.at(-1)')
+    });
+   }
+
+   // 실제 읽기 시간이 경과한 상황을 재현한다.
+   while(b.speechTimers.length){
+    b.speechTimers.shift()();
+   }
+  }
+
+  return spoken;
+ }
+
+ let b=browser();
+
+ encounter(b,'edmund','cash',5);
+
+ b.run(`
+  delete state.chatterUsed;
+  delete state.lastChatterTurn;
+  save();
+ `);
+
+ b=browser(b.storage);
+
  assert.equal(b.run('state.chatterUsed.length'),0);
  assert.equal(b.run('state.lastChatterTurn'),null);
- const quiet=JSON.parse(b.run('JSON.stringify((()=>{let spoken=[];for(let i=0;i<100;i++){state.turns.ai=i;state.turns.player=i+1;beginSide("ai");if(maybeSmallTalk())spoken.push(i)}return spoken})())'));
- assert.ok(quiet.length>2);assert.ok(quiet.at(-1)>=90);
- for(let i=1;i<quiet.length;i++)assert.ok(quiet[i]-quiet[i-1]>=4);
- b.run('save()');const turn=b.run('state.lastChatterTurn'),history=b.run('JSON.stringify(state.chatterUsed)');
+
+ const quiet=collectChatter(b,100).map(x=>x.turn);
+
+ assert.ok(quiet.length>2);
+ assert.ok(quiet.at(-1)>=90);
+
+ for(let i=1;i<quiet.length;i++){
+  assert.ok(quiet[i]-quiet[i-1]>=4);
+ }
+
+ b.run('save()');
+
+ const turn=b.run('state.lastChatterTurn');
+ const history=b.run('JSON.stringify(state.chatterUsed)');
+
  b=browser(b.storage);
- assert.equal(b.run('state.lastChatterTurn'),turn);assert.equal(b.run('JSON.stringify(state.chatterUsed)'),history);
- b.run('state.turns.ai=state.lastChatterTurn+1;state.turns.player=state.turns.ai+1;beginSide("ai");maybeSmallTalk()');
+
+ assert.equal(b.run('state.lastChatterTurn'),turn);
+
+ assert.equal(
+  b.run('JSON.stringify(state.chatterUsed)'),
+  history
+ );
+
+ // 최소 발화 간격 이전에는 잡담하지 않는다.
+ b.run(`
+  state.turns.ai=state.lastChatterTurn+1;
+  state.turns.player=state.turns.ai+1;
+  beginSide("ai");
+  maybeSmallTalk();
+ `);
+
  assert.equal(b.run('state.reaction'),null);
- b.run('state.scores.player=state.terms.target;beginSide("ai");maybeSmallTalk()');
- assert.equal(b.run('state.reaction.event'),'aiReply');
- assert.equal(b.run('state.reaction.line'),'아직 끝나지 않았네.');
- b=browser();encounter(b,'oswin');
- const spoken=JSON.parse(b.run('JSON.stringify((()=>{state.terms.target=10000;const lines=[];for(let i=0;i<40;i++){state.turns.ai=i;state.turns.player=i+1;state.scores.player=i*220;state.scores.ai=i*210;beginSide("ai");if(maybeSmallTalk())lines.push({turn:i,index:state.chatterUsed.at(-1)})}return lines})())'));
- assert.ok(spoken.length>quiet.filter(t=>t<40).length);
+
+ // 응수 대사는 잡담보다 우선한다.
+ b.run(`
+  state.scores.player=state.terms.target;
+  beginSide("ai");
+  maybeSmallTalk();
+ `);
+
+ assert.equal(
+  b.run('state.reaction.event'),
+  'aiReply'
+ );
+
+ assert.equal(
+  b.run('state.reaction.line'),
+  '아직 끝나지 않았네.'
+ );
+
+ b=browser();
+ encounter(b,'oswin');
+
+ const spoken=collectChatter(b,40,true);
+
+ assert.ok(
+  spoken.length>quiet.filter(t=>t<40).length
+ );
+
  assert.ok(spoken.some(x=>x.turn>=30));
- for(let i=1;i<spoken.length;i++)assert.notEqual(spoken[i].index,spoken[i-1].index);
- b.run('save()');const recent=b.run('JSON.stringify(state.chatterUsed)');
+
+ for(let i=1;i<spoken.length;i++){
+  assert.notEqual(
+   spoken[i].index,
+   spoken[i-1].index
+  );
+ }
+
+ b.run('save()');
+
+ const recent=b.run('JSON.stringify(state.chatterUsed)');
+
  b=browser(b.storage);
- assert.equal(b.run('JSON.stringify(state.chatterUsed)'),recent);
+
+ assert.equal(
+  b.run('JSON.stringify(state.chatterUsed)'),
+  recent
+ );
 });
 
 test('Marta revised lines and short Edmund wager acceptance appear in actual encounter dialogue',()=>{
@@ -1445,19 +1566,21 @@ test('all twelve travelers can render a real encounter, start and settle a match
 test('every implemented character shows its own selected wager acceptance through the actual encounter UI',()=>{
  const W=require('../dist/world.js'),D=require('../dist/dialogue.js'),seen=new Set();
 
- const pendingDialogue=new Set([
-  'otto','fritz','traube','kunz','thomas'
- ]);
- const implemented=Object.entries(W.ALL_NPCS)
-  .filter(([id])=>!pendingDialogue.has(id));
+ const implemented=Object.entries(W.ALL_NPCS);
 
  for(const [id,n] of implemented){
   let b=browser();gear(b);
-  const quoted=JSON.stringify(id),place=id==='marta'||id==='hester'?'shop':'tavern';
-  if(W.SALT_NPCS[id]||W.HAAR_NPCS[id]||W.VALCARON_NPCS[id])b.run('World.travel(world,profile,()=>.5);');
-  if(W.HAAR_NPCS[id]||W.VALCARON_NPCS[id])b.run('World.travel(world,profile,()=>.5,1,"haarsternort");');
-  if(W.VALCARON_NPCS[id])b.run('profile.coins=1000;World.travel(world,profile,()=>.5,1,"valcaron");');
-  b.run('profile.coins=1000;world.day=3;world.slot=1;world.place='+JSON.stringify(place)+';world.encounter={npcId:'+quoted+',day:3,slot:0,place:world.place,started:false,offer:null};renderWorld()');
+  const quoted=JSON.stringify(id),place=id==='marta'||id==='hester'||id==='fritz'?'shop':'tavern';
+  if(W.AURELIUSKLOSTER_NPCS[id]){
+   b=meetAureliusDialogue(id);
+   gear(b);
+   b.run('profile.coins=1000;renderWorld()');
+  }else{
+   if(W.SALT_NPCS[id]||W.HAAR_NPCS[id]||W.VALCARON_NPCS[id])b.run('World.travel(world,profile,()=>.5);');
+   if(W.HAAR_NPCS[id]||W.VALCARON_NPCS[id])b.run('World.travel(world,profile,()=>.5,1,"haarsternort");');
+   if(W.VALCARON_NPCS[id])b.run('profile.coins=1000;World.travel(world,profile,()=>.5,1,"valcaron");');
+   b.run('profile.coins=1000;world.day=3;world.slot=1;world.place='+JSON.stringify(place)+';world.encounter={npcId:'+quoted+',day:3,slot:0,place:world.place,started:false,offer:null};renderWorld()');
+  }
   const all=JSON.parse(b.run('JSON.stringify(availableOffers('+quoted+'))'));
   assert.ok(all.some(o=>o.mode==='cash'),id);
   const cash=all.find(o=>o.mode==='cash'&&o.stake>0);
@@ -1643,18 +1766,30 @@ test('journal portrait click opens unmodified original image and returns to the 
 });
 
 test('dialogue reading times scale with text and discard overlapping ordinary reactions',()=>{
- const b=browser();
+ let b=browser();
+
  encounter(b,'oswin');
 
- const short=b.run('speechDuration("aiBig","흠.","oswin")');
- const normal=b.run('speechDuration("aiBig","허허, 그 주사위는 정말 잘 나오는구먼.","oswin")');
- const long=b.run('speechDuration("aiBig","가".repeat(150),"oswin")');
+ const short=b.run(
+  'speechDuration("aiBig","흠.","oswin")'
+ );
+
+ const normal=b.run(
+  'speechDuration("aiBig","허허, 그 주사위는 정말 잘 나오는구먼.","oswin")'
+ );
+
+ const long=b.run(
+  'speechDuration("aiBig","가".repeat(150),"oswin")'
+ );
 
  assert.equal(short,2200);
  assert.ok(normal>short);
  assert.equal(long,7000);
 
- const chatter=b.run('speechDuration("chatter","흠.","oswin")');
+ const chatter=b.run(
+  'speechDuration("chatter","흠.","oswin")'
+ );
+
  assert.equal(chatter,4000);
 
  const before=b.timers.length;
@@ -1666,15 +1801,52 @@ test('dialogue reading times scale with text and discard overlapping ordinary re
 
  const first=b.els.get('reactionLine').textContent;
 
+ assert.equal(first,'“오호, 멋지게 굴렸구먼!”');
+
+ // reaction이 사라져도 현재 말풍선은 유지한다.
  b.run('state.reaction=null;redraw()');
 
- assert.equal(b.els.get('reactionLine').textContent,first);
+ assert.equal(
+  b.els.get('reactionLine').textContent,
+  first
+ );
+
  assert.equal(b.run('state.phase'),'ready');
 
+ // 동급의 주요 반응은 최신 상황으로 교체한다.
  b.run('react("aiBust");redraw()');
 
- assert.equal(b.els.get('reactionLine').textContent,first);
+ const latest=b.els.get('reactionLine').textContent;
+
+ assert.equal(
+  latest,
+  '“이런, 오늘은 주사위가 말을 안 듣는군.”'
+ );
+
+ assert.equal(b.speechTimers.length,1);
+
+ // 낮은 우선순위의 일반 반응은 생략한다.
+ b.run('react("aiLead");redraw()');
+
+ assert.equal(
+  b.els.get('reactionLine').textContent,
+  latest
+ );
+
  assert.equal(b.run('state.speech.pending'),null);
+
+ assert.notEqual(
+  b.run('state.speech.seen'),
+  b.run('state.speech.handled')
+ );
+
+ // 새로고침 후에도 생략한 대사는 나타나지 않는다.
+ b=browser(b.storage);
+
+ assert.equal(
+  b.els.get('reactionLine').textContent,
+  latest
+ );
 
  b.speechTimers.shift()();
 
@@ -1685,13 +1857,24 @@ test('dialogue reading times scale with text and discard overlapping ordinary re
 
  b.speechTimers.shift()();
 
- assert.equal(b.els.get('reactionLine').textContent,'');
- assert.equal(b.els.get('matchReaction').hidden,true);
+ assert.equal(
+  b.els.get('reactionLine').textContent,
+  ''
+ );
 
- // 생략한 대사는 이후 redraw에서도 출력되지 않는다.
+ assert.equal(
+  b.els.get('matchReaction').hidden,
+  true
+ );
+
+ // 생략된 대사의 뒤늦은 재출력을 방지한다.
  b.run('redraw()');
 
- assert.equal(b.els.get('matchReaction').hidden,true);
+ assert.equal(
+  b.els.get('matchReaction').hidden,
+  true
+ );
+
  assert.equal(b.speechTimers.length,0);
 });
 
@@ -4545,4 +4728,112 @@ test('libra suppresses humility on either side',()=>{
  ai.run('state.points=300;bank()');
 
  assert.equal(ai.run('state.scores.ai'),300);
+});
+
+// Travel for real, then select a deterministic legal encounter for dialogue UI checks.
+function meetAureliusDialogue(id){
+ const b=browser();
+ const place=id==='fritz'?'shop':'tavern',slot=place==='shop'?1:3;
+ b.run(`
+  profile.coins=1000;
+  for(const dest of ['saltvik','haarsternort','valcaron','aureliuskloster']){
+   world.place='village';
+   World.travel(world,profile,()=>.5,null,dest);
+   while(world.journey)World.advanceJourney(world,profile,()=>.5);
+  }
+  world.place=${JSON.stringify(place)};
+  world.slot=${slot};
+  world.encounter={npcId:${JSON.stringify(id)},day:world.day,slot:world.slot-1,place:world.place,started:false,offer:null};
+  renderWorld();
+ `);
+ assert.equal(b.run('world.region'),'aureliuskloster');
+ return b;
+}
+test('Aureliuskloster NPCs show their opening dialogue and match portrait framing',()=>{
+ for(const id of ['otto','fritz','traube','kunz','thomas']){
+  const b=meetAureliusDialogue(id);
+  const q=JSON.stringify(id);
+  const offer=JSON.parse(b.run('JSON.stringify(availableOffers('+q+').find(o=>o.mode==="cash"&&o.stake>0))'));
+  assert.equal(b.run('selectEncounterOffer("cash",'+offer.stake+');openEncounter()'),true,id);
+  assert.equal(b.run('state.chatterVersion'),1);
+  assert.equal(b.run('state.reaction.event'),'matchStart');
+  assert.equal(b.els.get('reactionLine').textContent,'“'+b.run('Dialogue.farmReaction('+q+',"matchStart")')+'”');
+  assert.equal(b.els.get('matchPortrait').getAttribute('data-framing'),'seated');
+  assert.equal(b.els.get('matchPortrait').style['--portrait-match'],'175%');
+  b.run('react("aiBust");renderReaction()');
+  assert.ok(b.els.get('matchPortrait').getAttribute('src').endsWith(id+'-concerned.webp'));
+  assert.equal(b.els.get('matchPortrait').style['--portrait-match'],'175%');
+ }
+});
+test('Traube uses the special bust response only in the actual reply turn',()=>{
+ const b=meetAureliusDialogue('traube');
+ const stake=b.run('availableOffers("traube").find(o=>o.mode==="cash"&&o.stake>0).stake');
+ assert.equal(b.run('selectEncounterOffer("cash",'+stake+');openEncounter()'),true);
+ b.run('state.side="ai";state.scores.player=0;react("aiBust")');
+ assert.equal(b.run('state.reaction.line'),'으아아! 그냥 멈출 걸 그랬군!');
+ b.run('state.scores.player=state.terms.target;state.turns={player:1,ai:0};react("aiBust")');
+ assert.equal(b.run('state.reaction.line'),'아아아아아!!');
+ assert.equal(b.run('state.reaction.mood'),'concerned');
+});
+test('suppressed chatter is not recorded or replayed after reload',()=>{
+ let b=browser();
+
+ encounter(b,'oswin');
+
+ b.run(`
+  react("playerBig");
+  redraw();
+
+  state.turns.ai=5;
+  state.turns.player=6;
+
+  beginSide("ai");
+ `);
+
+ assert.equal(b.run('maybeSmallTalk()'),true);
+
+ b.run('redraw()');
+
+ assert.equal(
+  b.els.get('matchReaction').getAttribute('data-event'),
+  'playerBig'
+ );
+
+ // 실제 출력되지 않은 잡담은 기록하지 않는다.
+ assert.equal(b.run('state.chatterUsed.length'),0);
+ assert.equal(b.run('state.lastChatterTurn'),null);
+
+ b=browser(b.storage);
+
+ while(b.speechTimers.length){
+  b.speechTimers.shift()();
+ }
+
+ b.run('redraw()');
+
+ assert.equal(
+  b.els.get('matchReaction').hidden,
+  true
+ );
+
+ assert.equal(b.run('state.chatterUsed.length'),0);
+ assert.equal(b.run('state.lastChatterTurn'),null);
+
+ // 다음 턴에 정상적으로 출력된 잡담은 기록한다.
+ b.run(`
+  state.turns.ai++;
+  state.turns.player++;
+
+  beginSide("ai");
+  maybeSmallTalk();
+  redraw();
+ `);
+
+ assert.equal(
+  b.els.get('matchReaction').getAttribute('data-event'),
+  'chatter'
+ );
+
+ assert.equal(b.run('state.chatterUsed.length'),1);
+ assert.equal(b.run('state.lastChatterTurn'),6);
 });

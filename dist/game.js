@@ -75,9 +75,9 @@ function rememberDiscoveries(){
 }
 function save(){try{rememberDiscoveries();const match=state.phase==='lobby'||state.phase==='done'?null:{...state,selection:[...state.selection]};localStorage.setItem(STORAGE,JSON.stringify({profile,world,match}));}catch{}}
 // Dialogue history versions for revised NPC dialogue pools.
-const CHATTER_VERSIONS={gaston:1,paul:1,marcel:1,colette:1,bastien:1,remi:1,eloise:1};
+const CHATTER_VERSIONS={otto:1,fritz:1,traube:1,kunz:1,thomas:1,gaston:1,paul:1,marcel:1,colette:1,bastien:1,remi:1,eloise:1};
 function newState(match=0){
- return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,scenePlace:'tavern',logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,reaction:null,speech:null,chatterUsed:[],chatterVersion:0,lastChatterTurn:null,bigReactionPoints:0,receipt:null};
+ return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,scenePlace:'tavern',logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,reaction:null,speech:null,chatterUsed:[],chatterVersion:0,lastChatterTurn:null,bigReactionPoints:0,farmReplyRolls:0,receipt:null};
 }
 
 function restoreMatch(data){
@@ -122,9 +122,10 @@ function restoreMatch(data){
    data.lastChatterTurn>=0&&
    data.lastChatterTurn<=data.turns?.ai
     ?data.lastChatterTurn
-    :data.reaction?.event==='chatter'
-     ?data.turns?.ai??null
-     :null
+    :data.lastChatterTurn===undefined&&
+     data.reaction?.event==='chatter'
+      ?data.turns?.ai??null
+      :null
  };
 }
 
@@ -183,12 +184,12 @@ const PORTRAIT_FRAMING=Object.freeze({
 });
 function framePortrait(element,id){
  const f=PORTRAIT_FRAMING[id];
- const valcaron=!!World.VALCARON_NPCS[id];
+ const seatedLocal=!!(World.VALCARON_NPCS[id]||World.AURELIUSKLOSTER_NPCS?.[id]);
 
  element.setAttribute(
   'data-framing',
   (f || (
-   valcaron && (
+   seatedLocal && (
     element.id==='matchPortrait' ||
     element.className==='journal-portrait'
    )
@@ -209,12 +210,12 @@ function framePortrait(element,id){
 
  element.style.setProperty(
   '--portrait-match',
-  valcaron?'175%':f?f.match+'%':'100%'
+  seatedLocal?'175%':f?f.match+'%':'100%'
  );
 
  element.style.setProperty(
   '--portrait-journal',
-  valcaron?'185%':f?f.journal+'%':'100%'
+  seatedLocal?'185%':f?f.journal+'%':'100%'
  );
 }
 
@@ -384,7 +385,7 @@ const REACTIONS={
  elsie:{aiReply:'저도 마지막으로 한 번 해 볼게요!',playerBust:'어머, 아쉬워라… 다음엔 잘 될 거예요.',aiBust:'아… 너무 많이 굴렸나 봐요.',playerBig:'와, 정말 잘하시는군요!',aiBig:'어머! 이런 점수는 처음이에요.',playerHot:'모두 점수라니 신기하네요!',aiHot:'이번에는 운이 따랐네요!',playerLead:'저도 조금 더 힘내야겠어요.',aiLead:'어머, 제가 앞서고 있네요.',playerWin:'축하해요! 즐거운 판이었어요.',aiWin:'제가 이겼어요? 정말 즐거웠어요.'},
  felix:{aiReply:'마지막 주사위까지 봐야 하는 법이지.',playerBust:'운명은 욕심 많은 사람을 좋아하지 않지.',aiBust:'이런, 오늘 주사위 녀석들이 날 배신하는군.',playerBig:'흥미롭군. 운인지 실력인지 더 보겠네.',aiBig:'후후, 여행길에서 배운 솜씨지.',playerHot:'전부 썼군. 계속 해보게.',aiHot:'이런 기회는 놓칠 수 없지.',playerLead:'제법이군. 긴장을 놓을 수 없겠어.',aiLead:'슬슬 행운이 내 쪽으로 오는군.',playerWin:'제법이군. 여행길에 또 만나도록 하지.',aiWin:'이번 판은 내 차지야. 다음 기회를 노려보게.'}
 };
-const CONCERNED_EVENTS=new Set(['aiBust','playerBig','playerHot','playerLead','playerWin','aiReply']);
+const CONCERNED_EVENTS=new Set(['aiBust','playerBig','playerHot','playerLead','playerWin','aiReply','aiReplyRoll','aiReplyReroll','aiReplyBust']);
 function flavorSeed(){return [world.region,state.sceneDay,state.sceneSlot,npcId(),state.turns.player,state.turns.ai,state.round].join('|');}
 
 function maybeSmallTalk(){
@@ -406,23 +407,27 @@ function maybeSmallTalk(){
 
  if(!talk)return false;
 
- state.chatterUsed=state.chatterUsed.filter(
-  index=>index!==talk.index
- );
- state.chatterUsed.push(talk.index);
- state.lastChatterTurn=state.turns.ai;
  state.reaction={
   event:'chatter',
   line:talk.line,
-  mood:'neutral'
+  mood:'neutral',
+  chatterIndex:talk.index,
+  chatterTurn:state.turns.ai
  };
 
  return true;
 }
 
+function farmReplyTurn(){
+ return state.side==='ai'&&state.turns.player>state.turns.ai&&
+  state.scores.player>=state.terms?.target;
+}
+
 function react(event){
- let line=Dialogue.portReaction(npcId(),event)||Dialogue.travelReaction(npcId(),event,flavorSeed())||(world.region==='saltvik'?(Dialogue.saltvik.npcs[npcId()]?.reactions?.[event]||Dialogue.saltvik.npcs[npcId()]?.[event]):null)||REACTIONS[npcId()]?.[event];
- if(!line)return;
+ const farm=World.AURELIUSKLOSTER_NPCS?.[npcId()];
+ if(npcId()==='traube'&&event==='aiBust'&&farmReplyTurn())event='aiReplyBust';
+ let line=Dialogue.farmReaction(npcId(),event,flavorSeed()+'|'+(state.farmReplyRolls||0))||Dialogue.portReaction(npcId(),event)||Dialogue.travelReaction(npcId(),event,flavorSeed())||(world.region==='saltvik'?(Dialogue.saltvik.npcs[npcId()]?.reactions?.[event]||Dialogue.saltvik.npcs[npcId()]?.[event]):null)||REACTIONS[npcId()]?.[event];
+ if(!line){if(farm)state.reaction=null;return;}
  const id=npcId(),variant=Dialogue.flavorUnit(flavorSeed()+'|reaction|'+event);
  // Edmund sometimes simply keeps playing instead of narrating his own lead
  // or a hot-dice continuation. Never suppress a bust, reply or settlement.
@@ -453,15 +458,23 @@ function speechDuration(event,line,id){
  // only once the second line has appeared.
  return duration+(second?PARROT_DELAY:0);
 }
-function urgentSpeech(event){
- return [
-  'aiReply',
-  'playerWin',
-  'aiWin',
-  'rodUse',
-  'libraPlayer',
-  'libraSuppress'
- ].includes(event);
+function speechPriority(event){
+ if(['playerWin','aiWin'].includes(event))return 5;
+
+ if([
+  'aiReply','aiReplyRoll','aiReplyReroll','aiReplyBust',
+  'rodUse','libraPlayer','libraSuppress','badge'
+ ].includes(event))return 4;
+
+ if([
+  'aiBust','playerBust',
+  'aiBig','playerBig',
+  'aiHot','playerHot'
+ ].includes(event))return 3;
+
+ if(event==='chatter')return 1;
+
+ return 2;
 }
 function terminalSpeech(event){return event==='playerWin'||event==='aiWin';}
 let speechOwner=null,speechTimer=null,speechTicket=0;
@@ -488,16 +501,32 @@ function ensureSpeech(){
  state.speech={
   active:validSpeech(old?.active,id)?old.active:null,
   pending:null,
-  seen:typeof old?.seen==='string'?old.seen:null
+  seen:typeof old?.seen==='string'?old.seen:null,
+  handled:typeof old?.handled==='string'
+   ?old.handled
+   :typeof old?.seen==='string'?old.seen:null
  };
 
  return true;
 }
-function showSpeech(entry){
+function showSpeech(entry,recordChatter=true){
  stopSpeechTimer();
  const owner=state,panel=$('matchReaction');
  owner.speech.active=entry;
  if(!entry){hideSpeech();return;}
+
+ owner.speech.seen=entry.key;
+
+ if(recordChatter&&
+    entry.event==='chatter'&&
+    Number.isInteger(entry.chatterIndex)&&
+    Number.isInteger(entry.chatterTurn)){
+  owner.chatterUsed=owner.chatterUsed.filter(
+   index=>index!==entry.chatterIndex
+  );
+  owner.chatterUsed.push(entry.chatterIndex);
+  owner.lastChatterTurn=entry.chatterTurn;
+ }
  panel.hidden=false;panel.setAttribute('data-event',entry.event);panel.setAttribute('data-mood',entry.mood||'neutral');
  $('reactionLine').textContent='“'+entry.line+'”';companion(entry.id,entry.line,entry.key,'reactionParrot');
  // Restart the brief entrance animation on each new line, not every redraw.
@@ -509,12 +538,16 @@ function showSpeech(entry){
   panel.setAttribute('data-visible','false');
   speechTimer=window.setTimeout(()=>{
    if(state!==owner||speechTicket!==ticket||!inMatchView)return;
+   const next=owner.speech.pending;
    owner.speech.pending=null;
-   showSpeech(null);
+   if(next&&next.id==='traube'&&farmReplyTurn()&&
+      ['rolling','ai-choice'].includes(owner.phase))showSpeech(next);
+   else showSpeech(null);
    save();
   },SPEECH_FADE);
  },speechDuration(entry.event,entry.line,entry.id));
 }
+
 function renderSpeech(){
  if(!inMatchView||state.phase==='lobby'){
   resetReactionSpeech();
@@ -526,46 +559,96 @@ function renderSpeech(){
  const reaction=state.reaction;
  const id=npcId();
 
+ // 이미 출력했던 대사를 복원하되
+ // 잡담 이력은 다시 갱신하지 않는다.
  if(fresh&&speech.active){
-  showSpeech(speech.active);
+  showSpeech(speech.active,false);
  }
 
  if(!reaction?.line)return;
 
- const key=flavorSeed()+'|'+reaction.event+'|'+reaction.line;
+ const key=
+  flavorSeed()+'|'+
+  reaction.event+'|'+
+  reaction.line;
 
- if(speech.seen===key)return;
+ // 이미 출력했거나 처리한 대사는 무시한다.
+ if(
+  speech.seen===key||
+  speech.handled===key||
+  speech.pending?.key===key
+ ){
+  return;
+ }
 
- speech.seen=key;
- speech.pending=null;
+ // 출력 여부와 관계없이 처리된 대사로 기록한다.
+ speech.handled=key;
 
  const entry={
   key,
   id,
   event:reaction.event,
   line:reaction.line,
-  mood:reaction.mood
+  mood:reaction.mood,
+  chatterIndex:reaction.chatterIndex,
+  chatterTurn:reaction.chatterTurn
  };
 
- // 경기 종료 대사는 다른 반응으로 덮어쓰지 않는다.
- if(speech.active&&terminalSpeech(speech.active.event)){
-  if(terminalSpeech(entry.event)){
-   showSpeech(entry);
-  }
-  return;
- }
+ const active=speech.active;
 
- // 중요한 대사는 즉시 출력한다.
- if(urgentSpeech(entry.event)){
+ // 말풍선이 없다면 즉시 출력한다.
+ if(!active){
+  speech.pending=null;
   showSpeech(entry);
   return;
  }
 
- // 이미 대사가 출력 중이면 일반 반응은 생략한다.
- if(speech.active)return;
+ // 경기 종료 대사는 유지한다.
+ if(terminalSpeech(active.event))return;
 
- showSpeech(entry);
+ // 경기 종료 및 더 높은 우선순위의 반응은
+ // 즉시 출력한다.
+ if(
+  terminalSpeech(entry.event)||
+  speechPriority(entry.event)>
+   speechPriority(active.event)
+ ){
+  speech.pending=null;
+  showSpeech(entry);
+  return;
+ }
+
+ // 트라우베의 특수 응수 대사를 예약한다.
+ if(
+  id==='traube'&&
+  ['aiReplyRoll','aiReplyReroll'].includes(
+   entry.event
+  )&&
+  ['aiReply','aiReplyRoll','aiReplyReroll'].includes(
+   active.event
+  )
+ ){
+  speech.pending=entry;
+  return;
+ }
+
+ // 동일 우선순위의 주요 경기 반응은
+ // 최신 경기 상황을 반영한다.
+ if(
+  speechPriority(entry.event)>=3&&
+  speechPriority(entry.event)===
+   speechPriority(active.event)
+ ){
+  speech.pending=null;
+  showSpeech(entry);
+  return;
+ }
+
+ // 나머지 대사는 생략한다.
+ // handled에 기록되어 있으므로
+ // 말풍선이 사라진 뒤에도 재출력되지 않는다.
 }
+
 
 function renderReaction(){
  const portrait=$('matchPortrait'),reaction=state.reaction;
@@ -927,6 +1010,9 @@ function startMatch(){
  chatterVersion:CHATTER_VERSIONS[id]??0
 };
 
+ // Opening speech (presentation only).
+ if(World.AURELIUSKLOSTER_NPCS?.[id])react('matchStart');
+
  // Badge suppression
  for(const side of ['player','ai']){
   if(badgeSuppressed(side)){
@@ -983,6 +1069,7 @@ function startMatch(){
 }
 
 function beginSide(side){
+ state.farmReplyRolls=0;
  state.bigReactionPoints=0;  
  state.reaction=null;state.side=side;state.phase=side==='player'?'ready':'ai-ready';state.points=0;state.held=[];state.dice=[];state.selection=new Set();
  if(side==='player'){state.round++;notice(state.overtime?'아직 승부가 나지 않았다.':'내 차례.');}
@@ -1013,7 +1100,21 @@ function commitSelection(){
 async function roll(types,only=null,gather=null){
  if(only!==null&&!Array.isArray(only))only=[only];
  if(only===null&&state.armed[state.side]==='abundance'){types=[...types,'bone'];state.armed[state.side]=null;}
- const match=state.match;if(!state.reaction?.event.endsWith('Hot')&&state.reaction?.event!=='aiReply')state.reaction=null;maybeSmallTalk();state.phase='rolling';state.rollCount=only===null?types.length:state.dice.length;state.selection.clear();
+ const match=state.match;
+ if(!state.reaction?.event.endsWith('Hot')&&state.reaction?.event!=='aiReply')state.reaction=null;
+ 
+ if(state.side==='ai'&&World.AURELIUSKLOSTER_NPCS?.[npcId()]){
+  if(npcId()==='traube'&&farmReplyTurn()){
+   const first=!state.farmReplyRolls;
+   state.farmReplyRolls=(state.farmReplyRolls||0)+1;
+   if(!state.reaction?.event.endsWith('Hot'))
+    react(first?'aiReplyRoll':'aiReplyReroll');
+  }else if((state.points>0||only!==null)&&!state.reaction?.event.endsWith('Hot')){
+   react('aiReroll');
+  }
+ }
+ if(!state.reaction)maybeSmallTalk(); 
+ state.phase='rolling';state.rollCount=only===null?types.length:state.dice.length;state.selection.clear();
  // Persist the outcome before any pickup or shaking animation.
  state.pendingDice=only===null?diceFor(types):state.dice.map((d,i)=>only.includes(i)?{...d,value:rollValue(d.type),rot:Math.round((Math.random()-.5)*24)}:d);
  const onTable=gather??state.dice,collectCount=only===null?onTable.length:only.length;
@@ -1086,7 +1187,7 @@ function resolveRoll(){
  if(FarkleRules.passiveCombinations(passiveBadge).length&&choices[0].score>scoring(choices[0].indexes.map(i=>state.dice[i].value))){log(TOKENS[passiveBadge].name+' · 추가 족보','good');}
  if(state.armed[side]==='courage'){state.points+=300;state.armed[side]=null;log('용기의 인장 · +300점','good');}
 
- if(!['aiReply','chatter','badge','rodUse'].includes(state.reaction?.event)){
+ if(!['aiReply','aiReplyRoll','aiReplyReroll','aiReroll','chatter','badge','rodUse'].includes(state.reaction?.event)){
   state.reaction=null;
  }
 
@@ -1164,6 +1265,7 @@ function bank(){
   react(side+'Lead');
  }else if(!state.reaction?.event.endsWith('Hot')){
   state.reaction=null;
+  if(side==='ai'&&World.AURELIUSKLOSTER_NPCS?.[npcId()])react('aiBank');
  }
  state.points=0;state.selection.clear();state.phase='banked';
  notice((side==='player'?'나':rivalName())+' · '+score+'점 확정','good');log((side==='player'?'나':rivalName())+' · '+score+'점 확정','good');redraw();

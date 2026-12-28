@@ -183,11 +183,7 @@ test('unique prize lines match actual badge owners and Bart representative line 
 
 test('all implemented NPCs accept wagers in their own voice, independent of the region and gameplay RNG',()=>{
  const w=W.fresh(),cashReplies=new Set(),diceReplies=new Set(),badgeReplies=new Set();
- const pendingDialogue=new Set([
-  'otto','fritz','traube','kunz','thomas'
- ]);
- const implemented=Object.entries(W.ALL_NPCS)
-  .filter(([id])=>!pendingDialogue.has(id));
+ const implemented=Object.entries(W.ALL_NPCS);
  const oldRandom=Math.random;Math.random=()=>{throw Error('Wager dialogue must not consume the gameplay RNG');};
  try{
   for(const [id,n] of implemented){
@@ -1588,5 +1584,546 @@ test('Valcaron dialogue simulation across realistic match lengths',()=>{
 
  }finally{
   Math.random=oldRandom;
+ }
+});
+
+// Aureliuskloster dialogue regression tests
+const AURELIUS_DIALOGUE_CASES={
+ "otto": {
+  "first": "농장에 손님이라니. 포도주 한잔하겠나?",
+  "familiar": "오, 또 왔군. 편하게 앉게나.",
+  "away": "오랜만이군. 그동안 어디를 다녀왔나?",
+  "won": "지난번엔 내가 좀 땄었지? 허허.",
+  "lost": "지난번에 자네한테 얼마를 잃었더라?",
+  "drink": "고맙네. 술통 옆에 살면서도 얻어 마시는 술이 좋더군.",
+  "reunion": "또 한 판 하려고 왔나? 나는 좋지.",
+  "wagers": {
+   "practice": "돈을 걸지 않아도 재미는 있지.",
+   "cash": "그 정도면 적당하겠군.",
+   "high": "제법 많이 거는군. 뭐, 좋네.",
+   "dice": "주사위가 탐나는 모양이군?",
+   "dice-all": "전부 말인가? 허허, 빈손으로 돌아갈 수도 있겠군.",
+   "badge": "그래, 한번 걸어보지.",
+   "takeback": "그 물건이 그리 마음에 들었나?"
+  },
+  "reactions": {
+   "matchStart": "자, 어디 한번 굴려볼까.",
+   "aiReroll": "한 번쯤 더 굴려도 되겠지.",
+   "aiBank": "이 정도면 됐네.",
+   "aiBig": "허허, 오늘은 주사위 농사가 잘되는군.",
+   "aiHot": "어라, 전부 썼군.",
+   "aiBust": "이런, 욕심을 좀 부렸나 보군.",
+   "playerBig": "자네는 주사위를 참 잘 굴리는군.",
+   "aiLead": "어느새 내가 앞서고 있군.",
+   "aiReply": "마지막이라니, 한번 잘 굴려봐야겠군.",
+   "aiWin": "허허, 오늘 술값은 벌었군.",
+   "playerWin": "자네가 가져가게. 다음에 따면 되지."
+  },
+  "talk": [
+   "급한 일인가? 아니면 앉아서 이야기하지.",
+   "일도 끝났고 술도 있으니, 더 바랄 게 있나?",
+   "아침에 일어나서 해가 질 때까지 일하면 하루가 참 짧아.",
+   "나이가 드니 앉아 있는 게 점점 좋아지는군.",
+   "낮잠은 짧게 자는 것보다 길게 자는 게 좋더군.",
+   "별일 없이 하루를 보내는 것도 좋은 일이지.",
+   "장부를 보고 있으면 어찌나 잠이 오는지.",
+   "포도는 잘 익고, 일꾼들은 건강하고. 별일 없지.",
+   "우리 농장에선 다들 알아서 잘 일한다네.",
+   "원래 술을 보관하는 곳인데, 다들 여기서 마시더군.",
+   "마지막으로 나가는 사람이 불을 끄면 된다네.",
+   "못 쓰는 포도는 프리츠와 트라우베가 나서서 처리해 준다네. 매우 좋은 친구들이야.",
+   "프리츠는 포도송이만 봐도 어느 밭에서 자란 건지 안다더군.",
+   "트라우베는 술을 만드는 양만큼 마시는 것 같아.",
+   "쿤츠 녀석은 먹는 만큼 일을 하니 다행이지.",
+   "토마스 양반은 기도를 하고, 나는 장부를 쓰지. 저녁엔 둘 다 술을 마시고.",
+   "남쪽에 도적단이 자리 잡았다고 하더군. 자네도 조심하게.",
+   "기도는 수도사 양반들이 잘하니까.",
+   "수도원에서 일한다고 다들 신앙심이 깊은 건 아니야. 나만 봐도 그렇지.",
+   "왕도에서도 우리 농장의 포도주를 마신다더군. 정작 나는 왕도에 가본 적도 없는데 말이야.",
+   "발카론 사람들은 그림을 그리면서도 포도주를 마신다더군.",
+   "술통 옆에서 술을 마시니 얼마나 편한가.",
+   {
+    "text": "신께서도 하루 일과가 끝나면 쉬시지 않겠나?",
+    "rare": 0.1
+   },
+   {
+    "text": "수도원에서 버리는 포도의 양이 줄었다고 칭찬하더군. 내가 한 일은 없는데 말이야.",
+    "rare": 0.1
+   },
+   {
+    "text": "젊었을 때는 돈을 많이 벌면 좋겠다고 생각했지. 지금은 의자가 편하면 좋겠어.",
+    "rare": 0.1
+   }
+  ],
+  "gap": 3,
+  "maxSilence": 7
+ },
+ "fritz": {
+  "first": "포도를 사러 왔나? 아니면 주사위를 굴리러 왔나?",
+  "familiar": "오, 자네군. 마침 일이 끝났네.",
+  "away": "그동안 포도가 제법 익었네. 자네는 어디를 다녀왔나?",
+  "won": "지난번엔 자네 덕분에 술을 좀 마셨지.",
+  "lost": "지난번에 가져간 내 돈은 잘 쓰고 있나?",
+  "drink": "허허, 얻어 마시는 술이 제일 맛있지.",
+  "reunion": "아직 주머니에 돈이 좀 남았나 보군?",
+  "wagers": {
+   "practice": "뭐, 손을 풀어보는 것도 좋겠지.",
+   "cash": "좋아. 적당한 판돈이군.",
+   "high": "오늘은 수확을 좀 기대해 봐도 되겠군.",
+   "dice": "허허, 보는 눈이 있군.",
+   "dice-all": "전부 걸자고? 통이 큰 친구로군.",
+   "badge": "탐이 난다면 직접 따보게.",
+   "takeback": "그럼 다시 자네 것이 될 수도 있겠군."
+  },
+  "reactions": {
+   "matchStart": "자, 오늘은 얼마나 거둘 수 있을까.",
+   "aiReroll": "조금만 더 거둬볼까.",
+   "aiBank": "딸 수 있을 때 따두는 게 좋지.",
+   "aiBig": "허허, 아주 실하게 열렸군!",
+   "aiHot": "빈 가지에 포도가 또 열리는군!",
+   "aiBust": "이런, 잘 익은 것까지 떨어뜨렸군.",
+   "playerBig": "남의 밭에 포도가 더 잘 열리는군.",
+   "aiLead": "어느새 자네보다 많이 거뒀군.",
+   "aiReply": "아직 빈손으로 돌아갈 때는 아니지.",
+   "aiWin": "허허, 오늘은 부수입이 좀 생겼군.",
+   "playerWin": "흉년이 드는 날도 있는 법이지."
+  },
+  "talk": [
+   "비가 올 때는 쉬고, 해가 뜨면 일하는 거지.",
+   "돈이 생기면 술을 마시고, 술이 생기면 친구를 부르지.",
+   "하루 종일 일만 하면 저녁이 아깝지 않나?",
+   "뭐든 버리기 전에 한 번쯤 더 생각해 보는 편이네.",
+   "젊을 때는 일을 끝내고도 힘이 남았는데, 요즘은 술 마실 힘만 남더군.",
+   "포도는 사람보다 정직하지. 잘 돌봐주면 잘 자라거든.",
+   "포도가 좀 못생겼다고 맛까지 없는 건 아니야.",
+   "포도밭에선 모자 없이 하루도 버티기 힘들다네.",
+   "가지를 잘라주는 것도 포도를 키우는 일이야.",
+   "새들은 어찌나 잘 익은 포도만 골라 먹는지.",
+   "포도 한 알을 먹어보면 수확할 때가 됐는지 알 수 있지.",
+   "못 쓰는 포도라고? 허허, 세상에 못 쓰는 포도가 어디 있나.",
+   "트라우베와는 서로 부족한 것을 채워주는 사이지.",
+   "수도원에서는 포도의 모양도 꽤 중요하게 생각하더군. 우리야 고마운 일이지.",
+   "오토가 얼마 전에 우리더러 고생이 많다고 하더군. 허허허.",
+   "이 술은 수도원에 납품하는 물건이 아닐세. 그 정도만 알아두게.",
+   "술을 만드는 데 꼭 예쁘게 생긴 포도가 필요한 건 아니거든.",
+   "오토는 좋은 사람이야. 참 좋은 사람이지. 허허.",
+   "트라우베 녀석은 술맛을 본다는 핑계로 너무 많이 마셔.",
+   "토마스 수사님은 포도주를 드실 때도 참 경건하시더군.",
+   "쿤츠 녀석도 제법 일손이 됐어. 아직 애송이지만.",
+   "쿤츠가 자꾸 우리 둘이 무슨 일을 하느냐고 묻더군. 어린 녀석이 궁금한 것도 많지.",
+   "그 녀석한테는 포도 재배만 가르쳐도 벅차다네.",
+   "발카론에 가면 포도주 한 병으로 그림 한 장을 얻을 수도 있다더군.",
+   "왕도에선 우리 포도주를 얼마에 팔고 있을지 궁금하군.",
+   "남쪽에 사는 녀석들도 술은 참 잘 마신다더군.",
+   {
+    "text": "토마스 수사님께서 버려지는 포도가 줄어든 건 신의 은총이라고 하시더군. 허허, 그럼 그렇고말고.",
+    "rare": 0.1
+   },
+   {
+    "text": "쿤츠 녀석이 자기도 끼워달라기에 트라우베와 한참을 웃었지.",
+    "rare": 0.1
+   },
+   {
+    "text": "처음엔 버리기 아까워서 시작한 일이었는데 말이야. 허허.",
+    "rare": 0.1
+   },
+   {
+    "text": "오토에게 술을 한 병 선물했더니 어디서 구했느냐고 묻더군. 좋은 친구에게서 얻었다고 했지.",
+    "rare": 0.1
+   },
+   {
+    "text": "포도나무는 해마다 늙어가는데 열리는 포도는 언제나 젊단 말이지.",
+    "rare": 0.1
+   }
+  ],
+  "shop": {
+   "greeting": [
+    "뭐 필요한 물건이라도 있나?",
+    "어서 오게. 쓸 만한 것들이 좀 있지."
+   ],
+   "browse": [
+    "천천히 보게. 어디 도망가는 물건도 아니니.",
+    "잘 찾아보면 마음에 드는 게 있을 걸세."
+   ],
+   "purchase": [
+    "좋은 물건을 골랐군.",
+    "허허, 나도 오늘 술값은 벌었네.",
+    "잘 쓰게나. 아껴 쓰면 오래 쓸 수 있을 걸세."
+   ],
+   "sell": "어디 보자. 이 정도면 쓸 데가 있겠군."
+  },
+  "gap": 3,
+  "maxSilence": 7
+ },
+ "traube": {
+  "first": "처음 보는 얼굴이군! 술은 좋아하나?",
+  "familiar": "오오, 자네 왔군!",
+  "away": "허허허! 자네 몫의 술까지 내가 마셔버렸네!",
+  "won": "지난번엔 주사위가 기가 막히게 잘 나오더군!",
+  "lost": "지난번에 내가 마지막에 굴리지만 않았어도 말이지!",
+  "drink": "오오! 자네는 참 좋은 사람이군!",
+  "reunion": "또 굴려볼 텐가? 좋지, 좋아!",
+  "wagers": {
+   "practice": "돈이 없어도 주사위는 굴릴 수 있지!",
+   "cash": "좋네! 어디 한번 해보자고!",
+   "high": "이야, 오늘은 손에 땀이 좀 나겠군!",
+   "dice": "허허! 이 녀석들을 탐내는군?",
+   "dice-all": "전부?! 허허허! 좋네!",
+   "badge": "그래, 그것도 재미있겠군!",
+   "takeback": "아하! 자네가 그걸 찾으러 왔군!"
+  },
+  "reactions": {
+   "matchStart": "자아! 오늘도 신나게 굴려보자고!",
+   "aiReroll": "에이, 한 번 더 굴려보지 뭐!",
+   "aiBank": "으음, 더 굴리고 싶은데 말이지.",
+   "aiBig": "봤나? 자네도 봤지?!",
+   "aiHot": "푸하하하! 또 굴릴 수 있군!",
+   "aiBust": "으아아! 그냥 멈출 걸 그랬군!",
+   "playerBig": "아니, 그게 그렇게 나온다고?!",
+   "aiLead": "오오! 내가 앞섰어!",
+   "aiReply": "제발...!!",
+   "aiWin": "푸하하하! 오늘은 내가 술을 사지!",
+   "playerWin": "으으... 술이나 한잔해야겠군.",
+   "aiReplyRoll": [
+    "한 번만! 딱 한 번만!",
+    "신이시여! 이번 한 번만!",
+    "으으으...!",
+    "제발, 제발, 제발!"
+   ],
+   "aiReplyReroll": "조금만 더! 조금만 더 나오면 돼!",
+   "aiReplyBust": "아아아아아!!"
+  },
+  "talk": [
+   "술을 만드는 것도 좋지만 역시 마시는 게 더 좋지!",
+   "내가 이렇게 말랐어도 먹는 양은 프리츠 못지않다네!",
+   "저녁마다 술을 마시고 주사위를 굴리니 하루가 즐거워.",
+   "아침에 일어나면 오늘은 술을 조금만 마셔야겠다고 생각하지.",
+   "어제는 프리츠와 누가 먼저 집에 가자고 하나 기다리다가 새벽이 됐다네.",
+   "웃다 보면 배가 고파지고, 배가 고프면 또 술이 생각나지!",
+   "술맛을 보지 않고 어떻게 술을 만들겠나?",
+   "포도주가 맛있다고? 허허허! 한잔 더 하게!",
+   "이 앞치마는 빨아도 소용이 없어. 내일이면 또 이렇게 될 테니.",
+   "술통마다 맛이 조금씩 다르지. 그래서 전부 맛을 봐야 한다네.",
+   "술을 만드는 데는 기다리는 시간이 제법 길어. 그동안 다른 술을 마시면 되지!",
+   "프리츠가 좋은 포도를 가져오면 나도 기분이 좋아진다네.",
+   "프리츠가 포도를 가져오면 내가 술로 만들어주지. 얼마나 좋은 친구인가!",
+   "버릴 포도라니! 포도가 들으면 섭섭해하겠군.",
+   "오토가 우리더러 참 성실하다고 하더군. 푸하하하!",
+   "이건 수도원에서 만든 술이 아니야. 우리가 만든 술이지!",
+   "못생긴 포도로 만든 술이라고 맛까지 못생기진 않더군!",
+   "프리츠는 술을 팔아야 돈이 된다고 하더군. 나도 그건 알아!",
+   "프리츠는 주사위를 굴릴 때도 어찌나 이것저것 따지는지.",
+   "오토가 관리인이라서 얼마나 다행인지 몰라. 허허허!",
+   "토마스 수사님께서는 내가 만든 포도주를 참 좋아하신다네!",
+   "쿤츠도 이제 술맛을 좀 알더군. 그래 봐야 애송이지만!",
+   "쿤츠 녀석을 끼워주자고? 허허허! 자네도 농담을 잘하는군.",
+   "그 녀석은 포도주 한 병을 맡기면 빈 병만 가져올 걸세.",
+   "왕도에 사는 귀족들도 내가 만든 술을 마신다니, 참 신기하지 않나?",
+   "남쪽 녀석들은 술맛에 대해 불평하는 법이 없더군.",
+   {
+    "text": "오토가 우리를 칭찬하는데 웃음을 참느라 얼마나 고생했는지 몰라!",
+    "rare": 0.1
+   },
+   {
+    "text": "토마스 수사님께서 술을 만드는 것도 신을 섬기는 일이라고 하시더군. 프리츠에게도 꼭 전해줬지!",
+    "rare": 0.1
+   },
+   {
+    "text": "쿤츠 녀석이 우리도 젊었을 때가 있지 않았느냐고 하더군. 우리가 그 녀석 나이였을 때도 그 녀석보다는 어른스러웠지!",
+    "rare": 0.1
+   },
+   {
+    "text": "프리츠가 술을 얼마나 팔았느냐고 묻기에 얼마나 마셨는지는 안다고 대답했지. 푸하하하!",
+    "rare": 0.1
+   },
+   {
+    "text": "늙어서도 프리츠와 술을 만들고 주사위를 굴릴 수 있으면 좋겠군.",
+    "rare": 0.1
+   }
+  ],
+  "gap": 2,
+  "maxSilence": 6
+ },
+ "kunz": {
+  "first": "안녕하세요! 저는 쿤츠예요. 애송이는 이름이 아니고요!",
+  "familiar": "오셨어요? 오늘도 주사위 굴리실래요?",
+  "away": "우와, 오랜만이에요! 어디 다녀오셨어요?",
+  "won": "지난번에 제가 이긴 거 기억하시죠?",
+  "lost": "어제도 혼자 주사위 굴리는 연습을 했어요!",
+  "drink": "저한테요? 감사합니다!",
+  "reunion": "한 판 더 해요! 아직 힘이 남았어요!",
+  "wagers": {
+   "practice": "좋아요! 연습은 많이 할수록 좋으니까요.",
+   "cash": "좋아요! 이기면 맛있는 걸 사 먹어야지.",
+   "high": "이만큼이나요? 좋아요!",
+   "dice": "그 주사위는 저도 한번 써보고 싶었어요!",
+   "dice-all": "전부 다요? 지면 아저씨들한테 혼나겠는데...",
+   "badge": "좋아요! 저도 징표를 더 모으고 싶어요.",
+   "takeback": "아, 그거요? 아직 잘 가지고 있어요!"
+  },
+  "reactions": {
+   "matchStart": "자, 갑니다!",
+   "aiReroll": "아직 주사위가 남았잖아요!",
+   "aiBank": "이 정도면 잘 나온 거겠죠?",
+   "aiBig": "우와! 이거 몇 점이에요?!",
+   "aiHot": "어? 전부 다시 굴려도 되는 거죠?!",
+   "aiBust": "어? 이게 아닌데.",
+   "playerBig": "저도 그렇게 굴리고 싶어요!",
+   "aiLead": "제가 앞섰어요! 이제 제가 앞선 거죠?",
+   "aiReply": "아직 안 끝났어요!",
+   "aiWin": "이겼다! 오늘은 저녁을 두 번 먹어야지!",
+   "playerWin": "졌네요. 그래도 저녁은 먹어야죠!"
+  },
+  "talk": [
+   "아침을 먹었는데 벌써 점심이 기다려져요.",
+   "일하는 건 힘들지 않아요. 배고픈 게 힘들지.",
+   "저는 이제 어른이니까 술도 마음껏 마실 수 있어요!",
+   "작년에 입던 옷이 또 작아졌어요.",
+   "빵은 갓 구웠을 때 먹는 게 제일 맛있어요.",
+   "낮잠을 자고 일어나면 하루가 두 번 시작되는 것 같아요.",
+   "저도 수염을 기르고 싶은데 아직 잘 안 자라요.",
+   "포도 바구니 두 개 정도는 한꺼번에 들 수 있어요!",
+   "오토 아저씨는 제가 먹는 만큼 일을 한다고 하셨어요!",
+   "포도를 따다 보면 맛있어 보이는 게 자꾸 눈에 들어와요.",
+   "프리츠 아저씨는 포도알만 보고도 무슨 포도인지 알아맞히세요.",
+   "술통을 옮기는 건 제가 제일 잘해요!",
+   "포도를 밟아서 즙을 내는 일은 꽤 재미있어요.",
+   "프리츠 아저씨랑 트라우베 아저씨는 둘이서 뭘 그렇게 재미있게 하는 걸까요?",
+   "저도 이제 스무 살인데 말이죠.",
+   "아저씨들은 대체 몇 살부터 어른인 거예요?",
+   "저한테는 맨날 포도나 따라고 하세요.",
+   "두 아저씨는 제가 다가가면 하던 이야기를 멈추세요.",
+   "트라우베 아저씨는 저보다 훨씬 마르셨는데 술은 저보다 많이 드세요.",
+   "프리츠 아저씨가 생각 좀 하고 굴리라는데, 생각한다고 좋은 눈이 나오나요?",
+   "오토 아저씨는 제가 어렸을 때부터 지금이랑 똑같이 생기셨어요.",
+   "토마스 수사님은 식사 전에 기도를 하세요. 저는 빨리 끝났으면 좋겠어요.",
+   "수사님께서 저도 언젠가는 철이 들 거라고 하셨어요. 이미 들었는데.",
+   "오토 아저씨한테는 열쇠가 참 많아요. 전부 어디에 쓰는 건지 궁금해요.",
+   "왕도에 가면 빵집이 몇 개나 있을까요?",
+   "발카론에는 돌로 사람을 만드는 아저씨가 있다면서요?",
+   "남쪽에는 무서운 사람들이 산대요. 혼자 가지 말라고 하셨어요.",
+   "수도원에서는 밥을 얼마나 많이 주나요?",
+   {
+    "text": "프리츠 아저씨랑 트라우베 아저씨가 저도 나중에 나이가 들면 끼워주겠대요. 두 분도 그만큼 더 늙으실 텐데요.",
+    "rare": 0.1
+   },
+   {
+    "text": "어렸을 때는 프리츠 아저씨가 저를 번쩍 들어 올리셨어요. 이제는 제가 아저씨를 들어 올릴 수 있어요!",
+    "rare": 0.1
+   },
+   {
+    "text": "트라우베 아저씨가 술 한 병을 옮겨달라고 하셔서 맛을 조금 봤는데, 평소에 마시던 술이랑 맛이 달랐어요.",
+    "rare": 0.1
+   },
+   {
+    "text": "토마스 수사님께서 신은 모든 것을 알고 계신다고 하셨어요. 그럼 두 아저씨가 몰래 하는 일도 아시겠죠?",
+    "rare": 0.1
+   },
+   {
+    "text": "제가 나중에 늙으면 저도 어린 녀석들한테 애송이라고 불러야겠어요.",
+    "rare": 0.1
+   }
+  ],
+  "gap": 2,
+  "maxSilence": 6
+ },
+ "thomas": {
+  "first": "평안하십니까? 토마스 수사라고 합니다.",
+  "familiar": "오, 오늘도 뵙는군요. 반갑습니다.",
+  "away": "그동안 무탈하셨습니까?",
+  "won": "지난번에는 제게 운이 따랐지요. 허허.",
+  "lost": "지난번에는 참 즐거운 경기였습니다.",
+  "drink": "감사히 마시겠습니다. 신의 은총이 함께하시기를.",
+  "reunion": "아직 시간이 있으니 한 판 더 해도 좋겠군요.",
+  "wagers": {
+   "practice": "좋습니다. 돈을 걸지 않아도 즐거운 법이지요.",
+   "cash": "소소한 내기 정도야 괜찮겠지요.",
+   "high": "허허, 오늘은 조금 큰 내기가 되겠군요.",
+   "dice": "주사위의 새로운 주인을 정하는 것도 재미있겠군요.",
+   "dice-all": "전부 말입니까? 허허, 알겠습니다.",
+   "badge": "물건에 너무 큰 애착을 가져서는 안 되지요.",
+   "takeback": "마침 잘 보관해 두었습니다."
+  },
+  "reactions": {
+   "matchStart": "즐거운 경기가 되기를 바랍니다.",
+   "aiReroll": "조금만 더 굴려보도록 하지요.",
+   "aiBank": "이 정도면 충분히 감사할 만한 점수군요.",
+   "aiBig": "오오, 감사한 일이군요!",
+   "aiHot": "허허, 한 번 더 기회를 얻었군요.",
+   "aiBust": "아무래도 욕심을 조금 부렸나 봅니다.",
+   "playerBig": "참으로 훌륭한 결과입니다!",
+   "aiLead": "어느새 제가 앞서게 되었군요.",
+   "aiReply": "마지막까지 최선을 다해보지요.",
+   "aiWin": "좋은 경기였습니다. 자, 이제 포도주를 마시지요.",
+   "playerWin": "허허, 오늘은 제 기도가 부족했나 봅니다."
+  },
+  "talk": [
+   "신께서는 저희에게 포도와 주사위를 모두 주셨지요.",
+   "오늘 해야 할 기도는 모두 마쳤습니다. 이제 한잔해도 되겠지요.",
+   "좋은 포도주를 마실 때면 감사할 일이 하나 더 생기는 셈이지요.",
+   "모든 사람이 수도사가 될 필요는 없지요. 저희에게도 포도를 재배해 줄 사람이 필요하니까요.",
+   "기도하다가 저녁 식사 생각이 날 때도 있습니다. 저도 사람이니까요.",
+   "주사위의 눈까지 신께 맡겨서는 안 되겠지요.",
+   "술을 지나치게 마셔서는 안 됩니다. 허허, 이 잔까지만 마시도록 하지요.",
+   "맑은 날에는 맑아서 감사하고, 비가 오는 날에는 포도나무를 생각하며 감사하지요.",
+   "장부는 다 확인했습니다. 이제 주사위를 굴려볼까요?",
+   "수도원에서도 이곳의 포도주를 아주 좋아한답니다.",
+   "왕도에 보낼 포도주는 따로 보관하고 있지요.",
+   "농장을 방문하는 날에는 평소보다 걷는 시간이 길어집니다. 좋은 운동이지요.",
+   "포도가 익어가는 모습을 보고 있으면 시간이 참 빠르다는 생각이 듭니다.",
+   "요즘 버려지는 포도가 부쩍 줄었습니다. 참 감사한 일이지요.",
+   "오토 형제는 장부를 참 깔끔하게 정리하는 분이지요.",
+   "오토 형제와 이야기를 나누다 보면 어느새 저녁이 되어 있답니다.",
+   "오토 형제는 기도를 마칠 때까지 포도주를 따라놓고 기다려 주지요.",
+   "제가 농장에 오는 날이면 오토 형제가 잔을 하나 더 준비해 둔답니다.",
+   "프리츠 형제와 트라우베 형제는 참 부지런한 분들이지요.",
+   "프리츠 형제는 포도 한 송이도 허투루 버리지 않는 분입니다.",
+   "트라우베 형제가 만든 포도주는 언제 마셔도 훌륭하지요.",
+   "두 분은 제가 방문할 때마다 무척 즐거워하십니다. 저도 기분이 좋더군요.",
+   "프리츠 형제와 트라우베 형제에게서 배울 점이 참 많습니다.",
+   "쿤츠 형제는 볼 때마다 키가 더 자란 것 같군요.",
+   "쿤츠 형제가 식사 전에 기도를 마칠 때까지 기다리는 모습이 참 기특합니다.",
+   "허허, 쿤츠 형제도 언젠가는 철이 들겠지요.",
+   "쿤츠 형제에게 짐을 들어달라고 부탁했더니 제 몫까지 전부 들어주더군요.",
+   "발카론에는 재능 있는 예술가들이 많다고 들었습니다. 언젠가 그들의 작품을 보고 싶군요.",
+   "남쪽 길에는 좋지 않은 소문이 들려옵니다. 여행하실 때 부디 조심하십시오.",
+   {
+    "text": "수도원에 들르실 일이 있다면 저를 찾아주십시오.",
+    "requiresMonastery": true
+   },
+   {
+    "text": "프리츠 형제와 트라우베 형제가 버려지는 포도까지 손수 처리한다고 들었습니다. 두 분을 위해 기도를 드렸지요.",
+    "rare": 0.1
+   },
+   {
+    "text": "오토 형제에게 수도원에 한번 방문해 보라고 했더니 포도주는 이곳에도 충분하다고 하더군요. 허허.",
+    "rare": 0.1
+   },
+   {
+    "text": "쿤츠 형제가 수도원에서는 식사를 얼마나 많이 하느냐고 묻더군요. 수도사가 되고 싶은 모양입니다.",
+    "rare": 0.1
+   },
+   {
+    "text": "트라우베 형제는 주사위를 굴릴 때 저보다 더 간절하게 기도하더군요.",
+    "rare": 0.1
+   },
+   {
+    "text": "프리츠 형제가 포도 한 알도 버리지 않는 것이 신의 뜻이라 하더군요. 참으로 기특한 말씀이지요.",
+    "rare": 0.1
+   },
+   {
+    "text": "수도원에서도 주사위를 굴리곤 합니다. 저보다 훨씬 잘 굴리는 형제도 있답니다.",
+    "rare": 0.1
+   },
+   {
+    "text": "이곳에 처음 왔을 때에는 쿤츠 형제가 제 수도복 자락을 붙잡고 따라다녔지요. 이제는 저보다 훨씬 커졌습니다.",
+    "rare": 0.1
+   },
+   {
+    "text": "이곳의 형제님들은 한밤중에도 일을 쉬지 않더군요.",
+    "rare": 0.1
+   }
+  ],
+  "gap": 3,
+  "maxSilence": 8
+ }
+};
+test('Aureliuskloster greetings and all wager dialogue follow the approved NPC script',()=>{
+ for(const [id,c] of Object.entries(AURELIUS_DIALOGUE_CASES)){
+  const w={region:'aureliuskloster',day:10,memories:{}};
+  assert.equal(D.greeting(w,id,player,offers),c.first);
+  const m=W.memoryFor(w,id);
+  w.memories[id]={...m,lastMeeting:{day:9,region:w.region,outcome:'declined'}};
+  assert.equal(D.greeting(w,id,player,offers),c.familiar);
+  w.memories[id].lastMeeting.day=5;
+  assert.equal(D.greeting(w,id,player,offers),c.away);
+  w.memories[id].lastMeeting.day=9;
+  w.memories[id].lastMatch={day:9,winner:'ai'};
+  assert.equal(D.greeting(w,id,player,offers),c.won);
+  w.memories[id].lastMatch.winner='player';
+  assert.equal(D.greeting(w,id,player,offers),c.lost);
+  w.memories[id].lastMatch.day=10;
+  assert.equal(D.greeting(w,id,player,offers),c.reunion);
+  w.encounter={npcId:id,drink:'wine'};
+  assert.equal(D.greeting(w,id,player,offers),c.drink);
+  for(const [mode,stake,key] of [['cash',0,'practice'],['cash',5,'cash'],['cash',W.AURELIUSKLOSTER_NPCS[id].max,'high'],['dice',0,'dice'],['dice-all',0,'dice-all'],['badge',0,'badge']]){
+   const offer={mode,stake};
+   assert.equal(D.wagerReply(w,id,player,offer,[offer]),c.wagers[key],id+' '+key);
+  }
+  w.memories[id].claims=[{kind:'dice',id:'farmer',count:1,day:10}];
+  assert.equal(D.wagerReply(w,id,player,offers[1],offers),c.wagers.takeback);
+ }
+});
+test('Aureliuskloster all match responses are deterministic and retain their authored text',()=>{
+ const old=Math.random;Math.random=()=>{throw Error('dialogue consumed gameplay RNG');};
+ try{
+  for(const [id,c] of Object.entries(AURELIUS_DIALOGUE_CASES)){
+   for(const [event,line] of Object.entries(c.reactions)){
+    if(Array.isArray(line)){
+     const seen=new Set(Array.from({length:200},(_,i)=>D.farmReaction(id,event,'seed|'+i)));
+     assert.deepEqual(seen,new Set(line));
+    }else assert.equal(D.farmReaction(id,event,'seed'),line);
+   }
+  }
+  assert.equal(D.farmReaction('gaston','aiReply'),null);
+ }finally{Math.random=old;}
+});
+test('Aureliuskloster chatter uses configured intervals, avoids rare repetition and gates the monastery invitation',()=>{
+ for(const [id,c] of Object.entries(AURELIUS_DIALOGUE_CASES)){
+  const spoken=simulateChatter(id,2000,{region:'aureliuskloster'});
+  assert.ok(spoken.length>100,id);
+  const rare=new Set(),seen=new Set();
+  for(let i=0;i<spoken.length;i++){
+   const s=spoken[i],entry=c.talk[s.index];
+   assert.equal(s.line,typeof entry==='string'?entry:entry.text);
+   if(entry.requiresMonastery&&!Object.values(W.REGIONS||{}).some(r=>r.name==='성 아우렐리우스 수도원'))assert.fail('premature monastery invitation');
+   if(entry.rare){assert.ok(!rare.has(s.index));rare.add(s.index);}
+   if(i){const gap=s.turn-spoken[i-1].turn;assert.ok(gap>=c.gap&&gap<=c.maxSilence,id+' gap');}
+   seen.add(s.index);
+  }
+  const locked=c.talk.filter(x=>x.requiresMonastery&&!Object.values(W.REGIONS||{}).some(r=>r.name==='성 아우렐리우스 수도원')).length;
+  assert.equal(seen.size,c.talk.length-locked,id+' dialogue coverage');
+  assert.equal(D.smallTalk(id,[],'x',{region:'bramfield'}),null);
+ }
+});
+test('Fritz uses shop dialogue, not the Bramfield merchant fallback',()=>{
+ const c=AURELIUS_DIALOGUE_CASES.fritz.shop;
+ const w=W.fresh(),p={...player,coins:1000,owned:{bone:6},deck:Array(6).fill('bone'),tokens:[],token:null,drinks:{}};
+ for(const dest of ['saltvik','haarsternort','valcaron','aureliuskloster']){
+  w.place='village';W.travel(w,p,()=>.5,null,dest);
+  while(w.journey)W.advanceJourney(w,p,()=>.5);
+ }
+ assert.equal(w.region,'aureliuskloster');
+ for(const kind of ['greeting','browse','purchase','sell']){
+  const expected=[c[kind]].flat();
+  const seen=new Set();
+  for(let day=1;day<=200;day++){
+   w.day=day;
+   const line=kind==='greeting'?D.shopGreeting(w,player):D.shopLine(w,kind);
+   assert.ok(expected.includes(line),kind+' '+line);
+   seen.add(line);
+  }
+  assert.deepEqual(seen,new Set(expected));
+ }
+});
+test('Aureliuskloster NPCs have all player reaction lines',()=>{
+ const ids=['otto','fritz','traube','kunz','thomas'];
+ const events=[
+  'playerBust',
+  'playerBig',
+  'playerHot',
+  'playerLead',
+  'playerWin'
+ ];
+
+ for(const id of ids){
+  for(const event of events){
+   const line=D.farmReaction(id,event);
+
+   assert.ok(
+    typeof line==='string'&&line.trim().length>0,
+    `${id}: missing ${event} dialogue`
+   );
+  }
  }
 });
