@@ -1713,10 +1713,51 @@ function openModal(type,data={}){
    tab.setAttribute('aria-pressed',String(collectionCategory===category));tabs.append(tab);
   }
   body.append(tabs);
+
   const items=div('inventory-grid');
-  if(collectionCategory==='dice'){for(let t of Object.keys(TYPES).filter(t=>profile.owned[t]))items.append(itemCard(t,false));}
-  else if(collectionCategory==='badge'){for(let id of new Set(profile.tokens))items.append(tokenCard(id,false));if(!profile.tokens.length)items.append(div('item-detail','보유한 징표 없음'));}
-  else{for(const [id,d] of Object.entries(World.DRINKS)){const count=World.drinkCount(profile,id);if(count){const c=div('item-card drink-bag-card');c.append(div('item-name',d.name),div('item-detail',count+'잔'));items.append(c);}}if(!items.children.length)items.append(div('item-detail','준비한 음료가 없다.'));}
+  if(collectionCategory==='dice'){
+   for(let t of Object.keys(TYPES).filter(t=>profile.owned[t])){
+    items.append(itemCard(t,false));
+   }
+  }
+  else if(collectionCategory==='badge'){
+   for(let id of new Set(profile.tokens)){
+    items.append(tokenCard(id,false));
+   }
+   if(!profile.tokens.length){
+    items.append(div('item-detail','보유한 징표 없음'));
+   }
+  }
+  else{
+   for(const [id,d] of Object.entries(World.DRINKS)){
+    const count=World.drinkCount(profile,id);
+    if(!count)continue;
+
+    const c=div('item-card drink-bag-card');
+
+    const art=document.createElement('img');
+    art.className='drink-bag-art';
+    art.src='assets/drinks/'+id+'.webp';
+    art.alt=d.name;
+    art.draggable=false;
+    art.onerror=()=>{art.hidden=true;};
+
+    c.append(
+     art,
+     div('item-name',d.name),
+     div('item-detail',count+'잔')
+    );
+
+    if(d.description){
+     c.append(div('drink-bag-description',d.description));
+    }
+
+    items.append(c);
+   }
+   if(!items.children.length){
+    items.append(div('item-detail','준비한 음료가 없다.'));
+   }
+  }
   body.append(items);paginateGrid(items,'collection-'+collectionCategory);
  }else if(type==='map'){renderMap(body);
  }else if(type==='journal'){renderJournal(body);
@@ -1839,21 +1880,49 @@ let shopBrowsing=false,shopReply='',tradeBrowsing=false,tradeReply='',tavernMenu
 function canTavernAction(){
  return !worldTransitionActive&&unlocked()&&!modalType&&world.place==='tavern'&&World.canSpend(world);
 }
+
 function drinkChoice(id,meta,action,disabled=false,selected=false){
  const drink=World.DRINKS[id],el=button('',action,disabled,'tavern-action drink-choice');
  el.setAttribute('data-drink',id);
  el.setAttribute('data-action',tavernMenu==='order'?'buy':'prepare');
  el.setAttribute('aria-label',drink.name+(tavernMenu==='order'?' 구매 · ':' 올려두기 · ')+meta);
  if(tavernMenu==='table')el.setAttribute('aria-pressed',String(selected));
- const name=div('drink-name',drink.name),detail=div('drink-meta',meta);
- el.append(name,detail);return el;
+
+ const art=document.createElement('img');
+ art.className='drink-art';
+ art.alt='';
+ art.src='assets/drinks/'+id+'.webp';
+ art.draggable=false;
+ art.onerror=()=>{art.hidden=true;};
+
+ const info=div('drink-info','');
+ const name=div('drink-name',drink.name);
+ const detail=div('drink-meta',meta);
+
+ info.append(name,detail);
+ el.append(art,info);
+ return el;
 }
+
 function renderTavernDrinks(show){
  if(!show)tavernMenu=null;
  const order=$('drinkMenuBtn'),table=$('tableDrinkBtn'),selected=world.tableDrink;
  order.hidden=!show||World.stopKind(world)==='camp';table.hidden=!show;order.disabled=order.hidden;table.disabled=!show;
- order.textContent='술 주문';
- table.textContent=selected?'술 올려두기 · '+World.DRINKS[selected].name:'술 올려두기';
+
+ order.textContent='술을 주문한다.';
+ table.textContent='술을 올려둔다.';
+
+ if(selected&&World.DRINKS[selected]){
+  const name=World.DRINKS[selected].name;
+  const last=name.charCodeAt(name.length-1);
+  const particle=(last-0xAC00)%28===0?'가':'이';
+
+  table.append(
+   div('prepared-drink-text',
+    '('+name+particle+' 올려져 있다.)')
+  );
+ }
+
  table.setAttribute('data-prepared',selected||'');
  order.setAttribute('aria-expanded',String(show&&tavernMenu==='order'));
  table.setAttribute('aria-expanded',String(show&&tavernMenu==='table'));
@@ -1968,7 +2037,7 @@ function renderWorld(animateArrival=false){
  $('workStatus').textContent='+'+region.workPay+'크렌';
  $('workBtn').title=World.workCount(world)>=World.WORK_LIMIT?'오늘의 일거리는 모두 끝났다.':'';
  const waiting=World.tavernWaitCandidates(world,profile).length>0||!!stop&&!world.tableDrink;
- $('meetBtn').textContent='시간을 보낸다';$('meetBtn').disabled=!World.canSpend(world)||!waiting;$('meetBtn').hidden=meeting||night;
+ $('meetBtn').textContent='시간을 보낸다.';$('meetBtn').disabled=!World.canSpend(world)||!waiting;$('meetBtn').hidden=meeting||night;
  renderTavernDrinks(place==='tavern'&&!meeting&&!night&&World.canSpend(world));
  $('tavernIntro').textContent=stop?(night?'여정을 이어갈 시간이다.':stop==='camp'?'모닥불 곁에 빈자리가 있다.':'여행자들의 이야기가 들려온다.'):!night&&!waiting&&!encounter?(world.tableDrink?'이 잔을 반길 손님이 보이지 않는다.':'새로운 손님은 보이지 않는다.'):(!night&&scene.slot===0&&world.region==='bramfield'&&!World.isPresent(world,'felix')&&World.memoryFor(world,'felix').meetings)?'펠릭스의 자리가 비어 있다.':(haar?(World.venueId(world,'tavern')==='big-tooth'?['창가로 아침 햇살이 들어온다.','상인들이 이야기를 나눈다.','벽에 걸린 거대한 이빨이 눈에 띈다.','등불이 하나둘 켜진다.','카타리나가 손님들을 맞는다.','모두가 자리를 떠난 모양이다.']:['하겐이 잔을 닦고 있다.','젖은 나무 냄새가 밴다.','부두에서 소란스러운 소리가 들린다.','노동자들이 하나둘 모여든다.','술잔이 부딪히는 소리가 들린다.','모두가 자리를 떠난 모양이다.']):world.region==='valcaron'?VALCARON_TAVERN_ATMOSPHERE:salt?Dialogue.saltvik.atmosphere.tavern:TAVERN_ATMOSPHERE)[scene.slot];
  $('tavernIntro').hidden=meeting;
@@ -1983,7 +2052,7 @@ function renderWorld(animateArrival=false){
  // The shop already has a return choice; keep the persistent return when browsing.
  if(place==='shop'&&(!shopBrowsing||!shopOpen)&&!meeting)$('returnHubBtn').hidden=true;
  $('restBtn').hidden=place!=='tavern';$('restBtn').disabled=!unlocked()||(!stop&&!World.canRest(world));
- $('restBtn').textContent=stop?'여정을 이어간다':'하룻밤 묵기';$('restBtn').setAttribute('aria-label',$('restBtn').textContent);
+ $('restBtn').textContent=stop?'여정을 이어간다':'하룻밤 묵는다.';$('restBtn').setAttribute('aria-label',$('restBtn').textContent);
  if(place==='tavern'&&night)worldMessage('');
 
  if(meeting){renderEncounter(encounter);if(animateArrival)revealArrival();}

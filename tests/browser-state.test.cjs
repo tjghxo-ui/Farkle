@@ -1144,8 +1144,9 @@ test('Bramfield Felix offers trading alongside a wager and purchases survive rel
 
 test('separate ordering and table placement consume a drink only when waiting; the choice survives refresh',()=>{
  let b=browser();b.run('goWorld("tavern")');
- assert.equal(b.els.get('meetBtn').textContent,'시간을 보낸다');
- assert.equal(b.els.get('drinkMenuBtn').textContent,'술 주문');assert.equal(b.els.get('tableDrinkBtn').textContent,'술 올려두기');
+assert.equal(b.els.get('meetBtn').textContent,'시간을 보낸다.');
+assert.equal(b.els.get('drinkMenuBtn').textContent,'술을 주문한다.');
+assert.equal(b.els.get('tableDrinkBtn').textContent,'술을 올려둔다.');
  assert.equal(b.els.get('drinkMenu').hidden,true);assert.equal(b.els.get('tableDrinkMenu').hidden,true);
  b.els.get('drinkMenuBtn').click();assert.equal(b.els.get('drinkMenu').hidden,false);
  const rows=b.els.get('drinkItems').children;
@@ -1158,7 +1159,7 @@ test('separate ordering and table placement consume a drink only when waiting; t
  const bag=b.els.get('tableDrinkItems').children;
  assert.equal(bag.length,1);assert.equal(bag[0].getAttribute('data-action'),'prepare');bag[0].click();
  assert.equal(b.run('world.tableDrink'),'beer');assert.equal(b.run('profile.drinks.beer'),1);assert.equal(b.run('world.slot'),0);
- assert.equal(b.els.get('tableDrinkMenu').hidden,true);assert.match(b.els.get('tableDrinkBtn').textContent,/맥주/);
+ assert.equal(b.els.get('tableDrinkMenu').hidden,true);assert.equal(b.els.get('tableDrinkBtn').textContent,'술을 올려둔다.');
  b=browser(b.storage);assert.equal(b.run('world.tableDrink'),'beer');assert.equal(b.run('profile.drinks.beer'),1);
  assert.equal(b.els.get('tableDrinkBtn').getAttribute('data-prepared'),'beer');
  assert.equal(b.run('spendTime(()=>.999)'),true);
@@ -1265,9 +1266,9 @@ test('main tavern choices share one button class and world action texts omit tim
  }
  assert.ok(!/손님을 기다리기|시간 1칸|다음 날 도착/.test(html));
  b.run('goWorld("tavern")');
- assert.equal(b.els.get('meetBtn').textContent,'시간을 보낸다');
- assert.equal(b.els.get('drinkMenuBtn').textContent,'술 주문');
- assert.equal(b.els.get('tableDrinkBtn').textContent,'술 올려두기');
+assert.equal(b.els.get('meetBtn').textContent,'시간을 보낸다.');
+assert.equal(b.els.get('drinkMenuBtn').textContent,'술을 주문한다.');
+assert.equal(b.els.get('tableDrinkBtn').textContent,'술을 올려둔다.');
 });
 
 test('viewport paging exposes items without changing inventory or replacing item handlers',()=>{
@@ -1581,7 +1582,11 @@ test('badge album stores ever-acquired badges after loss and bag lists only owne
  b.els.get('closeModal').click();b.els.get('collectionNav').click();b.run('collectionCategory="badge";openModal("collection")');
  assert.equal(b.els.get('modalBody').children[1].children.length,1);
  b.run('collectionCategory="drinks";openModal("collection")');const drink=b.els.get('modalBody').children[1].children[0];
- assert.equal(drink.children[0].textContent,'맥주');assert.equal(drink.children[1].textContent,'2잔');
+ 
+ assert.equal(drink.children[0].src,'assets/drinks/beer.webp');
+ assert.equal(drink.children[1].textContent,'맥주');
+ assert.equal(drink.children[2].textContent,'2잔');
+
 });
 
 test('v0.12.1 portrait framing leaves the early villages unchanged and applies closer camera settings to all seated NPCs',()=>{
