@@ -118,6 +118,44 @@ const AURELIUSKLOSTER_POLICIES={
   thomas: [[8,12],4,300]
 };
 
+const AURELIUSKLOSTER_PURCHASE={
+  otto:{
+    chance:.08,reserve:120,maxChanges:2,
+    initial:{bone:6},
+    initialBadge:'humility',
+    dice:['grapevine','monastery'],
+    badges:['humility','temperance']
+  },
+  fritz:{
+    chance:.15,reserve:100,maxChanges:3,
+    initial:{grapevine:2,bone:4},
+    initialBadge:'applause',
+    dice:['grapevine'],
+    badges:['applause']
+  },
+  traube:{
+    chance:.20,reserve:100,maxChanges:3,
+    initial:{barrel:3,bone:3},
+    initialBadge:'courage',
+    dice:['barrel','grapevine'],
+    badges:['courage','applause']
+  },
+  kunz:{
+    chance:.10,reserve:40,maxChanges:2,
+    initial:{bone:6},
+    initialBadge:null,
+    dice:['barrel','grapevine'],
+    badges:['humility']
+  },
+  thomas:{
+    chance:.05,reserve:80,maxChanges:1,
+    initial:{monastery:2,bone:4},
+    initialBadge:'temperance',
+    dice:['monastery'],
+    badges:['temperance','humility']
+  }
+};
+
 const AURELIUSKLOSTER_IDS=
   Object.keys(AURELIUSKLOSTER_POLICIES);
 
@@ -389,14 +427,17 @@ for(const [id,[earn,upkeep,comfort]]
 
 function canBuyValcaron(w,id,item,shop,reserve){
   const a=w.accounts[id];
-  const stock=w.stocks?.valcaron;
+  const farm=!!AURELIUSKLOSTER_PURCHASE[id];
+  const region=farm?'aureliuskloster':'valcaron';
+  const merchant=farm?'fritz':'eloise';
+  const stock=w.stocks?.[region];
   const product=shop[item];
 
-  if(!a||!w.accounts.eloise||!stock||!product){
+  if(!a||!w.accounts[merchant]||!stock||!product){
     return false;
   }
 
-  if(!(stock[item]>0))return false;
+  if(!(stock[item]>0)||product.drink)return false;
 
   if(product.badge){
     if(R.TOKENS[item]?.kind!=='general')return false;
@@ -405,7 +446,7 @@ function canBuyValcaron(w,id,item,shop,reserve){
     if(!R.TYPES[item]||item==='painter')return false;
   }
 
-  const price=id==='eloise'?0:product.price;
+  const price=id===merchant?0:product.price;
 
   return a.coins-price>=reserve;
 }
@@ -420,23 +461,29 @@ function buyValcaron(w,id,item,day,shop,reserve){
     return false;
   }
 
+  const farm=!!AURELIUSKLOSTER_PURCHASE[id];
+  const region=farm?'aureliuskloster':'valcaron';
+  const merchant=farm?'fritz':'eloise';
+
   return acquire(
     w,
     id,
     item,
     day,
-    id==='eloise'?'ownShop':'shop',
+    id===merchant?'ownShop':'shop',
     shop[item].price,
     shop,
-    'eloise',
-    w.stocks.valcaron
+    merchant,
+    w.stocks[region]
   );
 }
 
 
 function shopValcaronNpc(w,id,day,shop,rng){
   const a=w.accounts[id];
-  const policy=VALCARON_PURCHASE[id];
+  const policy=
+  VALCARON_PURCHASE[id]||
+  AURELIUSKLOSTER_PURCHASE[id];
 
   if(!a||!policy)return false;
 
@@ -522,7 +569,9 @@ function shopValcaronNpc(w,id,day,shop,rng){
 
 function equipValcaron(w,id,day){
   const a=w.accounts[id];
-  const policy=VALCARON_PURCHASE[id];
+  const policy=
+    VALCARON_PURCHASE[id]||
+    AURELIUSKLOSTER_PURCHASE[id];
   const r=activityFor(w,id);
   const before=[...a.deck];
   const oldToken=a.token;
@@ -789,10 +838,56 @@ function advanceValcaron(
   return true;
 }
 
+function deliverAureliuskloster(w,day,shop){
+  const stock=w.stocks?.aureliuskloster;
+  const owner=w.accounts.fritz;
+
+  if(!stock||!owner)return;
+
+  const reserve=PEOPLE.fritz.reserve;
+  const items={};
+  let paid=0;
+
+  for(const [id,item] of Object.entries(shop)){
+    const unit=Math.ceil(item.price*.6);
+
+    const missing=Math.max(
+      0,item.stock-(stock[id]||0)
+    );
+
+    const affordable=Math.max(
+      0,Math.floor((owner.coins-reserve)/unit)
+    );
+
+    const quantity=Math.min(
+      missing,
+      item.restock??1,
+      affordable
+    );
+
+    if(quantity<=0)continue;
+
+    stock[id]=(stock[id]||0)+quantity;
+    owner.coins-=quantity*unit;
+
+    paid+=quantity*unit;
+    items[id]=quantity;
+  }
+
+  if(paid>0){
+    w.economy.lastAureliusklosterDelivery={
+      day,
+      items,
+      paid
+    };
+  }
+}
+
 function advanceAureliuskloster(
   w,
   day,
-  rng=Math.random
+  rng=Math.random,
+  shop={}
 ){
   const e=ensure(w);
 
@@ -806,6 +901,32 @@ function advanceAureliuskloster(
   for(const id of AURELIUSKLOSTER_IDS){
     if(w.accounts[id]){
       income(w,id,day,rng);
+    }
+  }
+
+  if(day%4===0){
+    deliverAureliuskloster(w,day,shop);
+  }
+
+  if(day%4===2){
+    const offset=
+      Math.floor(day/4)%AURELIUSKLOSTER_IDS.length;
+
+    const order=[
+      ...AURELIUSKLOSTER_IDS.slice(offset),
+      ...AURELIUSKLOSTER_IDS.slice(0,offset)
+    ];
+
+    for(const id of order){
+      if(w.accounts[id]){
+        shopValcaronNpc(w,id,day,shop,rng);
+      }
+    }
+  }
+
+  for(const id of AURELIUSKLOSTER_IDS){
+    if(w.accounts[id]){
+      equipValcaron(w,id,day);
     }
   }
 

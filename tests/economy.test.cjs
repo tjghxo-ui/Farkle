@@ -510,3 +510,457 @@ test('720 world days preserve Valcaron equipment and bounded finances without ma
   {day:w.day,purchases}
  );
 });
+const FARM_GEAR={
+  otto:{
+    dice:{bone:6},
+    badge:'humility',
+    maxChanges:2
+  },
+  fritz:{
+    dice:{bone:4,grapevine:2},
+    badge:'applause',
+    maxChanges:3
+  },
+  traube:{
+    dice:{bone:3,barrel:3},
+    badge:'courage',
+    maxChanges:3
+  },
+  kunz:{
+    dice:{bone:6},
+    badge:null,
+    maxChanges:2
+  },
+  thomas:{
+    dice:{bone:4,monastery:2},
+    badge:'temperance',
+    maxChanges:1
+  }
+};
+
+function farmEconomyWorld(){
+  const {w,p}=valcaronEconomyWorld();
+
+  w.place='village';
+
+  W.travel(w,p,fixed,null,'aureliuskloster');
+
+  while(w.journey){
+    W.advanceJourney(w,p,fixed);
+  }
+
+  assert.equal(w.region,'aureliuskloster');
+
+  return {w,p};
+}
+
+function farmStock(w){
+  return w.stocks.aureliuskloster;
+}
+
+function farmSpecialCount(a){
+  return Object.entries(a.owned)
+    .filter(([id])=>id!=='bone')
+    .reduce((sum,[id,n])=>sum+n,0);
+}
+test('Aureliuskloster residents start with intended equipment',()=>{
+  const {w}=farmEconomyWorld();
+
+  for(const [id,expected] of Object.entries(FARM_GEAR)){
+    const a=w.accounts[id];
+
+    assert.equal(a.deck.length,6,id);
+    assert.deepEqual(C.counts(a.deck),expected.dice,id);
+    assert.equal(a.token,expected.badge,id);
+
+    for(const [type,n] of Object.entries(expected.dice)){
+      assert.ok((a.owned[type]||0)>=n,id);
+    }
+  }
+});
+
+
+test('Aureliuskloster residents receive daily income and pay upkeep',()=>{
+  const {w,p}=farmEconomyWorld();
+
+  const savedPlayer=JSON.stringify(p);
+
+  while([0,2].includes((w.day+1)%4)){
+    W.rest(w,fixed);
+  }
+
+  const before=Object.fromEntries(
+    Object.keys(FARM_GEAR).map(id=>[
+      id,w.accounts[id].coins
+    ])
+  );
+
+  W.rest(w,fixed);
+
+  for(const id of Object.keys(FARM_GEAR)){
+    const a=w.accounts[id];
+    const work=W.activityFor(w,id).lastWork;
+    const policy=E.PEOPLE[id];
+
+    assert.equal(work.day,w.day,id);
+    assert.ok(work.gross>=policy.income[0],id);
+    assert.ok(work.gross<=policy.income[1],id);
+    assert.equal(work.net,work.gross-work.expense,id);
+    assert.equal(a.coins,before[id]+work.net,id);
+  }
+
+  assert.equal(JSON.stringify(p),savedPlayer);
+});
+
+
+test('Aureliuskloster economy cannot advance twice on the same day',()=>{
+  const {w}=farmEconomyWorld();
+
+  W.rest(w,fixed);
+
+  const before=JSON.stringify(w);
+
+  assert.equal(
+    E.advanceAureliuskloster(
+      w,w.day,fixed,W.REGIONS.aureliuskloster.shop
+    ),
+    false
+  );
+
+  assert.equal(JSON.stringify(w),before);
+});
+test('Fritz pays for real shop deliveries',()=>{
+  const {w}=farmEconomyWorld();
+  const shop=W.REGIONS.aureliuskloster.shop;
+
+  while((w.day+1)%4!==0){
+    W.rest(w,fixed);
+  }
+
+  const a=w.accounts.fritz;
+  a.coins=1000;
+
+  for(const [id,item] of Object.entries(shop)){
+    farmStock(w)[id]=item.stock;
+  }
+
+  farmStock(w).grapevine=0;
+
+  const before=a.coins;
+
+  W.rest(w,fixed);
+
+  const delivery=w.economy.lastAureliusklosterDelivery;
+  const work=W.activityFor(w,'fritz').lastWork;
+
+  assert.equal(delivery.day,w.day);
+  assert.equal(delivery.items.grapevine,2);
+  assert.equal(delivery.paid,36);
+
+  assert.equal(farmStock(w).grapevine,2);
+
+  assert.equal(
+    a.coins,
+    before+work.net-delivery.paid
+  );
+});
+
+
+test('Fritz cannot restock without sufficient capital',()=>{
+  const {w}=farmEconomyWorld();
+
+  while((w.day+1)%4!==0){
+    W.rest(w,fixed);
+  }
+
+  w.accounts.fritz.coins=0;
+
+  for(const id of Object.keys(farmStock(w))){
+    farmStock(w)[id]=0;
+  }
+
+  W.rest(w,()=>0);
+
+  for(const n of Object.values(farmStock(w))){
+    assert.equal(n,0);
+  }
+
+  assert.ok(w.accounts.fritz.coins>=0);
+});
+test('Lost Aureliuskloster equipment is not restored for free',()=>{
+  const {w}=farmEconomyWorld();
+  const a=w.accounts.fritz;
+
+  a.owned.grapevine--;
+
+  a.tokens=a.tokens.filter(id=>id!=='applause');
+
+  for(let i=0;i<10;i++){
+    for(const id of Object.keys(farmStock(w))){
+      farmStock(w)[id]=0;
+    }
+
+    w.accounts.fritz.coins=0;
+
+    W.rest(w,()=>.9999);
+
+    assert.equal(a.owned.grapevine,1);
+    assert.ok(!a.tokens.includes('applause'));
+
+    assert.equal(a.deck.length,6);
+
+    for(const [id,n] of Object.entries(C.counts(a.deck))){
+      assert.ok((a.owned[id]||0)>=n);
+    }
+
+    if(a.token){
+      assert.ok(a.tokens.includes(a.token));
+    }
+  }
+});
+
+
+test('Grape moonshine is purchased at the barn and used for invitations',()=>{
+  const {w,p}=farmEconomyWorld();
+
+  w.place='shop';
+  w.slot=0;
+
+  const before=p.coins;
+  const seller=w.accounts.fritz.coins;
+  const stock=farmStock(w)['grape-moonshine'];
+  const owned=W.drinkCount(p,'grape-moonshine');
+
+  assert.equal(W.buy(w,p,'grape-moonshine'),4);
+
+  assert.equal(p.coins,before-4);
+  assert.equal(w.accounts.fritz.coins,seller+4);
+  assert.equal(farmStock(w)['grape-moonshine'],stock-1);
+  assert.equal(W.drinkCount(p,'grape-moonshine'),owned+1);
+
+  w.place='tavern';
+  w.slot=4;
+
+  assert.ok(!W.drinkCatalog(w)['grape-moonshine']);
+  assert.equal(W.canBuyDrink(w,p,'grape-moonshine'),false);
+
+  const candidates=W.drinkCandidates(w,'grape-moonshine');
+
+  assert.ok(candidates.includes('fritz'));
+  assert.ok(candidates.includes('traube'));
+
+  W.prepareDrink(w,p,'grape-moonshine');
+
+  const encounter=W.waitInTavern(w,p,()=>0);
+
+  assert.ok(['fritz','traube'].includes(encounter.npcId));
+  assert.equal(encounter.drink,'grape-moonshine');
+  assert.equal(W.drinkCount(p,'grape-moonshine'),owned);
+});
+test('720 world days preserve Aureliuskloster economy and equipment',()=>{
+  const {w,p}=farmEconomyWorld();
+
+  const shop=W.REGIONS.aureliuskloster.shop;
+  const savedPlayer=JSON.stringify(p);
+
+  let seed=20261229;
+
+  const rng=()=>(
+    (seed=(Math.imul(seed,1664525)+1013904223)>>>0)
+    /2**32
+  );
+
+  const purchases=Object.fromEntries(
+    Object.keys(FARM_GEAR).map(id=>[id,0])
+  );
+
+  let ownShopPurchases=0;
+  let dicePurchases=0;
+  let badgePurchases=0;
+
+  while(w.day<720){
+
+    const before=Object.fromEntries(
+      Object.keys(FARM_GEAR).map(id=>[
+        id,{
+          coins:w.accounts[id].coins,
+          owned:{...w.accounts[id].owned},
+          tokens:[...w.accounts[id].tokens]
+        }
+      ])
+    );
+
+    const stockBefore={...farmStock(w)};
+
+    W.rest(w,rng);
+
+    const expectedStock={...stockBefore};
+
+    const expectedCoins=Object.fromEntries(
+      Object.keys(FARM_GEAR).map(id=>[
+        id,before[id].coins+
+          W.activityFor(w,id).lastWork.net
+      ])
+    );
+
+    const delivery=w.economy.lastAureliusklosterDelivery;
+
+    if(delivery?.day===w.day){
+      assert.equal(w.day%4,0);
+
+      let paid=0;
+
+      for(const [id,n] of Object.entries(delivery.items)){
+        assert.ok(shop[id],id);
+        assert.ok(n>0,id);
+        assert.ok(n<=shop[id].restock,id);
+
+        expectedStock[id]+=n;
+
+        paid+=n*Math.ceil(shop[id].price*.6);
+      }
+
+      assert.equal(delivery.paid,paid);
+      expectedCoins.fritz-=paid;
+    }
+
+    for(const [id,initial] of Object.entries(FARM_GEAR)){
+      const a=w.accounts[id];
+      const activity=W.activityFor(w,id);
+
+      assert.ok(Number.isInteger(a.coins),id);
+      assert.ok(a.coins>=0,id);
+      assert.ok(a.coins<1500,id);
+
+      assert.equal(activity.lastWork.day,w.day,id);
+      assert.equal(a.deck.length,6,id);
+
+      const equipped=C.counts(a.deck);
+
+      for(const [type,n] of Object.entries(equipped)){
+        assert.ok(R.TYPES[type],id+' '+type);
+        assert.ok((a.owned[type]||0)>=n,id+' '+type);
+      }
+
+      let matched=0;
+
+      for(const [type,n] of Object.entries(initial.dice)){
+        matched+=Math.min(n,equipped[type]||0);
+      }
+
+      assert.ok(
+        6-matched<=initial.maxChanges,
+        id+' loadout change limit'
+      );
+
+      if(initial.badge){
+        assert.ok(a.tokens.includes(initial.badge),id);
+      }
+
+      if(a.token){
+        assert.ok(a.tokens.includes(a.token),id);
+        assert.ok(R.TOKENS[a.token],id);
+      }
+
+      const expectedOwned={...before[id].owned};
+      const expectedTokens=[...before[id].tokens];
+
+      const purchase=activity.lastPurchase;
+
+      if(purchase?.day===w.day){
+        purchases[id]++;
+
+        assert.equal(w.day%4,2,id);
+        assert.ok(shop[purchase.id],id);
+        assert.ok(!shop[purchase.id].drink,id);
+
+        expectedStock[purchase.id]--;
+
+        if(id==='fritz'){
+          assert.equal(purchase.source,'ownShop');
+          assert.equal(purchase.price,0);
+          ownShopPurchases++;
+        }else{
+          assert.equal(purchase.source,'shop');
+          assert.equal(purchase.price,shop[purchase.id].price);
+
+          expectedCoins[id]-=purchase.price;
+          expectedCoins.fritz+=purchase.price;
+        }
+
+        if(purchase.kind==='dice'){
+          dicePurchases++;
+
+          expectedOwned[purchase.id]=
+            (expectedOwned[purchase.id]||0)+1;
+
+        }else{
+          assert.equal(purchase.kind,'badge');
+
+          badgePurchases++;
+          expectedTokens.push(purchase.id);
+        }
+      }
+
+      assert.deepEqual(a.owned,expectedOwned,id);
+
+      assert.deepEqual(
+        [...a.tokens].sort(),
+        expectedTokens.sort(),
+        id
+      );
+
+      assert.equal(
+        new Set(a.tokens).size,
+        a.tokens.length,
+        id
+      );
+    }
+
+    for(const id of Object.keys(FARM_GEAR)){
+      assert.equal(
+        w.accounts[id].coins,
+        expectedCoins[id],
+        id+' coin balance'
+      );
+    }
+
+    assert.deepEqual(farmStock(w),expectedStock);
+
+    for(const [id,n] of Object.entries(farmStock(w))){
+      assert.ok(Number.isInteger(n),id);
+      assert.ok(n>=0,id);
+      assert.ok(n<=shop[id].stock,id);
+    }
+
+    assert.equal(
+      w.economy.aureliusklosterUpdatedDay,
+      w.day
+    );
+  }
+
+  assert.ok(dicePurchases>0);
+  assert.ok(badgePurchases>0);
+  assert.ok(ownShopPurchases>0);
+
+  assert.equal(JSON.stringify(p),savedPlayer);
+
+  console.log('Aureliuskloster NPC economy:',{
+    day:w.day,
+    purchases,
+    dicePurchases,
+    badgePurchases,
+    ownShopPurchases,
+    residents:Object.fromEntries(
+      Object.keys(FARM_GEAR).map(id=>[
+        id,{
+          coins:w.accounts[id].coins,
+          deck:w.accounts[id].deck,
+          token:w.accounts[id].token,
+          specialDice:farmSpecialCount(w.accounts[id])
+        }
+      ])
+    ),
+    stock:farmStock(w)
+  });
+});

@@ -1658,7 +1658,8 @@ function itemCard(type,shop,source=null){
 const VALCARON_BADGE_ART=new Set([
  'ascend','descend','novice',
  'initiative','amplify','trinity',
- 'rod','libra'
+ 'rod','libra',
+ 'applause','temperance','humility'
 ]);
 
 const badgeImageCache=new Map();
@@ -2091,6 +2092,61 @@ function placeTableDrink(id){
 function canChallengeMerchant(){
  return world.place==='shop'&&World.shopOpen(world)&&World.canSpend(world)&&!World.ALL_NPCS[World.merchantId(world)].drinkOnly&&!world.met?.[World.merchantId(world)]&&availableOffers(World.merchantId(world)).length>0;
 }
+
+function shopDrinkCard(id){
+  const drink=World.DRINKS[id];
+  const item=World.shopCatalog(world)[id];
+  const count=World.currentStock(world)[id]||0;
+
+  const c=div('item-card');
+  const top=div('item-top');
+
+  const art=document.createElement('img');
+  art.className='die-catalog-art';
+  art.alt=drink.name;
+  art.style.objectFit='contain';
+  art.onerror=()=>{art.hidden=true;};
+  art.src='assets/drinks/'+id+'.webp';
+
+  const info=div('');
+  info.style.minWidth='0';
+
+  info.append(
+    div('item-name',drink.name),
+    div('item-detail','음료')
+  );
+
+  top.append(art,info);
+
+  c.append(
+    top,
+    div('item-detail',drink.description),
+    div(
+      'item-detail',
+      '재고 '+count+'잔 · 보유 '
+      +World.drinkCount(profile,id)+'잔'
+    )
+  );
+
+  const actions=div('item-actions');
+
+  actions.append(
+    button(
+      count?item.price+' 크렌 · 구매':'품절',
+      ()=>purchase(id),
+      !unlocked()
+        ||!count
+        ||profile.coins<item.price
+        ||World.drinkCount(profile,id)>=Number.MAX_SAFE_INTEGER,
+      'buy'
+    )
+  );
+
+  c.append(actions);
+
+  return c;
+}
+
 function renderShop(show,open){
  $('shopPanel').hidden=!show;
  $('shopMerchant').hidden=!show||!open;
@@ -2109,7 +2165,15 @@ function renderShop(show,open){
  $('shopCatalog').hidden=!shopBrowsing;
  $('shopChallengeBtn').hidden=!canChallengeMerchant();
  if(shopBrowsing){
-  for(const [id,item] of Object.entries(World.shopCatalog(world)))$('shopItems').append(item.badge?tokenCard(id,true):itemCard(id,true));
+  for(const [id,item] of Object.entries(World.shopCatalog(world))){
+    $('shopItems').append(
+      item.drink
+        ?shopDrinkCard(id)
+        :item.badge
+          ?tokenCard(id,true)
+          :itemCard(id,true)
+    );
+  }
  }
  paginateGrid($('shopItems'),'shop-'+world.region+'-'+(World.venueId(world,'shop')||''));
 }
@@ -2265,7 +2329,14 @@ function purchase(id,source=null){
   const price=World.buy(world,profile,id,source);
   if(source){tradeBrowsing=true;tradeReply=Dialogue.traderShop(world,source).purchase;}
   else{shopBrowsing=true;shopReply=Dialogue.shopLine(world,'purchase')||'좋은 거래였어요. 또 필요한 게 있으세요?';}
-  worldMessage((TYPES[id]||TOKENS[id]).name+' · −'+price+'크렌','good');renderWorld();renderLoadout();
+  worldMessage(
+  (TYPES[id]||TOKENS[id]||World.DRINKS[id]).name
+    +' · −'+price+'크렌',
+  'good'
+);
+
+renderWorld();
+renderLoadout();
  }catch(e){worldMessage(e.message,'bad')}
 
 }

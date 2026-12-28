@@ -309,12 +309,13 @@ const DRINKS=Object.freeze({
   'grape-moonshine':{
     name:'포도 밀주',
     price:4,
+    shopOnly:true,
     description:'수도원의 장부에는 존재하지 않는 술이다.'
   },
   'krendel-brandy':{
     name:'크렌델 브랜디',
     price:20,
-    description:'한 모금이면 몸속 깊은 곳까지 따뜻해진다.'
+    description:'한 모금이면 몸속 깊은 곳까지 따뜻해진다. 아니, 뜨거워진다.'
   }
 });
 
@@ -355,6 +356,23 @@ const VALCARON_RARE_STOCK=[
   'inspection'
 ];
 
+const AURELIUSKLOSTER_SHOP={
+  grapevine: {stock:6,price:30,restock:2},
+  barrel:    {stock:6,price:25,restock:2},
+  monastery: {stock:4,price:35,restock:1},
+
+  applause:  {stock:2,price:120,badge:true,restock:1},
+  temperance:{stock:2,price:95,badge:true,restock:1},
+  humility:  {stock:2,price:75,badge:true,restock:1},
+
+  'grape-moonshine':{
+    stock:10,
+    price:DRINKS['grape-moonshine'].price,
+    drink:true,
+    restock:5
+  }
+};
+
 const REGIONS={
   bramfield:{name:'브램필드',tavern:'오스윈의 선술집',shopName:'마르타의 잡화점',merchant:'marta',tavernKeeper:'oswin',drinks:['beer','cider','mead','wine'],npcs:Object.keys(NPCS),shop:SHOP,maxStake:30,workPay:5,workName:'밀 수확하기',tavernDescription:'장작불과 주사위'},
   saltvik:{name:'살트비크',tavern:'로언의 야외 선술집',shopName:'헤스터의 잡화점',merchant:'hester',tavernKeeper:'rowan',drinks:['beer','cider','wine','moonshine'],npcs:[...Object.keys(SALT_NPCS),'felix'],shop:SALT_SHOP,maxStake:50,workPay:7,workName:'생선 분류하기',tavernDescription:'바닷바람과 주사위'},
@@ -383,7 +401,7 @@ const REGIONS={
     tavernKeeper:'otto',
     drinks:['wine'],
     npcs:Object.keys(AURELIUSKLOSTER_NPCS),
-    shop:{},
+    shop:AURELIUSKLOSTER_SHOP,
     maxStake:40,
     workPay:0,
     workName:'포도 수확하기',
@@ -546,7 +564,23 @@ function introduceValcaron(w,player){
  function travelDestination(w){return travelRoutes(w)[0]?.to;}
  function canTravel(w,player,dest=travelDestination(w)){const route=travelRoutes(w).find(r=>r.to===dest);return !!route&&!w.journey&&w.place==='village'&&!w.activeWork&&!w.encounter&&player.coins>=route.fare;}
  function routeStops(days){return days>=5?[{offset:2,kind:'camp'},{offset:days-1,kind:'inn'}]:days>=3?[{offset:days-1,kind:'camp'}]:[];}
- function drawDrinks(rng){const all=Object.keys(DRINKS),out=[];while(out.length<4){out.push(all.splice(Math.min(all.length-1,Math.floor(rng()*all.length)),1)[0]);}return out;}
+ function drawDrinks(rng){
+  const all=Object.keys(DRINKS).filter(
+    id=>!DRINKS[id].shopOnly
+  );
+  const out=[];
+
+  while(out.length<4){
+    out.push(
+      all.splice(
+        Math.min(all.length-1,Math.floor(rng()*all.length)),
+        1
+      )[0]
+    );
+  }
+
+  return out;
+}
  
 function arrive(w,player,dest){
   if(dest==='saltvik')introduceSaltvik(w,player);
@@ -561,6 +595,7 @@ function arrive(w,player,dest){
     }
 
     w.visitedAureliuskloster=true;
+    ensureAureliusklosterShop(w);
   }
   w.stocks??={bramfield:w.stock};
   w.stocks[w.region]=w.stock;
@@ -613,6 +648,22 @@ function ensureValcaronShop(w){
   return true;
 }
  
+function ensureAureliusklosterShop(w){
+  if(!w.visitedAureliuskloster)return;
+
+  w.stocks??={};
+  const stock=w.stocks.aureliuskloster??={};
+
+  for(const [id,item] of Object.entries(AURELIUSKLOSTER_SHOP)){
+    if(!Object.hasOwn(stock,id)){
+      stock[id]=item.stock;
+    }
+  }
+
+  if(w.region==='aureliuskloster'){
+    w.stock=stock;
+  }
+}
 
 function ensureRegions(w){
   ensureTravelAccounts(w);ensureTraders(w);
@@ -655,6 +706,7 @@ function ensureRegions(w){
   w.stock=w.stocks[w.region];
 
   ensureValcaronShop(w);
+  ensureAureliusklosterShop(w);
 
 }
 
@@ -730,8 +782,12 @@ function ensureRegions(w){
  function travelCandidates(w){if(!canSpend(w))return [];return [...Object.keys(TRAVEL_NPCS),...(w.journey?['felix']:[])].filter(id=>!ALL_NPCS[id].drinkOnly&&!(w.met?.[id]>0)&&atTavern(w,id));}
  function tavernNpcs(w){return w.journey?travelCandidates(w):localTavernNpcs(w);}
  function drinkCatalog(w){
-  return Object.fromEntries((stopKind(w)?w.journey.drinks:regionInfo(w).drinks||[]).map(id=>[id,DRINKS[id]]).filter(([,d])=>d));
- }
+  return Object.fromEntries(
+    (stopKind(w)?w.journey.drinks:regionInfo(w).drinks||[])
+      .map(id=>[id,DRINKS[id]])
+      .filter(([,d])=>d&&!d.shopOnly)
+  );
+}
  function drinkCount(player,id){
   const n=player.drinks?.[id];return Object.hasOwn(DRINKS,id)&&Number.isSafeInteger(n)&&n>0?n:0;
  }
@@ -857,7 +913,12 @@ E.advanceValcaron(
   VALCARON_RARE_STOCK
 );
 
-E.advanceAureliuskloster(w,next,rng);
+E.advanceAureliuskloster(
+  w,
+  next,
+  rng,
+  AURELIUSKLOSTER_SHOP
+);
 
   w.day=next;w.slot=0;w.met={};w.drinkMet={};w.tableDrink=null;w.matches=0;w.workCount=0;w.encounter=null;w.place='village';}
  // Work dice are fair six-sided dice, independent of the player's equipment.
@@ -1005,13 +1066,58 @@ function ensureValcaronLoadouts(w){
   return [0,5,10,15,20,25,30,40,50,60,80,100].filter(x=>x>=n.min&&x<=max&&x<=player.coins&&x<=rival.coins);
  }
  function buy(w,player,id,source=null){
-  const trader=source&&w.encounter?.npcId===source&&!w.encounter.started&&w.place===encounterPlace(w.encounter);
-  if(source?!trader:!shopOpen(w)||w.encounter?.started||w.encounter?.npcId===merchantId(w)||(w.region==='haarsternort'&&w.place!=='shop'))throw Error('지금은 물건을 살 수 없다.');
-  const stock=currentStock(w,source),item=(source?traderCatalog(w,source):shopCatalog(w))?.[id];
-  if(!item||!stock?.[id])throw Error('판매 재고가 없습니다.');
-  if(player.coins<item.price)throw Error('소지금이 부족합니다.');
-  player.coins-=item.price;w.accounts[source||merchantId(w)].coins+=item.price;stock[id]--;
-  if(item.badge)player.tokens.push(id);else player.owned[id]=(player.owned[id]||0)+1;
+  const trader=source
+    &&w.encounter?.npcId===source
+    &&!w.encounter.started
+    &&w.place===encounterPlace(w.encounter);
+
+  if(source
+    ?!trader
+    :!shopOpen(w)
+      ||w.encounter?.started
+      ||w.encounter?.npcId===merchantId(w)
+      ||(['haarsternort','aureliuskloster'].includes(w.region)
+        &&w.place!=='shop')
+  ){
+    throw Error('지금은 물건을 살 수 없다.');
+  }
+
+  const stock=currentStock(w,source);
+
+  const item=(
+    source
+      ?traderCatalog(w,source)
+      :shopCatalog(w)
+  )?.[id];
+
+  if(!item||!stock?.[id]){
+    throw Error('판매 재고가 없습니다.');
+  }
+
+  if(player.coins<item.price){
+    throw Error('소지금이 부족합니다.');
+  }
+
+  if(item.drink&&(
+    !Object.hasOwn(DRINKS,id)
+    ||drinkCount(player,id)>=Number.MAX_SAFE_INTEGER
+  )){
+    throw Error('더 이상 술을 보유할 수 없다.');
+  }
+
+  player.coins-=item.price;
+  w.accounts[source||merchantId(w)].coins+=item.price;
+  stock[id]--;
+
+  if(item.drink){
+    player.drinks??={};
+    player.drinks[id]=drinkCount(player,id)+1;
+  }else if(item.badge){
+    player.tokens.push(id);
+  }else{
+    player.owned[id]=(player.owned[id]||0)+1;
+  }
+
   return item.price;
  }
  return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,TRAVEL_NPCS,ALL_NPCS,SALT_NPCS,HAAR_NPCS,VALCARON_NPCS,AURELIUSKLOSTER_NPCS,SHOP,HAAR_NPCS,SHOP,SALT_SHOP,HAAR_SHOPS,VALCARON_SHOP,VALCARON_RARE_STOCK,REGIONS,ROADS,DRINKS,TRAVEL_FARE,discoveredRegions,hubName,canRest,regionInfo,venueId,selectVenue,tavernForNpc,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelRoutes,travelDestination,canTravel,travel,advanceJourney,routeStops,stopKind,slotsFor,stopDue,travellerPosition,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,ensureValcaronLoadouts,regionMaxStake,specialOffer,canSpend,workCount,canWork,workJob,beginWork,ensureWork,toggleWork,rerollWork,workResult,finishWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
