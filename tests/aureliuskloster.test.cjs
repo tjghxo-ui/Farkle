@@ -166,12 +166,19 @@ test('Aureliuskloster remains discovered after leaving',()=>{
  assert.ok(W.discoveredRegions(restored).includes(REGION));
 });
 
-test('Aureliuskloster unfinished work remains unavailable',()=>{
- const {w}=visitFarm();
+test('Aureliuskloster grape harvest is available',()=>{
+ const w=W.fresh();
+ w.region='aureliuskloster';
 
- assert.equal(W.canSpend(w),true);
- assert.equal(W.canWork(w),false);
- assert.throws(()=>W.beginWork(w,()=>0));
+ assert.equal(W.canWork(w),true);
+ assert.equal(W.regionInfo(w).workPay,5);
+
+ W.beginWork(w,()=>0);
+
+ assert.equal(w.activeWork.region,'aureliuskloster');
+ assert.equal(w.activeWork.dice.length,6);
+ assert.equal(w.slot,1);
+ assert.equal(w.workCount,1);
 });
 test('Aureliuskloster NPC accounts and equipment are introduced on first visit',()=>{
  const initial=W.fresh();

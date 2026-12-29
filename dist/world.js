@@ -403,7 +403,7 @@ const REGIONS={
     npcs:Object.keys(AURELIUSKLOSTER_NPCS),
     shop:AURELIUSKLOSTER_SHOP,
     maxStake:40,
-    workPay:0,
+    workPay:5,
     workName:'포도 수확하기',
     tavernDescription:'포도주와 서늘한 공기'
   }
@@ -728,11 +728,10 @@ function ensureRegions(w){
   return Math.max(0,Math.min(WORK_LIMIT,count));
  }
   function canWork(w){
-  return w.region!=='aureliuskloster'&&
-    !w.journey&&
-    canSpend(w)&&
-    workCount(w)<WORK_LIMIT;
- }
+    return !w.journey&&
+      canSpend(w)&&
+      workCount(w)<WORK_LIMIT;
+  }
  // The same merchant can never be in the shop and tavern simultaneously.
  // Preserve an already-reserved encounter, including pre-schedule saves.
  function encounterPlace(e){return e?.place==='shop'?'shop':'tavern';}
@@ -923,6 +922,17 @@ E.advanceAureliuskloster(
   w.day=next;w.slot=0;w.met={};w.drinkMet={};w.tableDrink=null;w.matches=0;w.workCount=0;w.encounter=null;w.place='village';}
  // Work dice are fair six-sided dice, independent of the player's equipment.
  const WORK_JOBS=Object.freeze({
+  aureliuskloster:Object.freeze({
+    count:6,
+    faces:[
+      'grape-small',
+      'grape-small',
+      'grape-large',
+      'grape-large',
+      'basket-small',
+      'basket-large'
+    ]
+  }), 
   valcaron:Object.freeze({
    count:6,
    faces:['ore','ore','ore','ore','powder','powder']
@@ -958,6 +968,30 @@ E.advanceAureliuskloster(
  }
  function workResult(w){
   const a=w.activeWork;if(!a)return null;
+
+  if(a.region==='aureliuskloster'){
+    let grapes=0,capacity=0;
+
+    for(const n of a.dice){
+      if(n<2)grapes+=1;
+      else if(n<4)grapes+=2;
+      else if(n===4)capacity+=3;
+      else capacity+=5;
+    }
+
+    const amount=Math.min(grapes,capacity);
+    const base=regionInfo(w).workPay;
+
+    return {
+      amount,
+      base,
+      bonus:amount,
+      pay:base+amount,
+      grapes,
+      capacity
+    };
+  }
+
   let amount,bonus;
     if(a.region==='valcaron'){
    amount=a.dice.filter(n=>n>=4).length;

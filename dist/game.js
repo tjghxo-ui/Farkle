@@ -2244,7 +2244,10 @@ function renderWorld(animateArrival=false){
  $('villageActions').hidden=place!=='village';$('tavernActions').hidden=place!=='tavern'||meeting;
  const night=!encounter&&world.slot>=limit;
  $('workBtn').disabled=!World.canWork(world);$('workBtn').hidden=night;
- $('workStatus').textContent='+'+region.workPay+'크렌';
+ $('workStatus').textContent=
+  world.region==='aureliuskloster'&&!world.journey
+  ?'+'+region.workPay+'~'+(region.workPay+8)+'크렌'
+  :'+'+region.workPay+'크렌';
  $('workBtn').title=World.workCount(world)>=World.WORK_LIMIT?'오늘의 일거리는 모두 끝났다.':'';
  const waiting=World.tavernWaitCandidates(world,profile).length>0||!!stop&&!world.tableDrink;
  $('meetBtn').textContent='시간을 보낸다.';$('meetBtn').disabled=!World.canSpend(world)||!waiting;$('meetBtn').hidden=meeting||night;
@@ -2362,6 +2365,34 @@ $('meetBtn').onclick=()=>spendTime();$('challengeBtn').onclick=openEncounter;$('
 $('declineBtn').onclick=()=>{try{World.decline(world);if(World.stopDue(world))return resumeJourney();tradeBrowsing=false;tradeReply='';worldMessage(world.place==='shop'?'':'손님이 자리를 떠났다.');renderWorld()}catch(e){worldMessage(e.message,'bad')}};
 // Painted work dice reuse the match cube geometry without inventory bonuses.
 const WORK_MARKS={
+  'grape-small':{
+   name:'작은 포도송이 · 포도 +1',
+   label:'+1',
+   mark:'포도',
+   color:'#805080',
+   image:'grape-small.webp'
+ },
+ 'grape-large':{
+   name:'큰 포도송이 · 포도 +2',
+   label:'+2',
+   mark:'포도',
+   color:'#68366d',
+   image:'grape-large.webp'
+ },
+ 'basket-small':{
+   name:'작은 바구니 · 용량 +3',
+   label:'+3',
+   mark:'바구니',
+   color:'#92633a',
+   image:'basket-small.webp'
+ },
+ 'basket-large':{
+   name:'큰 바구니 · 용량 +5',
+   label:'+5',
+   mark:'바구니',
+   color:'#80552d',
+   image:'basket-large.webp'
+ },
  lapisOre:{name:'청금석',mark:'◆',color:'#3159a1',image:'lapis-ore.webp'},
  lapisPowder:{name:'청금석 가루',mark:'≋',color:'#3159a1',image:'lapis-powder.webp'},
  malachiteOre:{name:'공작석',mark:'◆',color:'#32805a',image:'malachite-ore.webp'},
@@ -2399,6 +2430,7 @@ function workCube(value,i,held,animate){
   const mark=WORK_MARKS[faces[j]];
   const side=div('face face'+(j+1)+' work-face');
   if(a.region==='valcaron')side.classList.add('pigment-face');
+  if(a.region==='aureliuskloster')side.classList.add('harvest-face');
   side.style.setProperty('--mark-color',mark.color);
   const glyph=div('work-glyph work-mark-'+faces[j],mark.mark);
   if(mark.image){
@@ -2410,7 +2442,7 @@ function workCube(value,i,held,animate){
    img.onload=()=>glyph.replaceChildren(img);
    img.src='assets/work/'+mark.image;
   }
-  side.append(glyph,div('work-face-label',mark.name));
+  side.append(glyph,div('work-face-label',mark.label||mark.name));
   cube.append(side);
  }
  el.append(cube);
@@ -2423,7 +2455,16 @@ function renderWork(animated=[]){
  inMatchView=false;$('worldView').hidden=true;$('matchView').hidden=true;$('workView').hidden=false;
  $('workView').setAttribute('data-region',a.region);
  $('workRegion').textContent=region.name;$('workTitle').textContent=region.workName;$('workDay').textContent=a.day+'일차 · '+World.TIMES[a.slot];
- $('workAmountLabel').textContent=a.region==='valcaron'?'생산한 안료':cargo?'선적 화물':fish?'생선 상자':'수확량';
+ $('workAmountLabel').textContent=
+  a.region==='aureliuskloster'
+    ?'수확량 (포도 '+result.grapes+' · 바구니 '+result.capacity+')'
+    :a.region==='valcaron'
+    ?'생산한 안료'
+    :cargo
+    ?'선적 화물'
+    :fish
+    ?'생선 상자'
+    :'수확량';
  $('workAmount').textContent=String(result.amount);
  $('workPay').textContent=result.pay+' 크렌';
  const dice=$('workDice');dice.replaceChildren();dice.setAttribute('data-count',a.dice.length);
@@ -2431,11 +2472,16 @@ function renderWork(animated=[]){
   const held=a.held.includes(i),wrap=div('work-die-wrap');
   wrap.append(workCube(v,i,held,animated.includes(i)),div('work-die-key',String(i+1)));dice.append(wrap);
  });
- $('workLegend').textContent=a.region==='valcaron'
- ?'광물 0 · 가루 1 · 가루당 2크렌 추가'
- :cargo?'상자 + 나무통 + 자루 = 화물 1묶음'
- :fish?'같은 생선 2개 = 상자 1개'
- :'돌 0 · 밀 1 · 밀단 2';
+ $('workLegend').textContent=
+  a.region==='aureliuskloster'
+  ?'작은 포도 +1 · 큰 포도 +2 · 작은 바구니 +3 · 큰 바구니 +5 · 수확량당 1크렌'
+  :a.region==='valcaron'
+  ?'광물 0 · 가루 1 · 가루당 2크렌 추가'
+  :cargo
+  ?'상자 + 나무통 + 자루 = 화물 1묶음'
+  :fish
+  ?'같은 생선 2개 = 상자 1개'
+  :'돌 0 · 밀 1 · 밀단 2';
  $('workHint').textContent=a.rerolled?'재굴림 완료':'주사위 보관 · 재굴림 1회';
  $('workRerollBtn').disabled=a.rerolled||a.held.length===a.dice.length;
  $('workFinishBtn').disabled=false;
