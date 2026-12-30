@@ -52,7 +52,33 @@ const TYPES={
  // Aureliuskloster dice
  grapevine:{name:'포도나무 주사위',desc:'포도를 맺지 못하게 된 가지에도 쓸모는 있다.',weights:[3,2,2,2,2,2],price:30,material:'포도나무',image:'assets/dice/grapevine.webp'},
  barrel:{name:'술통 주사위',desc:'아직 희미하게 포도주 냄새가 난다.',weights:[2,2,2,2,3,2],price:25,material:'포도주에 물든 목재',image:'assets/dice/barrel.webp'},
- monastery:{name:'수도원 주사위',desc:'수도사들이 여가 시간에 깎아 만든 주사위.',weights:[4,3,3,2,4,3],price:35,material:'잘 다듬은 목재',image:'assets/dice/monastery.webp'}
+ monastery:{name:'수도원 주사위',desc:'수도사들이 여가 시간에 깎아 만든 주사위.',weights:[4,3,3,2,4,3],price:35,material:'잘 다듬은 목재',image:'assets/dice/monastery.webp'},
+ 
+ // Outlaw Hideout dice
+ goblin:{
+   name:'고블린 주사위',
+   desc:'고블린이 직접 칠했다.',
+   weights:[1,4,4,4,1,2],
+   price:45,
+   material:'초록색으로 칠한 목재',
+   image:'assets/dice/goblin-die.webp'
+ },
+ fraud:{
+   name:'사기 주사위',
+   desc:'사기를 당한 듯하다.',
+   weights:[1,1,1,1,1,1],
+   price:30,
+   material:'금테를 두른 뼈',
+   image:'assets/dice/fraud.webp'
+ },
+ devil:{
+   name:'악마의 주사위',
+   desc:'천국과 지옥 사이에는 아무것도 없는 듯하다.',
+   weights:[6,1,1,1,1,6],
+   price:500,
+   material:'정체불명의 붉은 물질',
+   image:'assets/dice/devil.webp'
+ },
 };
 
 const TOKENS={
@@ -87,6 +113,32 @@ const TOKENS={
  amplify:{name:'증폭의 인장',desc:'첫 굴림 이전에 사용한다. 이번 차례에 확정하는 점수가 25% 증가한다.',price:150,kind:'general'},
 
  trinity:{name:'삼위의 인장',desc:'2·3·4를 200점 조합으로 인정한다. 한 굴림에 한 번, 다른 족보와 중복되지 않는다.',price:180,kind:'general',passive:true,combinations:[{faces:[2,3,4],points:200}]},
+
+ // Outlaw Hideout general badges
+ thief:{
+   name:'도둑의 인장',
+   desc:'3·5를 200점 조합으로 인정한다. 한 굴림에 한 번, 다른 족보와 중복되지 않는다.',
+   price:160,
+   kind:'general',
+   passive:true,
+   combinations:[{faces:[3,5],points:200}]
+ },
+ forgery:{
+   name:'위조의 인장',
+   desc:'한 판에 한 번, 선택한 주사위 하나의 눈을 다른 주사위의 눈과 동일하게 바꾼다.',
+   price:140,
+   kind:'general',
+   copyFace:true
+ },
+
+ // Outlaw Hideout unique badge
+ glory:{
+   name:'영광',
+   desc:'한 판에 한 번, 누적 점수가 있는 상태에서 파클이 발생하면 이번 차례에 모은 점수를 전부 확정한다.',
+   flavor:'찢어진 흔적은 곧 그대들에도 도래하리라',
+   kind:'unique',
+   autoSalvage:true
+ },
 
  // Saint Aurelius Monastery general badges
  prudence:{

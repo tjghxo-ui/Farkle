@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&display=swap');
 :root{color-scheme:dark;--bg:#141310;--panel:#231e18;--edge:#493b2b;--gold:#c59a5d;--gold-bright:#e5c591;--text:#e9dfce;--muted:#a99b86;--green:#688b74;--red:#bb7763;--die:65px;--noise:none}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 43% 14%,#35251a 0,#1e1914 42%,#141310 85%);color:var(--text);font:16px/1.5 'Noto Sans KR','Malgun Gothic',system-ui,sans-serif;min-height:100vh}body::before{content:"";position:fixed;inset:0;background-image:var(--noise);opacity:.1;pointer-events:none;z-index:100}button,select{font:inherit}button{cursor:pointer;color:inherit}button:focus-visible,select:focus-visible{outline:2px solid var(--gold-bright);outline-offset:4px}button:disabled{cursor:not-allowed;opacity:.4}button:not(:disabled):active{transform:translateY(1px)}button,select{transition:background .17s,border-color .17s,opacity .17s}
 [hidden]{display:none!important}.header{display:flex;align-items:center;justify-content:space-between;gap:25px;min-height:79px;padding:12px clamp(18px,4vw,60px);border-bottom:1px solid #574230;background:linear-gradient(0deg,#211a14,#2f2216);box-shadow:0 4px 22px #0706046b;position:relative;z-index:4}.brand{display:flex;gap:13px;align-items:center;flex-shrink:0}.crest{display:grid;place-items:center;width:44px;height:47px;background:linear-gradient(135deg,#9b6d3c,#3c2a19);border:2px solid #d1a46b;color:#f7d5a2;font-size:30px;clip-path:polygon(50% 0,100% 23%,94% 76%,50% 100%,6% 76%,0 23%);text-shadow:0 2px 3px #000}.brand h1{font-family:Georgia,'Noto Serif KR',serif;font-size:22px;margin:0;letter-spacing:-1px;font-weight:600;color:#f3dfbd}.brand-sub{font:10px Georgia,serif;color:#b7915e;margin-top:4px;letter-spacing:2px}.header nav{align-self:stretch;display:flex;gap:7px;align-items:stretch}.nav{background:none;border:0;border-bottom:2px solid transparent;padding:0 18px;font-size:15px;color:#bdaa93;font-weight:600}.nav.active,.nav:hover{color:#f1d7ab;border-bottom-color:#c89558}.right-head{display:flex;gap:14px;align-items:center}.sound{background:none;border:1px solid #68503a;border-radius:6px;min-width:39px;height:39px;font-size:21px;color:#d5b989}.wallet{display:flex;gap:10px;align-items:center;min-width:105px;background:#17141188;padding:8px 13px;border:1px solid #55402a;border-radius:7px}.wallet small{display:block;color:#aa9376;font-size:11px;line-height:1.2}.wallet strong{display:block;color:#f0cd83;font:700 23px Georgia,serif;line-height:1.1;font-variant-numeric:tabular-nums}.coin{font-size:25px;color:#dbb16e;text-shadow:0 2px #3f2c14}
@@ -1777,4 +1778,98 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavio
 .work-view[data-region="monastery"] .work-dice{grid-row:3}
 @media(max-height:450px) and (orientation:landscape){
  .work-view[data-region="monastery"] .work-legend{font-size:10px;line-height:1.2}
+}
+/* v0.17.0 — Fixed wager dialogue layout */
+.world-view[data-place] .encounter-card .dialogue-choices.fixed-choices{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ grid-template-rows:repeat(2,32px);
+ gap:4px 18px;
+ height:68px;
+}
+
+.world-view[data-place] .fixed-choices .dialogue-choice{
+ height:32px;
+ min-height:0;
+ padding:4px 8px;
+ font-size:14px;
+}
+
+.fixed-choices + .page-controls{
+ min-height:30px;
+ margin:5px 0 3px;
+}
+
+@media(max-width:760px){
+ .world-view[data-place] .fixed-choices .dialogue-choice{
+  font-size:12px;
+ }
+}
+[data-badge="thief"]{
+ --badge-image:url("assets/badges/thief.webp");
+}
+[data-badge="forgery"]{
+ --badge-image:url("assets/badges/forgery.webp");
+}
+[data-badge="glory"]{
+ --badge-image:url("assets/badges/glory.webp");
+}
+/* Outlawden — new dice materials */
+
+.die-goblin {
+  --light:#9aaf65;
+  --base:#647b39;
+  --shade:#354622;
+  --pip:#e6d5a6;
+  --piplight:#fff0cb;
+}
+
+.die-fraud{
+  --light:#fff0cc;
+  --base:#ecd09b;
+  --shade:#c6a36a;
+  --pip:#30251b;
+  --piplight:#514131;
+}
+
+.die-devil {
+  --light:rgba(211,74,74,.65);
+  --base:rgba(151,21,37,.72);
+  --shade:rgba(53,3,11,.85);
+  --pip:#f3dfb8;
+  --piplight:#fff4dc;
+}
+.die-devil .face {
+  container-type:inline-size;
+}
+.die-devil .face {
+  background: linear-gradient(
+    135deg,
+    rgba(255,170,170,.55) 0%,
+    rgba(150,12,30,.78) 22%,
+    rgba(65,0,12,.85) 75%,
+    rgba(190,25,45,.65) 100%
+  );
+  box-shadow:
+    inset 0 0 6px rgba(255,140,140,.5),
+    inset 0 0 15px rgba(40,0,0,.6);
+  border:1px solid rgba(255,150,150,.4);
+}
+
+.die-devil .face::before,
+.die-devil .face::after {
+  background:none;
+}
+.die-fraud .face{
+  background:linear-gradient(135deg,#fff1d2,#ecd09b 65%,#d6b47c);
+}
+
+.die-fraud .face::after{
+  content:"";
+  position:absolute;
+  inset:7%;
+  border:3px double #b88a39;
+  border-radius:15%;
+  background:none;
+  pointer-events:none;
 }

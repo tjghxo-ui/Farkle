@@ -720,3 +720,238 @@ test('Valcaron migrated equipment is never granted again after loss, reload or r
   1
  );
 });
+function outlawWorld(){
+ const {w,p}=valcaronWorld();
+
+ valcaronTrip(w,p,'aureliuskloster');
+ valcaronTrip(w,p,'outlawden');
+
+ p.drinks={};
+ w.place='tavern';
+
+ return {w,p};
+}
+
+test('Outlaw tavern sells exactly four local drinks',()=>{
+ const {w,p}=outlawWorld();
+
+ assert.deepEqual(Object.keys(W.drinkCatalog(w)),[
+  'moonshine','grape-moonshine','rum','beer'
+ ]);
+
+ const before=p.coins;
+ const slot=w.slot;
+
+ for(const id of Object.keys(W.drinkCatalog(w))){
+  assert.equal(W.buyDrink(w,p,id),W.DRINKS[id].price);
+  assert.equal(p.drinks[id],1);
+ }
+
+ assert.equal(p.coins,before-16);
+ assert.equal(w.slot,slot);
+});
+
+test('Outlaw drink invitations respect NPC preferences',()=>{
+ const {w,p}=outlawWorld();
+
+ const expected={
+  moonshine:['wolf'],
+  'grape-moonshine':['hassan'],
+  rum:['alvida'],
+  beer:['brook','robin']
+ };
+
+ for(const [drink,ids] of Object.entries(expected)){
+  assert.deepEqual(
+   [...W.drinkCandidates(w,drink)].sort(),
+   [...ids].sort()
+  );
+ }
+
+ W.buyDrink(w,p,'grape-moonshine');
+ const e=W.meetWithDrink(w,p,'grape-moonshine',()=>0);
+
+ assert.equal(e.npcId,'hassan');
+ assert.equal(p.drinks['grape-moonshine'],0);
+ assert.equal(w.slot,1);
+
+ W.decline(w);
+ assert.ok(!W.drinkCandidates(w,'grape-moonshine').includes('hassan'));
+
+ w.slot=4;
+ assert.ok(W.drinkCandidates(w,'moonshine').includes('goblin'));
+});
+
+test('Grape moonshine remains restricted outside Outlaw den',()=>{
+ const w=W.fresh();
+ const p={coins:100,drinks:{}};
+
+ w.place='tavern';
+
+ assert.ok(!W.drinkCatalog(w)['grape-moonshine']);
+ assert.throws(()=>W.buyDrink(w,p,'grape-moonshine'));
+ assert.equal(p.coins,100);
+});
+
+test('Krendel brandy cannot be purchased at the tavern',()=>{
+ const {w,p}=outlawWorld();
+ const before=p.coins;
+
+ assert.ok(!W.drinkCatalog(w)['krendel-brandy']);
+ assert.throws(()=>W.buyDrink(w,p,'krendel-brandy'));
+
+ assert.equal(p.coins,before);
+ assert.equal(w.stock['krendel-brandy'],1);
+});
+function outlawWorkWorld(){
+ const {w,p}=outlawWorld();
+ w.place='village';
+ return {w,p};
+}
+
+test('Outlaw work initial roll and automatic locking',()=>{
+ const {w,p}=outlawWorkWorld();
+ const before=p.coins;
+ const rolls=[.99,0,0,.99,0,0];
+
+ const a=W.beginWork(w,()=>rolls.shift());
+
+ assert.equal(a.dice.length,6);
+ assert.equal(a.rerollsUsed,0);
+ assert.deepEqual(a.held,[0,3]);
+ assert.equal(W.toggleWork(w,0),false);
+ assert.equal(W.toggleWork(w,1),false);
+ assert.equal(W.workResult(w).amount,4);
+ assert.equal(W.workResult(w).pay,0);
+ assert.equal(w.slot,1);
+ assert.equal(p.coins,before);
+});
+
+test('Outlaw work repeated rerolls preserve broken barrels',()=>{
+ const {w}=outlawWorkWorld();
+ const a=W.beginWork(w,()=>0);
+
+ const rolls=[.99,0,0,0,0,0];
+ assert.equal(W.rerollWork(w,()=>rolls.shift()),true);
+ assert.deepEqual(a.held,[0]);
+
+ let calls=0;
+ assert.equal(W.rerollWork(w,()=>{
+  calls++;
+  return 0;
+ }),true);
+
+ assert.equal(calls,5);
+ assert.equal(a.dice[0],5);
+ assert.equal(a.rerollsUsed,2);
+ assert.equal(W.workResult(w).pay,10);
+ assert.equal(w.slot,1);
+});
+
+test('Outlaw work reward multiplier boundaries',()=>{
+ const {w}=outlawWorkWorld();
+ W.beginWork(w,()=>0);
+
+ const cases=[
+  [0,1,0],
+  [1,1,6],
+  [6,1,36],
+  [7,1.5,63],
+  [9,1.5,81],
+  [10,2,120],
+  [12,2,144],
+  [13,3,234],
+  [15,3,270],
+  [16,5,480],
+  [17,5,510]
+ ];
+
+ for(const [rounds,multiplier,pay] of cases){
+  while(w.activeWork.rerollsUsed<rounds){
+   assert.equal(W.rerollWork(w,()=>0),true);
+  }
+
+  const r=W.workResult(w);
+  assert.equal(r.multiplier,multiplier);
+  assert.equal(r.pay,pay);
+ }
+});
+
+test('Outlaw work fractional rewards are rounded down',()=>{
+ const {w}=outlawWorkWorld();
+ const rolls=[.99,0,0,0,0,0];
+
+ W.beginWork(w,()=>rolls.shift());
+
+ for(let i=0;i<7;i++)W.rerollWork(w,()=>0);
+
+ assert.equal(W.workResult(w).pay,52);
+});
+
+test('Outlaw work total destruction ends rerolls with zero pay',()=>{
+ for(const initialBust of [true,false]){
+  const {w,p}=outlawWorkWorld();
+  const before=p.coins;
+
+  W.beginWork(w,()=>initialBust?.99:0);
+
+  if(!initialBust)W.rerollWork(w,()=>.99);
+
+  assert.equal(w.activeWork.held.length,6);
+  assert.equal(w.activeWork.rerolled,true);
+  assert.equal(W.rerollWork(w,()=>0),false);
+  assert.equal(W.workResult(w).pay,0);
+  assert.equal(W.finishWork(w,p).pay,0);
+  assert.equal(p.coins,before);
+ }
+});
+
+test('Outlaw work settlement pays exactly once',()=>{
+ const {w,p}=outlawWorkWorld();
+ const before=p.coins;
+
+ W.beginWork(w,()=>0);
+ for(let i=0;i<3;i++)W.rerollWork(w,()=>0);
+
+ assert.equal(W.finishWork(w,p).pay,18);
+ assert.equal(p.coins,before+18);
+ assert.equal(W.finishWork(w,p),null);
+ assert.equal(p.coins,before+18);
+});
+
+test('Outlaw work survives save and reload',()=>{
+ const {w}=outlawWorkWorld();
+ const rolls=[.99,0,0,0,0,0];
+
+ W.beginWork(w,()=>rolls.shift());
+ W.rerollWork(w,()=>0);
+
+ const reload=JSON.parse(JSON.stringify(w));
+ W.ensureRegions(reload);
+ W.ensureWork(reload);
+
+ assert.deepEqual(reload.activeWork,w.activeWork);
+ assert.equal(W.rerollWork(reload,()=>0),true);
+ assert.equal(reload.activeWork.rerollsUsed,2);
+ assert.deepEqual(reload.activeWork.held,[0]);
+ assert.equal(W.workResult(reload).pay,10);
+});
+
+test('Outlaw work respects daily shift limit',()=>{
+ const {w,p}=outlawWorkWorld();
+
+ for(let i=0;i<2;i++){
+  W.beginWork(w,()=>0);
+  W.rerollWork(w,()=>0);
+  W.finishWork(w,p);
+ }
+
+ assert.equal(w.workCount,2);
+ assert.equal(w.slot,2);
+ assert.equal(W.canWork(w),false);
+ assert.throws(()=>W.beginWork(w));
+
+ W.rest(w,()=>.5);
+ assert.equal(w.workCount,0);
+ assert.equal(W.canWork(w),true);
+});

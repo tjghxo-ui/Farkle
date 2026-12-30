@@ -190,6 +190,33 @@ for(const [id,[earn,upkeep,comfort,initial,badge]] of Object.entries(MONASTERY_P
   dice:Object.keys(initial).filter(t=>t!=='bone'),
   badges:badge?[badge]:[],maxChanges:0};
 }
+const OUTLAW_POLICIES={
+ cornelis:[[25,40],20,2500,{devil:3,dragonbone:3},null],
+ hassan:[[15,25],12,1800,{fraud:6},'forgery'],
+ headless_horseman:[[10,20],5,1000,{devil:6},'initiative'],
+ alvida:[[22,30],20,3500,{navigator:2,coral:2,golden:2},'deception'],
+ goblin:[[40,60],15,2500,{goblin:4,devil:2},'forgery'],
+ brook:[[20,30],12,800,{mercenary:4,devil:2},'courage'],
+ wolf:[[25,40],12,1000,{barrel:4,farmer:2},'temperance'],
+ robin:[[9,13],8,200,{bone:2,goblin:2,unfinished:1,trickwood:1},'thief']
+};
+
+const OUTLAW_IDS=Object.keys(OUTLAW_POLICIES);
+const OUTLAW_PURCHASE={};
+
+for(const [id,[earn,upkeep,comfort,initial,badge]]
+ of Object.entries(OUTLAW_POLICIES)){
+ PEOPLE[id]={
+  income:earn,upkeep,comfort,reserve:30,
+  dice:0,badges:0,prefer:[],badge:[]
+ };
+ OUTLAW_PURCHASE[id]={
+  initial,initialBadge:badge,
+  dice:Object.keys(initial).filter(t=>t!=='bone'),
+  badges:badge?[badge]:[],
+  maxChanges:0
+ };
+}
 function thomasRegion(day){
  return day%3===0?'aureliuskloster':'monastery';
 }
@@ -220,6 +247,12 @@ function thomasRegion(day){
    for(const id of [...MONASTERY_IDS,'thomas']){
     w.economy.people[id]??=record();
    }
+  }
+  if(w.visitedOutlawden){
+    w.economy.outlawUpdatedDay??=w.day;
+    for(const id of OUTLAW_IDS){
+      w.economy.people[id]??=record();
+    }
   }
   for(const id of TRAVEL_IDS)if(w.accounts?.[id])w.economy.people[id]??=record();
 
@@ -600,7 +633,8 @@ function equipValcaron(w,id,day){
   const policy=
     VALCARON_PURCHASE[id]||
     AURELIUSKLOSTER_PURCHASE[id]||
-    MONASTERY_PURCHASE[id];
+    MONASTERY_PURCHASE[id]||
+    OUTLAW_PURCHASE[id];
   const r=activityFor(w,id);
   const before=[...a.deck];
   const oldToken=a.token;
@@ -1018,6 +1052,100 @@ function advanceMonastery(w,day,rng=Math.random,shop={}){
  return true;
 }
 
+function recoverOutlaw(w,id,day,shop,rng){
+ const a=w.accounts[id];
+ const stock=w.stocks?.outlawden;
+ const policy=OUTLAW_PURCHASE[id];
+
+ if(!a||!stock||!policy||!w.accounts.goblin||
+    activityFor(w,id).lastPurchase?.day===day)return false;
+
+ function available(item){
+  const product=shop[item];
+
+  if(!product||!stock[item]||product.drink||item==='bone')
+   return false;
+
+  if(product.badge&&R.TOKENS[item]?.kind!=='general')
+   return false;
+
+  if(!product.badge&&!R.TYPES[item])
+   return false;
+
+  return affordable(
+   a,PEOPLE[id],id==='goblin'?0:product.price
+  );
+ }
+
+ function buy(item){
+  return acquire(
+   w,id,item,day,
+   id==='goblin'?'ownShop':'shop',
+   shop[item].price,shop,'goblin',stock
+  );
+ }
+
+ const missing=Object.entries(policy.initial)
+  .filter(([item,count])=>
+   (a.owned[item]||0)<count&&available(item)
+  )
+  .map(([item])=>item);
+
+ if(missing.length&&rng()<.80)
+  return buy(missing[rand(rng,missing.length)]);
+
+ const badge=policy.initialBadge;
+
+ if(badge&&!a.tokens.includes(badge)&&
+    available(badge)&&rng()<.60)
+  return buy(badge);
+
+ return false;
+}
+
+function advanceOutlaw(w,day,rng=Math.random,shop={}){
+ const e=ensure(w);
+
+ if(!w.visitedOutlawden||e.outlawUpdatedDay>=day)
+  return false;
+
+ for(const id of OUTLAW_IDS){
+  if(w.accounts[id])income(w,id,day,rng);
+ }
+
+ if(day%4===0){
+  const replenishable=Object.fromEntries(
+   Object.entries(shop).filter(([id,item])=>
+    id!=='krendel-brandy'&&item.restock!==0
+   )
+  );
+
+  deliverAureliuskloster(
+   w,day,replenishable,
+   'outlawden','goblin','lastOutlawDelivery'
+  );
+ }
+
+ if(day%4===2){
+  const offset=Math.floor(day/4)%OUTLAW_IDS.length;
+
+  const order=[
+   ...OUTLAW_IDS.slice(offset),
+   ...OUTLAW_IDS.slice(0,offset)
+  ];
+
+  for(const id of order)
+   recoverOutlaw(w,id,day,shop,rng);
+ }
+
+ for(const id of OUTLAW_IDS){
+  if(w.accounts[id])equipValcaron(w,id,day);
+ }
+
+ e.outlawUpdatedDay=day;
+ return true;
+}
+
 return Object.freeze({
   PEOPLE,
   thomasRegion,
@@ -1032,7 +1160,8 @@ return Object.freeze({
   advanceTravel,
   advanceHaar,
   advanceValcaron,
-  advanceAureliuskloster
+  advanceAureliuskloster,
+  advanceOutlaw,
 });
 
 });

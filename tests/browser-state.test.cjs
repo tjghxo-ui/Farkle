@@ -923,6 +923,127 @@ test('fish can protect the AI but does not bank a reward from zero or end a matc
  c.run('switchTurn()');assert.equal(c.run('state.phase'),'done');assert.equal(c.run('state.winner'),'ai');
 });
 
+// v0.17.0 — Glory badge
+
+test('glory automatically banks all accumulated points on bust',()=>{
+ const b=browser();
+
+ b.run('profile.tokens=["glory"];profile.token="glory"');
+ encounter(b,'oswin');
+
+ b.run('state.scores.player=400;state.points=750;state.phase="rolling";state.pendingDice=[2,3,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+
+ assert.equal(b.run('state.scores.player'),1150);
+ assert.equal(b.run('state.points'),0);
+ assert.equal(b.run('state.tokenUsed.player'),true);
+ assert.equal(b.run('state.phase'),'bust');
+});
+
+test('glory is not consumed by a zero-point bust',()=>{
+ const b=browser();
+
+ b.run('profile.tokens=["glory"];profile.token="glory"');
+ encounter(b,'oswin');
+
+ b.run('state.points=0;state.phase="rolling";state.pendingDice=[2,3,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+
+ assert.equal(b.run('state.scores.player'),0);
+ assert.equal(b.run('state.tokenUsed.player'),false);
+});
+
+test('glory cannot be used twice in one match',()=>{
+ const b=browser();
+
+ b.run('profile.tokens=["glory"];profile.token="glory"');
+ encounter(b,'oswin');
+
+ b.run('state.points=750;state.phase="rolling";state.pendingDice=[2,3,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+
+ assert.equal(b.run('state.scores.player'),750);
+
+ b.run('beginSide("player");state.points=500;state.phase="rolling";state.pendingDice=[2,3,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+
+ assert.equal(b.run('state.scores.player'),750);
+ assert.equal(b.run('state.points'),0);
+ assert.equal(b.run('state.tokenUsed.player'),true);
+});
+
+test('glory cannot be manually activated with Q',()=>{
+ const b=browser();
+
+ b.run('profile.tokens=["glory"];profile.token="glory"');
+ encounter(b,'oswin');
+
+ keyboardChoice(b,[1,5,2,3]);
+ b.run('state.points=750;redraw()');
+
+ b.key('q');
+
+ assert.equal(b.run('state.tokenUsed.player'),false);
+ assert.equal(b.run('state.armed.player'),null);
+});
+
+test('glory automatically protects the AI on bust',()=>{
+ const b=browser();
+
+ b.run('world.accounts.oswin.tokens=["glory"];world.accounts.oswin.token="glory"');
+ encounter(b,'oswin','cash',5);
+
+ b.run('state.side="ai";state.scores.ai=400;state.points=750;state.phase="rolling";state.pendingDice=[2,3,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+
+ assert.equal(b.run('state.scores.ai'),1150);
+ assert.equal(b.run('state.points'),0);
+ assert.equal(b.run('state.tokenUsed.ai'),true);
+ assert.equal(b.run('state.phase'),'bust');
+});
+
+test('glory is suppressed by the Libra badge',()=>{
+ const b=browser();
+
+ b.run('profile.tokens=["glory"];profile.token="glory";world.accounts.oswin.tokens=["libra"];world.accounts.oswin.token="libra"');
+ encounter(b,'oswin');
+
+ b.run('state.points=750;state.phase="rolling";state.pendingDice=[2,3,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+
+ assert.equal(b.run('state.scores.player'),0);
+ assert.equal(b.run('state.tokenUsed.player'),false);
+});
+
+test('glory preserves its consumed state and score after reload',async()=>{
+ let b=browser();
+
+ b.run('profile.tokens=["glory"];profile.token="glory"');
+ encounter(b,'oswin');
+
+ b.run('state.scores.player=400;state.points=750;state.phase="rolling";state.pendingDice=[2,3,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.scores.player'),1150);
+ assert.equal(b.run('state.tokenUsed.player'),true);
+
+ await nextTimer(b);
+
+ assert.equal(b.run('state.scores.player'),1150);
+ assert.equal(b.run('state.turns.player'),1);
+ assert.equal(b.run('state.side'),'ai');
+});
+
+test('glory can reach the target score through automatic banking',()=>{
+ const b=browser();
+
+ b.run('world.accounts.oswin.tokens=["glory"];world.accounts.oswin.token="glory"');
+ encounter(b,'oswin','cash',5);
+
+ b.run('state.side="ai";state.scores.ai=1900;state.points=400;state.turns.player=1;state.phase="rolling";state.pendingDice=[2,3,4].map(value=>({type:"bone",value,rot:0}));resolveRoll()');
+
+ assert.equal(b.run('state.scores.ai'),2300);
+
+ b.run('switchTurn()');
+
+ assert.equal(b.run('state.phase'),'done');
+ assert.equal(b.run('state.winner'),'ai');
+});
 
 function meetSalt(b,id){
  b.run('goWorld("tavern");{const ids=World.tavernNpcs(world),weights=ids.map(id=>World.ALL_NPCS[id].weight[world.slot]),i=ids.indexOf('+JSON.stringify(id)+');if(i<0)throw Error("missing salt npc");World.meet(world,()=>(weights.slice(0,i).reduce((a,b)=>a+b,0)+weights[i]/2)/weights.reduce((a,b)=>a+b,0));renderWorld()}');
@@ -1571,7 +1692,8 @@ test('every implemented character shows its own selected wager acceptance throug
  for(const [id,n] of implemented){
   let b=browser();gear(b);
   const quoted=JSON.stringify(id),place=id==='marta'||id==='hester'||id==='fritz'?'shop':'tavern';
-  if(W.MONASTERY_NPCS[id]){
+  if(W.MONASTERY_NPCS[id]||
+   W.REGIONS.outlawden.npcs.includes(id)){
    b.run(`
     profile.coins=1000;
 
@@ -1580,7 +1702,8 @@ test('every implemented character shows its own selected wager acceptance throug
      'haarsternort',
      'valcaron',
      'aureliuskloster',
-     'monastery'
+      ${W.REGIONS.outlawden.npcs.includes(id)
+       ?"'outlawden'":"'monastery'"}
     ]){
      world.place='village';
 
@@ -1616,7 +1739,8 @@ test('every implemented character shows its own selected wager acceptance throug
 
    assert.equal(
     b.run('world.region'),
-    'monastery'
+    W.REGIONS.outlawden.npcs.includes(id)
+     ?'outlawden':'monastery'
    );
 
    assert.ok(
@@ -1738,6 +1862,7 @@ test('map hides names of unvisited regions, then reveals the visited region with
  '미발견 지역',
  '미발견 지역',
  '미발견 지역',
+ '미발견 지역',
  '미발견 지역'
 ]);
 
@@ -1750,6 +1875,7 @@ test('map hides names of unvisited regions, then reveals the visited region with
  [
  '브램필드',
  '살트비크',
+ '미발견 지역',
  '미발견 지역',
  '미발견 지역',
  '미발견 지역',
@@ -1789,7 +1915,7 @@ test('badge album stores ever-acquired badges after loss and bag lists only owne
  b.els.get('badgeNav').click();b.run('badgeCategory="unique";openModal("badges")');
  const row=b.els.get('modalBody').children[2].children.find(c=>c.getAttribute('data-badge-id')==='oak');
  assert.ok(row);assert.equal(row.children[row.children.length-1].textContent,'수집 기록');
- assert.equal(b.els.get('modalBody').children[1].textContent,'1 / 8 수집');
+ assert.equal(b.els.get('modalBody').children[1].textContent,'1 / 9 수집');
  b.els.get('closeModal').click();b.els.get('collectionNav').click();b.run('collectionCategory="badge";openModal("collection")');
  assert.equal(b.els.get('modalBody').children[1].children.length,1);
  b.run('collectionCategory="drinks";openModal("collection")');const drink=b.els.get('modalBody').children[1].children[0];
@@ -5358,4 +5484,77 @@ test('herb settlement displays authored Agnes dialogue in the work screen, pays 
  assert.equal(b.run('profile.coins'),before+15);
  assert.equal(b.els.get('worldView').hidden,false);
  assert.equal(b.run('finishLabor()'),false);
+});
+// v0.17.0 — Forgery badge
+
+function forgeryFixture(values=[1,2,5,5]){
+ const b=browser();
+ b.run('profile.tokens=["forgery"];profile.token="forgery"');
+ encounter(b,'oswin');
+ keyboardChoice(b,values);
+ return b;
+}
+
+test('forgery copies the source face and consumes once',()=>{
+ const b=forgeryFixture();
+ assert.equal(b.run('copyFace(1,2)'),true);
+ assert.equal(b.run('JSON.stringify(state.dice.map(d=>d.value))'),'[1,5,5,5]');
+ assert.equal(b.run('state.tokenUsed.player'),true);
+ assert.equal(b.run('copyFace(0,2)'),false);
+});
+
+test('forgery rejects identical faces and invalid indexes',()=>{
+ const b=forgeryFixture();
+ for(const args of ['2,3','1,1','0,9','-1,2']){
+  assert.equal(b.run(`copyFace(${args})`),false);
+ }
+ assert.equal(b.run('state.tokenUsed.player'),false);
+});
+
+test('forgery cannot rescue a bust',()=>{
+ const b=forgeryFixture();
+ b.run('state.phase="bust"');
+ assert.equal(b.run('copyFace(1,2)'),false);
+ assert.equal(b.run('state.tokenUsed.player'),false);
+});
+
+test('forgery is suppressed by Libra',()=>{
+ const b=browser();
+ b.run('profile.tokens=["forgery"];profile.token="forgery";world.accounts.oswin.tokens=["libra"];world.accounts.oswin.token="libra"');
+ encounter(b,'oswin');
+ keyboardChoice(b,[1,2,5,5]);
+ assert.equal(b.run('copyFace(1,2)'),false);
+ assert.equal(b.run('state.tokenUsed.player'),false);
+});
+
+test('AI can execute forgery',()=>{
+ const b=browser();
+ b.run('world.accounts.oswin.tokens=["forgery"];world.accounts.oswin.token="forgery"');
+ encounter(b,'oswin');
+ keyboardChoice(b,[1,2,5,5]);
+ b.run('state.side="ai";state.phase="ai-choice"');
+ assert.equal(b.run('copyFace(1,2)'),true);
+ assert.equal(b.run('state.tokenUsed.ai'),true);
+ assert.equal(b.run('state.tokenUsed.player'),false);
+ assert.equal(b.run('state.dice[1].value'),5);
+});
+test('forgery works through Q and consumes the badge once',()=>{
+ const b=browser();
+
+ b.run('profile.tokens=["forgery"];profile.token="forgery"');
+ encounter(b,'oswin');
+ keyboardChoice(b,[2,1,3,4,5,6]);
+
+ b.key('1');
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+
+ b.key('2');
+ assert.equal(b.els.get('tokenBtn').disabled,false);
+
+ b.key('q');
+
+ assert.equal(b.run('state.dice[0].value'),1);
+ assert.equal(b.run('state.dice[1].value'),1);
+ assert.equal(b.run('state.tokenUsed.player'),true);
+ assert.equal(b.els.get('tokenBtn').disabled,true);
 });

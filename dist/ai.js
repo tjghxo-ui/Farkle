@@ -157,7 +157,12 @@ function estimate(
    fixedFace
   ),risk=(STYLES[n.style]||STYLES.steady).risk;
   const extra=p=>badgeExtra(c,level,p);
-  const saved=p=>salvage?R.fishSalvage(p):0;
+  const gloryAvailable=
+   R.TOKENS[c.badge]?.autoSalvage&&!c.used;
+
+  const saved=p=>
+   gloryAvailable?p:
+   salvage?R.fishSalvage(p):0;
   const failed=contextValue(c,level,saved(points),0);
   let success=0;
   for(const e of d.events){
@@ -236,7 +241,47 @@ function estimate(
   const best=choices[0],bestBank=buildBank(c,level,best);
   // Avoid deliberately banking a loss or rolling away a completed winning reply.
   if(won(c,bestBank.total))return bestBank;
+
   const token=R.TOKENS[c.badge];
+  // Forgery seal
+if(c.badge==='forgery'&&!c.used){
+ let selected=null;
+ let improvement=level<=2?100:50;
+
+ for(let i=0;i<c.dice.length;i++){
+  for(let j=0;j<c.dice.length;j++){
+   if(i===j)continue;
+   if(c.dice[i].value===c.dice[j].value)continue;
+
+   const changed=c.dice.map((d,k)=>
+    k===i?{...d,value:c.dice[j].value}:d
+   );
+
+   const score=
+    R.legalChoices(changed,c.badge)[0]?.score||0;
+
+   if(!score)continue;
+
+   const next={...c,dice:changed,used:true};
+   const nextBank=buildBank(
+    next,level,R.legalChoices(changed,c.badge)[0]
+   );
+
+   if(won(next,nextBank.total)){
+    return {action:'copy-face',index:i,source:j};
+   }
+
+   const gain=score-best.score;
+
+   if(gain>improvement){
+    improvement=gain;
+    selected={action:'copy-face',index:i,source:j};
+   }
+  }
+ }
+
+ if(selected)return selected;
+}
 
   // Valcaron unique badge: rod
   if(token?.convertAll&&!c.used){

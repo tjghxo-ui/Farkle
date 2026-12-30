@@ -34,10 +34,10 @@ test('fish salvage is exactly half of current unbanked points including 25-point
  assert.deepEqual([0,50,150,750,1500].map(fishSalvage),[0,25,75,375,750]);assert.equal(TOKENS.fish.kind,'unique');
 });
 
-test('all eight unique items retain agreed flavor text; only smith enables a post-bust reroll',()=>{
+test('all nine unique items retain agreed flavor text; only smith enables a post-bust reroll',()=>{
  const {TOKENS}=require('../dist/rules.js');
  assert.deepEqual(Object.fromEntries(Object.entries(TOKENS).filter(([,v])=>v.kind==='unique').map(([k,v])=>[k,v.flavor])),{
-  oak:'어설픈 솜씨로 깎은 듯하다.',fish:'징표를 규정하는 법은 아직 없다.',compass:'가리키지 않더라도, 마음은 길을 안다.',royalring:'전설에 따르면, 크렌델레프 1세는 항상 반지를 착용하고 다녔다.',piratecompass:'자침이 항상 서쪽을 가리킨다면 북쪽도 알 수 있다.',rod:'작은 주름 하나조차 허투루 다루지 않은 치밀함이 엿보인다.',libra:'어느 쪽으로도 기울지 않는다.',divinity:'우리 죄를 사하여 주시옵고...'
+  oak:'어설픈 솜씨로 깎은 듯하다.',fish:'징표를 규정하는 법은 아직 없다.',compass:'가리키지 않더라도, 마음은 길을 안다.',royalring:'전설에 따르면, 크렌델레프 1세는 항상 반지를 착용하고 다녔다.',piratecompass:'자침이 항상 서쪽을 가리킨다면 북쪽도 알 수 있다.',rod:'작은 주름 하나조차 허투루 다루지 않은 치밀함이 엿보인다.',libra:'어느 쪽으로도 기울지 않는다.',divinity:'우리 죄를 사하여 주시옵고...',glory:'찢어진 흔적은 곧 그대들에도 도래하리라'
  });
  assert.deepEqual(Object.keys(TOKENS).filter(id=>TOKENS[id].bustRescue),['smith']);
  assert.equal(TOKENS.smith.reroll,1);assert.equal(TOKENS.luck.reroll,1);
@@ -141,7 +141,7 @@ test('Aureliuskloster dice are correctly evaluated by the weighted AI engine',()
 // Saint Aurelius Monastery dice balance
 
 test('Monastery dice rebalance preserves catalog size and prices',()=>{
- assert.equal(Object.keys(TYPES).length,43);
+ assert.equal(Object.keys(TYPES).length,46);
 
  assert.deepEqual(TYPES.monastery.weights,[4,3,3,2,4,3]);
  assert.deepEqual(TYPES.balance.weights,[5,3,3,3,3,5]);
@@ -333,4 +333,43 @@ test('Rebalanced dice use their new probabilities in AI calculations',()=>{
  near(balance.bust,14/22);
  near(balance.mean,650/22);
 });
+// v0.17.0 — Outlaw Hideout
 
+test('Thief recognizes the 3-5 combination',()=>{
+ assert.equal(scoring([3,5]),-1);
+ assert.equal(scoring([3,5],'thief'),200);
+ assert.equal(scoring([5,3],'thief'),200);
+});
+
+test('Thief prevents duplicate scoring',()=>{
+ assert.equal(scoring([3,5,1],'thief'),300);
+ assert.equal(scoring([3,5,5],'thief'),250);
+ assert.equal(scoring([3,5,3,5],'thief'),-1);
+ assert.equal(scoring([3,5,2],'thief'),-1);
+});
+
+test('Thief preserves existing higher scoring combinations',()=>{
+ assert.equal(scoring([1,2,3,4,5,6],'thief'),1500);
+ assert.equal(scoring([3,3,3,5],'thief'),350);
+});
+
+test('Thief finds the highest legal subset',()=>{
+ const dice=[2,3,4,5,6].map(value=>({value}));
+ assert.equal(legalChoices(dice,'thief')[0].score,200);
+});
+
+test('AI evaluates Thief probabilities correctly',()=>{
+ const AI=require('../dist/ai.js');
+ const types=['bone','bone'];
+ const normal=AI.distribution(types,true);
+ const thief=AI.distribution(types,true,'thief');
+
+ assert.ok(Math.abs(thief.mean-normal.mean-300/36)<1e-10);
+ assert.equal(thief.bust,normal.bust);
+});
+
+test('Outlaw dice retain approved weights',()=>{
+ assert.deepEqual(TYPES.goblin.weights,[1,4,4,4,1,2]);
+ assert.deepEqual(TYPES.fraud.weights,[1,1,1,1,1,1]);
+ assert.deepEqual(TYPES.devil.weights,[6,1,1,1,1,6]);
+});

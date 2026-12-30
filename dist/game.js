@@ -361,9 +361,11 @@ function loadPortrait(element,src,fallback=null){
 
 function setPortrait(element,id){
  const n=World.ALL_NPCS[id];
+ const src=id==='goblin'&&element.id==='worldPortrait'&&world.place==='shop'
+  ?'assets/characters/goblin-shop.webp'
+  :n?.portrait;
 
- loadPortrait(element,n?.portrait);
-
+ loadPortrait(element,src);
  element.setAttribute('alt',n.name+' 일러스트');
  framePortrait(element,id);
 }
@@ -817,7 +819,18 @@ function cubeNode(type,value,opts={}){
  if(opts.click){el.setAttribute('aria-pressed',!!opts.selected);el.addEventListener('click',opts.click)}
  if(opts.selected)el.classList.add('selected');
  if(opts.rolling){el.classList.add('rolling');el.style.setProperty('--delay',(opts.delay||0)+'ms');el.style.setProperty('--startx',(opts.startx||0)+'px')}
- let cube=document.createElement('div');cube.className='cube';for(let i=1;i<=6;i++){let face=document.createElement('div');face.className='face face'+i;for(let p=0;p<9;p++){let pip=document.createElement('div');pip.className='pip'+(pipPos[i].includes(p)?' on':'');face.append(pip)}if(i===1&&['lion','mask'].includes(type)){const center=face.children[4];center.classList.add('emblem-pip');center.textContent=type==='mask'?'☺':'🦁';}cube.append(face)}el.append(cube);
+ let cube=document.createElement('div');cube.className='cube';for(let i=1;i<=6;i++){let face=document.createElement('div');face.className='face face'+i;if(type==='devil'){
+ const number=document.createElement('span');
+ number.textContent=i;
+ number.style.cssText="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;container-type:normal;font-family:'UnifrakturMaguntia',serif;font-size:65cqw;font-weight:400;line-height:1;color:#e8d8bd;";
+ face.append(number);
+}else{
+ for(let p=0;p<9;p++){
+  let pip=document.createElement('div');
+  pip.className='pip'+(pipPos[i].includes(p)?' on':'');
+  face.append(pip);
+ }
+}if(i===1&&['lion','mask'].includes(type)){const center=face.children[4];center.classList.add('emblem-pip');center.textContent=type==='mask'?'☺':'🦁';}cube.append(face)}el.append(cube);
  if(opts.keyIndex!=null)el.setAttribute('aria-keyshortcuts',String(opts.keyIndex));
  return el;
 }
@@ -945,6 +958,7 @@ function canUsePlayerBadge(){
  const token=TOKENS[id];
 
  if(!inMatchView||!token||token.passive||
+    token.autoSalvage||
     state.tokenUsed.player||state.side!=='player'){
   return false;
  }
@@ -967,7 +981,12 @@ if(token.convertAll){
       d.value!==token.convertAll.to
   );
  }
+ if(token.copyFace){
+  if(!canSelect()||state.selection.size!==2)return false;
 
+  const [index,source]=[...state.selection];
+  return state.dice[index].value!==state.dice[source].value;
+ }
  if(token.shift){
   if(!canSelect()||state.selection.size!==1)return false;
 
@@ -1020,6 +1039,8 @@ function renderTableBadge(side){
   control.textContent=
    suppressed?'효과 무효화':
    token?.passive?'상시 적용':
+   token?.autoSalvage?
+    (used?'사용 완료':'자동 발동'):
    token?'징표 사용':'징표 없음';
  }
 
@@ -1028,6 +1049,9 @@ function renderTableBadge(side){
   token?.passive?'상시 적용':
   armed?'활성화됨':
   used?'사용 완료':
+  token?.autoSalvage?'미사용 · 자동 발동':
+    player&&token?.copyFace?
+   '첫 번째 선택 눈을 두 번째 선택 눈으로 변경 · Q로 사용':
   player
    ?(available?'미사용 · Q로 사용':
      '미사용 · 아직 사용할 수 없음')
@@ -1331,6 +1355,41 @@ function resolveRoll(){
    // Generate and checkpoint the replacement roll immediately.
    return roll(state.dice.map(d=>d.type));
   }
+    if(
+   TOKENS[equippedBadge(side)]?.autoSalvage &&
+   !state.tokenUsed[side] &&
+   state.points>0
+  ){
+   const saveId=equippedBadge(side);
+   const saved=state.points;
+
+   state.tokenUsed[side]=true;
+   state.scores[side]+=saved;
+   state.armed[side]=null;
+   state.retainIndex=null;
+   state.points=0;
+   state.selection.clear();
+   state.phase='bust';
+
+   react(side+'Bust');
+
+   notice(
+    TOKENS[saveId].name+' · '+
+    saved.toLocaleString('ko-KR')+'점 확정',
+    'good'
+   );
+
+   log(
+    (side==='player'?'나':rivalName())+
+    ' · '+TOKENS[saveId].name+
+    ' · '+saved+'점 확정',
+    'good'
+   );
+
+   redraw();
+   later(switchTurn,1450);
+   return;
+  }
   if(['fish','patience'].includes(state.armed[side])){
    const saveId=state.armed[side],saved=Math.min(saveId==='patience'?500:Infinity,FarkleRules.fishSalvage(state.points));
    state.scores[side]+=saved;state.armed[side]=null;state.points=0;state.selection.clear();state.phase='bust';
@@ -1538,6 +1597,45 @@ function convertAllDice(){
  return true;
 }
 
+function copyFace(index,source){
+ const side=state.side;
+ const id=equippedBadge(side);
+
+ if(id!=='forgery'||
+    state.tokenUsed[side]||
+    !['choosing','ai-choice'].includes(state.phase)||
+    !Number.isInteger(index)||
+    !Number.isInteger(source)||
+    index===source||
+    !state.dice[index]||
+    !state.dice[source]){
+  return false;
+ }
+
+ const next=state.dice[source].value;
+
+ if(state.dice[index].value===next){
+  return false;
+ }
+
+ state.tokenUsed[side]=true;
+
+ log(
+  (side==='player'?'나':rivalName())+
+  ' · '+TOKENS[id].name+' 사용',
+  'good'
+ );
+
+ state.phase='rolling';
+ state.selection.clear();
+
+ state.pendingDice=state.dice.map((d,i)=>
+  i===index?{...d,value:next}:d
+ );
+
+ resolveRoll();
+ return true;
+}
 
 function flipCompass(index){
  const side=state.side;
@@ -1585,7 +1683,9 @@ function aiChoose(){
  if(decision.action==='convert-all')return convertAllDice();
  if(decision.action==='flip-all')return flipAllDice();
  if(decision.action==='flip')return flipCompass(decision.index);
-
+ if(decision.action==='copy-face'){
+  return copyFace(decision.index,decision.source);
+ }
  if(decision.action==='reroll'){
   state.tokenUsed.ai=true;log(rivalName()+' · '+TOKENS[equippedBadge('ai')].name+' 사용','good');return roll(null,decision.indexes??decision.index);
  }
@@ -1758,6 +1858,12 @@ if(TOKENS[token]?.retain){
  return;
 }
 
+ if(TOKENS[token]?.copyFace){
+  const [index,source]=[...state.selection];
+  if(copyFace(index,source))sound('ui');
+  return;
+ }
+
  if(TOKENS[token]?.convertAll){
   convertAllDice();
   return;
@@ -1816,6 +1922,7 @@ function pageSize(kind){
  if(kind==='journal')return w<=760&&h>w?4:3;
  if(kind==='travel')return h<500?2:3;
  if(kind==='reference')return w<=760||(w>h&&h<=650)?1:3;
+ if(kind==='fixed-choices')return 4;
  if(kind==='choices')return h<500?4:w<600?4:6;
  if(kind==='drinks')return h<500?3:6;
  if(kind==='cards')return w<=760&&h>w?2:3;
@@ -2218,7 +2325,14 @@ function renderEncounter(e){
   }
   if(!choices.length)list.append(div('world-description','지금은 걸 만한 것이 없다.'));
  }
- paginateGrid(list,'offers-'+e.npcId,'choices');
+ const fixedChoices=Array.isArray(n.stakes);
+ list.classList.toggle('fixed-choices',fixedChoices);
+
+ paginateGrid(
+  list,
+  'offers-'+e.npcId,
+  fixedChoices?'fixed-choices':'choices'
+ );
  $('tradeBrowseBtn').hidden=!trader||!!selected||tradeBrowsing;
  $('tradeCatalog').hidden=!trader||!tradeBrowsing;$('tradeItems').replaceChildren();
  if(trader&&tradeBrowsing){
@@ -2415,13 +2529,29 @@ function renderShop(show,open){
  $('shopChallengeBtn').hidden=!canChallengeMerchant();
  if(shopBrowsing){
   for(const [id,item] of Object.entries(World.shopCatalog(world))){
-    $('shopItems').append(
-      item.drink
-        ?shopDrinkCard(id)
-        :item.badge
-          ?tokenCard(id,true)
-          :itemCard(id,true)
-    );
+    const card=item.drink
+      ?shopDrinkCard(id)
+      :item.badge
+        ?tokenCard(id,true)
+        :itemCard(id,true);
+
+    if(world.region==='outlawden'){
+      const kind={
+        goblin:'goblin',
+        fraud:'fraud',
+        'krendel-brandy':'brandyTalk'
+      }[id];
+
+    if(kind){
+      card.onclick=e=>{
+       if(e.target.closest('button'))return;
+       shopReply=Dialogue.shopLine(world,kind);
+       $('shopLine').textContent='“'+shopReply+'”';
+      };
+     }
+    }
+
+     $('shopItems').append(card);
   }
  }
  paginateGrid($('shopItems'),'shop-'+world.region+'-'+(World.venueId(world,'shop')||''));
@@ -2586,7 +2716,17 @@ function purchase(id,source=null){
  try{
   const price=World.buy(world,profile,id,source);
   if(source){tradeBrowsing=true;tradeReply=Dialogue.traderShop(world,source).purchase;}
-else{shopBrowsing=true;shopReply=Dialogue.shopLine(world,world.region==='monastery'&&price>=150?'high':'purchase')||'좋은 거래였어요. 또 필요한 게 있으세요?';}
+else{
+ shopBrowsing=true;
+ const kind=world.region==='outlawden'
+  ?id==='krendel-brandy'?'brandy':
+   price>=150?'expensive':'purchase'
+  :world.region==='monastery'&&price>=150
+   ?'high':'purchase';
+
+ shopReply=Dialogue.shopLine(world,kind)
+  ||'좋은 거래였어요. 또 필요한 게 있으세요?';
+}
   worldMessage(
   (TYPES[id]||TOKENS[id]||World.DRINKS[id]).name
     +' · −'+price+'크렌',
@@ -2596,7 +2736,7 @@ else{shopBrowsing=true;shopReply=Dialogue.shopLine(world,world.region==='monaste
 renderWorld();
 renderLoadout();
  }catch(e){
-  if(!source&&world.region==='monastery'){
+  if(!source&&['monastery','outlawden'].includes(world.region)){
    const kind=e.message==='소지금이 부족합니다.'?'poor':e.message==='판매 재고가 없습니다.'?'soldOut':null;
    if(kind){shopReply=Dialogue.shopLine(world,kind);renderWorld();}
   }
@@ -2609,7 +2749,7 @@ for(const [type,id] of Object.entries(NAV_MODAL))$(id).onclick=()=>openModal(typ
 function depart(dest=World.travelDestination(world)){if(!World.canTravel(world,profile,dest)||worldTransitionActive||!unlocked()||inMatchView||modalType!=='travel')return false;closeModal();return runWorldTransition('travel',()=>{World.travel(world,profile,Math.random,null,dest);goWorld(world.place,true);worldMessage(World.regionInfo(world).name+'에 도착했다.','good');},dest);}
  $('travelBtn').onclick=()=>openModal('travel');
  $('returnHubBtn').onclick=()=>{
-  if(world.region==='monastery'&&world.place==='shop')return leaveMonasteryShop();
+  if(['monastery','outlawden'].includes(world.region)&&world.place==='shop')return leaveMonasteryShop();
   goWorld('village');
  };
  $('tradeBrowseBtn').onclick=()=>{if(!world.encounter||world.encounter.started||!World.traderCatalog(world,world.encounter.npcId))return;tradeBrowsing=true;tradeReply='';renderWorld();};
@@ -2618,7 +2758,7 @@ function depart(dest=World.travelDestination(world)){if(!World.canTravel(world,p
 $('shopBrowseBtn').onclick=()=>{if(world.place!=='shop'||!World.shopOpen(world)||world.encounter?.npcId===World.merchantId(world))return;shopBrowsing=true;shopReply='';worldMessage('');renderWorld();};
 $('shopBackBtn').onclick=()=>{shopBrowsing=false;shopReply='';worldMessage('');renderWorld();};
 function leaveMonasteryShop(){
- const line=world.region==='monastery'&&world.place==='shop'&&World.shopOpen(world)&&!world.encounter
+ const line=['monastery','outlawden'].includes(world.region)&&world.place==='shop'&&World.shopOpen(world)&&!world.encounter
   ?Dialogue.shopLine(world,'leave'):null;
  goWorld('village');
  if(line&&world.place==='village')worldMessage(line);
@@ -2636,6 +2776,14 @@ $('meetBtn').onclick=()=>spendTime();$('challengeBtn').onclick=openEncounter;$('
 $('declineBtn').onclick=()=>{try{World.decline(world);if(World.stopDue(world))return resumeJourney();tradeBrowsing=false;tradeReply='';worldMessage(world.place==='shop'?'':'손님이 자리를 떠났다.');renderWorld()}catch(e){worldMessage(e.message,'bad')}};
 // Painted work dice reuse the match cube geometry without inventory bonuses.
 const WORK_MARKS={
+'barrel-intact':{
+ name:'멀쩡한 술통',mark:'▰',
+ color:'#9c6334',image:'barrel-intact.webp'
+},
+'barrel-broken':{
+ name:'깨진 술통',mark:'✕',
+ color:'#963e32',image:'barrel-broken.webp'
+},  
  'herb-plantain':{name:'질경이',mark:'잎',color:'#48663a',image:'herb-plantain.webp'},
  'herb-yarrow':{name:'서양톱풀',mark:'흰꽃',color:'#766b47',image:'herb-yarrow.webp'},
  'herb-sage':{name:'세이지',mark:'보라꽃',color:'#705080',image:'herb-sage.webp'},
@@ -2696,8 +2844,8 @@ function workCube(value,i,held,animate){
  el.setAttribute('aria-label',(i+1)+'번 '+face.name+(held?' 보관됨':''));
  el.setAttribute('aria-pressed',held);
  el.setAttribute('aria-keyshortcuts',String(i+1));
- el.title=face.name;
- el.disabled=a.rerolled;
+ el.title=a.region==='outlawden'?'':face.name;
+ el.disabled=a.rerolled||a.region==='outlawden';
  el.addEventListener('click',()=>toggleWorkDie(i));
  el.classList.toggle('selected',held);
  el.classList.toggle('work-tumble',animate);
@@ -2713,14 +2861,17 @@ function workCube(value,i,held,animate){
   const glyph=div('work-glyph work-mark-'+faces[j],mark.mark);
   if(mark.image){
    const img=document.createElement('img');
-   img.alt=mark.name;
+   img.alt=a.region==='outlawden'?'':mark.name;
    img.style.width='100%';
    img.style.height='100%';
    img.style.objectFit='contain';
    img.onload=()=>glyph.replaceChildren(img);
    img.src='assets/work/'+mark.image;
   }
-  side.append(glyph,div('work-face-label',mark.label||mark.name));
+  side.append(glyph);
+    if(a.region!=='outlawden'){
+    side.append(div('work-face-label',mark.label||mark.name));
+  }
   cube.append(side);
  }
  el.append(cube);
@@ -2749,6 +2900,7 @@ function renderWork(animated=[]){
  $('workView').setAttribute('data-region',a.region);
  $('workRegion').textContent=region.name;$('workTitle').textContent=region.workName;$('workDay').textContent=a.day+'일차 · '+World.TIMES[a.slot];
  $('workAmountLabel').textContent=
+  a.region==='outlawden'?'남은 술통':
   herb?herbProgressText(result):
   a.region==='aureliuskloster'
     ?'수확량 (포도 '+result.grapes+' · 바구니 '+result.capacity+')'
@@ -2767,6 +2919,8 @@ function renderWork(animated=[]){
   wrap.append(workCube(v,i,held,animated.includes(i)),div('work-die-key',String(i+1)));dice.append(wrap);
  });
  $('workLegend').textContent=
+   a.region==='outlawden'
+   ?'깨진 술통은 자동 잠금 · 재굴림 횟수와 남은 술통에 따라 보수 지급':
   herb?[
    '아그네스: “'+Dialogue.monasteryLaborLine('노동 의뢰')+'”',
    Dialogue.monasteryLaborLine('노동 시작',[a.day,a.slot].join('|')),
@@ -2782,11 +2936,13 @@ function renderWork(animated=[]){
   :fish
   ?'같은 생선 2개 = 상자 1개'
   :'돌 0 · 밀 1 · 밀단 2';
- $('workHint').textContent=herb
+$('workHint').textContent=a.region==='outlawden'
+  ?'재굴림 '+a.rerollsUsed+'회 · '+(result.amount===0?'모든 술통 파손':'계속 운반하거나 정산하세요.')
+  :herb
   ?(a.rerolled?'재굴림 완료':'주사위 보관 · 남은 재굴림 '+(World.workJob(world).rerolls-a.rerollsUsed)+'회')
   :a.rerolled?'재굴림 완료':'주사위 보관 · 재굴림 1회';
- $('workRerollBtn').disabled=a.rerolled||a.held.length===a.dice.length;
- $('workFinishBtn').disabled=false;
+$('workRerollBtn').disabled=a.rerolled||a.held.length===a.dice.length;
+$('workFinishBtn').disabled=false;
  syncNav();$('wallet').textContent=profile.coins.toLocaleString('ko-KR');save();
 }
 function toggleWorkDie(i){
@@ -2832,7 +2988,7 @@ function handleWorkKey(e){
  const key=e.code==='KeyA'?'a':e.key?.toLowerCase();
  if(e.repeat){if(/^[1-7]$/.test(key)||['a',' ','enter'].includes(key))e.preventDefault();return;}
  if(/^[1-7]$/.test(key)){e.preventDefault();toggleWorkDie(Number(key)-1);}
- else if(key==='a'&&!world.activeWork.rerolled){e.preventDefault();world.activeWork.held=[];sound('release');renderWork();}
+ else if(key==='a'&&!world.activeWork.rerolled&&world.activeWork.region!=='outlawden'){e.preventDefault();world.activeWork.held=[];sound('release');renderWork();}
  else if(key===' '){e.preventDefault();rerollLabor();}
  else if(key==='enter'){e.preventDefault();finishLabor();}
 }

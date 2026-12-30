@@ -17,6 +17,20 @@
   const i=Math.max(0,Math.min(SLOTS,Number.isInteger(slot)?slot:0));
   const location=['village','tavern','shop'].includes(place)?place:'village';
   
+  if(region==='outlawden'){
+   const image=location==='tavern'
+     ?'bottomless-barrel.webp'
+     :location==='shop'
+      ?'goblins-treasure.webp'
+      :'outlaw-den.webp';
+
+   return {
+     slot:i,time:TIMES[i]||'밤',
+     light:LIGHTS[i],
+     image:'assets/scenes/'+image
+   };
+  }
+
   if(region==='monastery'){
     const phase=['morning','day','day','afternoon','evening','night'][i];
     const image=location==='tavern'
@@ -280,6 +294,74 @@ for(const [id,n] of Object.entries(MONASTERY_NPCS)){
  n.line='한 판 하시겠습니까?';
 }
 
+const OUTLAW_NPCS={
+ cornelis:{
+  name:'코르넬리스 반 헤민',role:'무법자들의 두목',
+  coins:2000,min:50,max:200,stakes:[50,100,150,200],
+  extra:['devil','devil','devil','dragonbone','dragonbone','dragonbone'],
+  badges:['glory'],specialBadge:'glory',
+  skill:5,style:'calculated'
+ },
+hassan:{
+   name:'하산 사바흐',role:'전직 암살자',
+   coins:1500,min:40,max:150,stakes:[40,80,100,150],
+   extra:Array(6).fill('fraud'),
+   badges:['forgery'],skill:5,style:'calculated'
+ },
+ headless_horseman:{
+  name:'목 없는 기수',role:'의문의 인물',
+  coins:800,min:30,max:100,stakes:[30,50,80,100],
+  extra:Array(6).fill('devil'),
+  badges:['initiative'],skill:4,style:'calculated'
+ },
+ alvida:{
+  name:'아비다',role:'자칭 해적 선장',
+  coins:3000,min:50,max:200,stakes:[50,100,150,200],
+  extra:['navigator','navigator','coral','coral','golden','golden'],
+  badges:['deception'],skill:4,style:'bold'
+ },
+ goblin:{
+  name:'고블린',role:'상인',
+  coins:1800,min:30,max:120,stakes:[30,60,100,120],
+  extra:['goblin','goblin','goblin','goblin','devil','devil'],
+  badges:['forgery'],skill:3,style:'bold'
+ },
+ brook:{
+  name:'쇠 몽둥이 브룩',role:'전직 용병',
+  coins:600,min:20,max:80,stakes:[20,40,60,80],
+  extra:['mercenary','mercenary','mercenary','mercenary','devil','devil'],
+  badges:['courage'],skill:3,style:'bold'
+ },
+ wolf:{
+  name:'볼프',role:'운반꾼',
+  coins:750,min:20,max:80,stakes:[20,40,60,80],
+  extra:['barrel','barrel','barrel','barrel','farmer','farmer'],
+  badges:['temperance'],skill:3,style:'steady'
+ },
+ robin:{
+  name:'로빈',role:'도둑',
+  coins:120,min:5,max:30,stakes:[5,10,20,30],
+  extra:['goblin','goblin','unfinished','trickwood'],
+  badges:['thief'],skill:2,style:'bold'
+ }
+};
+
+for(const [id,n] of Object.entries(OUTLAW_NPCS)){
+ n.preferredDrinks=({
+  cornelis:['wine'],
+  hassan:['grape-moonshine'],
+  headless_horseman:[],
+  alvida:['rum'],
+  goblin:['moonshine'],
+  brook:['beer'],
+  wolf:['moonshine'],
+  robin:['beer']
+ })[id];
+ n.weight=Array(SLOTS).fill(1);
+ n.portrait='assets/characters/'+id+'.webp';
+ n.line=id==='headless_horseman'?'......':'한 판 하겠나?';
+}
+
 const ALL_NPCS={
   ...NPCS,
   ...SALT_NPCS,
@@ -287,6 +369,7 @@ const ALL_NPCS={
   ...VALCARON_NPCS,
   ...AURELIUSKLOSTER_NPCS,
   ...MONASTERY_NPCS,
+  ...OUTLAW_NPCS,
   ...TRAVEL_NPCS
 };
 
@@ -349,7 +432,8 @@ const DRINKS=Object.freeze({
   },
   'krendel-brandy':{
     name:'크렌델 브랜디',
-    price:20,
+    price:5000,
+    shopOnly:true,
     description:'한 모금이면 몸속 깊은 곳까지 따뜻해진다. 아니, 뜨거워진다.'
   }
 });
@@ -418,6 +502,21 @@ const MONASTERY_SHOP={
  justice:{stock:3,price:150,badge:true,restock:1}
 };
 
+const OUTLAW_SHOP={
+ goblin:{stock:8,price:45,restock:3},
+ fraud:{stock:8,price:30,restock:3},
+ devil:{stock:4,price:180,restock:2},
+ dragonbone:{stock:3,price:140,restock:1},
+ golden:{stock:2,price:300,restock:1},
+ thief:{stock:3,price:160,badge:true,restock:1},
+ forgery:{stock:3,price:140,badge:true,restock:1},
+ deception:{stock:2,price:125,badge:true,restock:1},
+ initiative:{stock:2,price:110,badge:true,restock:1},
+ 'krendel-brandy':{
+  stock:1,price:5000,drink:true,restock:0
+ }
+};
+
 const REGIONS={
   bramfield:{name:'브램필드',tavern:'오스윈의 선술집',shopName:'마르타의 잡화점',merchant:'marta',tavernKeeper:'oswin',drinks:['beer','cider','mead','wine'],npcs:Object.keys(NPCS),shop:SHOP,maxStake:30,workPay:5,workName:'밀 수확하기',tavernDescription:'장작불과 주사위'},
   saltvik:{name:'살트비크',tavern:'로언의 야외 선술집',shopName:'헤스터의 잡화점',merchant:'hester',tavernKeeper:'rowan',drinks:['beer','cider','wine','moonshine'],npcs:[...Object.keys(SALT_NPCS),'felix'],shop:SALT_SHOP,maxStake:50,workPay:7,workName:'생선 분류하기',tavernDescription:'바닷바람과 주사위'},
@@ -466,7 +565,21 @@ const REGIONS={
     workPay:5,
     workName:'약초 구해오기',
     tavernDescription:'촛불과 포도주'
-  }
+  },
+  outlawden:{
+    name:'무법자의 소굴',
+    hub:'은신처',
+    tavern:'밑 빠진 술통',
+    shopName:'고블린의 보물',
+    merchant:'goblin',
+    drinks:['moonshine','grape-moonshine','rum','beer'],
+    npcs:Object.keys(OUTLAW_NPCS),
+    shop:OUTLAW_SHOP,
+    maxStake:200,
+    workPay:0,
+    workName:'술통 옮기기',
+    tavernDescription:'밀주와 모닥불'
+  },
 
 };
 const TRAVEL_FARE=15;
@@ -614,6 +727,7 @@ function introduceValcaron(w,player){
  // Undirected road graph: each connection is declared once.
  
  const ROADS=Object.freeze([
+  {from:'aureliuskloster',to:'outlawden',days:1,fare:TRAVEL_FARE},
   {from:'bramfield',to:'saltvik',days:1,fare:TRAVEL_FARE},
   {from:'saltvik',to:'haarsternort',days:5,fare:35},
   {from:'haarsternort',to:'valcaron',days:3,fare:25},
@@ -646,7 +760,35 @@ function introduceValcaron(w,player){
 
   return out;
 }
- 
+
+function ensureOutlaw(w){
+ if(!w.visitedOutlawden&&w.region!=='outlawden')return;
+ w.visitedOutlawden=true;
+ w.stocks??={};
+
+ const stock=w.stocks.outlawden??={};
+
+ for(const [id,item] of Object.entries(OUTLAW_SHOP)){
+  if(!Object.hasOwn(stock,id))stock[id]=item.stock;
+ }
+
+ for(const [id,n] of Object.entries(OUTLAW_NPCS)){
+  w.accounts[id]??=account({
+   ...n,badges:n.badges.filter(b=>b!==n.specialBadge)
+  });
+ }
+ if(!w.hassanForgeryInitialized&&w.accounts.hassan){
+  const a=w.accounts.hassan;
+  if(!a.tokens.includes('forgery')){
+    a.tokens.push('forgery');
+  }
+  a.token='forgery';
+  w.hassanForgeryInitialized=true;
+ }
+
+ if(w.region==='outlawden')w.stock=stock;
+}
+
 function ensureMonastery(w){
  if(!w.visitedMonastery&&w.region!=='monastery')return;
  w.visitedMonastery=true;
@@ -677,6 +819,13 @@ function introduceDivinity(w,player){
 }
 
 function arrive(w,player,dest){
+  if(dest==='outlawden'){
+    w.stocks??={bramfield:w.stock};
+    w.visitedOutlawden=true;
+    ensureOutlaw(w);
+    ensureSpecialBadges(w,player);
+    E.ensure(w);
+  }
   if(dest==='saltvik')introduceSaltvik(w,player);
   if(dest==='haarsternort')introduceHaar(w,player);
   if(dest==='valcaron')introduceValcaron(w,player);
@@ -773,7 +922,8 @@ function ensureRegions(w){
     !w.visitedHaarsternort&&
     !w.visitedValcaron&&
     !w.visitedAureliuskloster&&
-    !w.visitedMonastery&&w.region!=='monastery')return;
+    !w.visitedMonastery&&w.region!=='monastery'&&
+    !w.visitedOutlawden&&w.region!=='outlawden')return;
 
   w.stocks??={bramfield:stockFor(SHOP),saltvik:stockFor(SALT_SHOP)};
 
@@ -810,6 +960,7 @@ function ensureRegions(w){
   ensureValcaronShop(w);
   ensureAureliusklosterShop(w);
   ensureMonastery(w);
+  ensureOutlaw(w);
 
 }
 
@@ -840,7 +991,7 @@ function ensureRegions(w){
  // Preserve an already-reserved encounter, including pre-schedule saves.
  function encounterPlace(e){return e?.place==='shop'?'shop':'tavern';}
  function merchantLocation(w,slot=sceneSlot(w),id=merchantId(w)){
-  if(['aureliuskloster','monastery'].includes(w.region)&&!w.journey){
+  if(['aureliuskloster','monastery','outlawden'].includes(w.region)&&!w.journey){
    if(w.encounter?.npcId===id)return encounterPlace(w.encounter);
    if(slot>=SLOTS)return 'home';
    return slot<4?'shop':'tavern';
@@ -887,9 +1038,12 @@ function ensureRegions(w){
  function drinkCatalog(w){
   return Object.fromEntries(
     (stopKind(w)?w.journey.drinks:regionInfo(w).drinks||[])
-      .map(id=>[id,DRINKS[id]])
-      .filter(([,d])=>d&&!d.shopOnly)
-  );
+    .map(id=>[id,DRINKS[id]])
+    .filter(([id,d])=>d&&(
+      !d.shopOnly||
+      (!w.journey&&w.region==='outlawden'&&id==='grape-moonshine')
+    ))
+ );
 }
  function drinkCount(player,id){
   const n=player.drinks?.[id];return Object.hasOwn(DRINKS,id)&&Number.isSafeInteger(n)&&n>0?n:0;
@@ -904,7 +1058,8 @@ function ensureRegions(w){
  }
  function canBuyDrink(w,player,id){
   const drink=drinkCatalog(w)[id],keeper=w.accounts[regionInfo(w).tavernKeeper];
-  return w.place==='tavern'&&canSpend(w)&&!!drink&&(!!keeper||stopKind(w)==='inn')&&player.coins>=drink.price&&drinkCount(player,id)<Number.MAX_SAFE_INTEGER;
+  return w.place==='tavern'&&canSpend(w)&&!!drink&&(!!keeper||stopKind(w)==='inn'||
+    (!w.journey&&w.region==='outlawden'))&&player.coins>=drink.price&&drinkCount(player,id)<Number.MAX_SAFE_INTEGER;
  }
  function buyDrink(w,player,id){
   if(!canBuyDrink(w,player,id))throw Error('지금은 술을 살 수 없다.');
@@ -1023,10 +1178,22 @@ E.advanceAureliuskloster(
   AURELIUSKLOSTER_SHOP
 );
 E.advanceMonastery(w,next,rng,MONASTERY_SHOP);
+E.advanceOutlaw(w,next,rng,OUTLAW_SHOP);
 
   w.day=next;w.slot=0;w.met={};w.drinkMet={};w.tableDrink=null;w.matches=0;w.workCount=0;w.encounter=null;w.place='village';}
  // Work dice are fair six-sided dice, independent of the player's equipment.
  const WORK_JOBS=Object.freeze({
+    outlawden:Object.freeze({
+    count:6,
+    faces:[
+      'barrel-intact',
+      'barrel-intact',
+      'barrel-intact',
+      'barrel-intact',
+      'barrel-intact',
+      'barrel-broken'
+    ]
+  }),
   monastery:Object.freeze({
    count:6,
    faces:['herb-plantain','herb-yarrow','herb-sage','herb-stjohn','herb-poison','herb-stone'],
@@ -1074,6 +1241,13 @@ E.advanceMonastery(w,next,rng,MONASTERY_SHOP);
    active.order=herbOrder(rng);
    active.rerollsUsed=0;
   }
+    if(w.region==='outlawden'){
+    active.rerollsUsed=0;
+    active.held=active.dice
+      .map((n,i)=>n===5?i:-1)
+      .filter(i=>i>=0);
+    active.rerolled=active.held.length===6;
+  }
   w.slot++;w.workCount=count+1;w.activeWork=active;return active;
 
  }
@@ -1089,24 +1263,71 @@ E.advanceMonastery(w,next,rng,MONASTERY_SHOP);
     a.rerolled!==(a.rerollsUsed===3))){
    delete w.activeWork;return null;
   }
+    if(a.region==='outlawden'){
+    if(!Number.isSafeInteger(a.rerollsUsed)||
+       a.rerollsUsed<0){
+      delete w.activeWork;
+      return null;
+    }
+    a.held=a.dice
+      .map((n,i)=>n===5?i:-1)
+      .filter(i=>i>=0);
+    a.rerolled=a.held.length===6;
+  }
   a.held=[...new Set(a.held)];return a;
 
  }
  function toggleWork(w,i){
+  if(w.activeWork?.region==='outlawden')return false;
   const a=w.activeWork;if(!a||a.rerolled||!Number.isInteger(i)||i<0||i>=a.dice.length)return false;
   if(a.held.includes(i))a.held=a.held.filter(n=>n!==i);else a.held.push(i);return true;
  }
- function rerollWork(w,rng=Math.random){
-  const a=w.activeWork;if(!a||a.rerolled||a.held.length===a.dice.length)return false;
-  a.dice=a.dice.map((n,i)=>a.held.includes(i)?n:workFace(rng));
-  if(a.region==='monastery'){
-   a.rerollsUsed++;
-   a.rerolled=a.rerollsUsed>=workJob(w).rerolls;
-  }else a.rerolled=true;
+function rerollWork(w,rng=Math.random){
+  const a=w.activeWork;
+  if(!a||a.rerolled||a.held.length===a.dice.length)return false;
+
+  a.dice=a.dice.map((n,i)=>
+    a.held.includes(i)?n:workFace(rng)
+  );
+
+  if(a.region==='outlawden'){
+    a.rerollsUsed++;
+    a.held=a.dice
+      .map((n,i)=>n===5?i:-1)
+      .filter(i=>i>=0);
+    a.rerolled=a.held.length===6;
+  }else if(a.region==='monastery'){
+    a.rerollsUsed++;
+    a.rerolled=a.rerollsUsed>=workJob(w).rerolls;
+  }else{
+    a.rerolled=true;
+  }
+
   return true;
- }
+}
  function workResult(w){
   const a=w.activeWork;if(!a)return null;
+  if(a.region==='outlawden'){
+    const amount=a.dice.filter(n=>n!==5).length;
+    const rounds=a.rerollsUsed;
+    const multiplier=
+      rounds>=16?5:
+      rounds>=13?3:
+      rounds>=10?2:
+      rounds>=7?1.5:1;
+
+    const pay=Math.floor(rounds*amount*multiplier);
+
+    return {
+      amount,
+      broken:6-amount,
+      rounds,
+      multiplier,
+      base:0,
+      bonus:pay,
+      pay
+    };
+  }
 
   if(a.region==='monastery'){
    const orders=a.order.map(o=>({
@@ -1162,7 +1383,7 @@ E.advanceMonastery(w,next,rng,MONASTERY_SHOP);
   player.coins+=result.pay;delete w.activeWork;return result;
  }
  function work(w,player){
-  if(w.region==='monastery'||w.journey||!canSpend(w))throw Error('오늘의 남은 시간이 없습니다.');
+  if(w.region==='outlawden'||w.region==='monastery'||w.journey||!canSpend(w))throw Error('오늘의 남은 시간이 없습니다.');
   const count=workCount(w);
   if(count>=WORK_LIMIT)throw Error('오늘은 더 이상 일거리가 없다.');
   w.slot++;w.workCount=count+1;const pay=regionInfo(w).workPay;player.coins+=pay;return pay;
@@ -1246,9 +1467,17 @@ function ensureValcaronLoadouts(w){
   return {mode:'special-badge',stake,badge};
  }
  function stakeOptions(npcId,player,rival,region='bramfield'){
-  const n=ALL_NPCS[npcId];if(!n)return [];
+  const n=ALL_NPCS[npcId];
+  if(!n)return [];
+
   const max=npcId==='felix'&&region==='saltvik'?30:n.max;
-  return [0,5,10,15,20,25,30,40,50,60,80,100].filter(x=>x>=n.min&&x<=max&&x<=player.coins&&x<=rival.coins);
+
+  const stakes=Array.isArray(n.stakes)
+    ?n.stakes
+    :[0,5,10,15,20,25,30,40,50,60,80,100]
+    .filter(x=>x>=n.min&&x<=max);
+
+  return stakes.filter(x=>x<=player.coins&&x<=rival.coins);
  }
  function buy(w,player,id,source=null){
   const trader=source
@@ -1261,7 +1490,7 @@ function ensureValcaronLoadouts(w){
     :!shopOpen(w)
       ||w.encounter?.started
       ||w.encounter?.npcId===merchantId(w)
-      ||(['haarsternort','aureliuskloster','monastery'].includes(w.region)
+      ||(['haarsternort','aureliuskloster','monastery','outlawden'].includes(w.region)
         &&w.place!=='shop')
   ){
     throw Error('지금은 물건을 살 수 없다.');
@@ -1305,5 +1534,5 @@ function ensureValcaronLoadouts(w){
 
   return item.price;
  }
- return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,TRAVEL_NPCS,ALL_NPCS,SALT_NPCS,HAAR_NPCS,VALCARON_NPCS,AURELIUSKLOSTER_NPCS,MONASTERY_NPCS,MONASTERY_SHOP,SHOP,HAAR_NPCS,SHOP,SALT_SHOP,HAAR_SHOPS,VALCARON_SHOP,VALCARON_RARE_STOCK,REGIONS,ROADS,DRINKS,TRAVEL_FARE,discoveredRegions,hubName,canRest,regionInfo,venueId,selectVenue,tavernForNpc,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelRoutes,travelDestination,canTravel,travel,advanceJourney,routeStops,stopKind,slotsFor,stopDue,travellerPosition,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,ensureValcaronLoadouts,regionMaxStake,specialOffer,canSpend,workCount,canWork,workJob,beginWork,ensureWork,toggleWork,rerollWork,workResult,finishWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
+ return Object.freeze({KINGDOM,SLOTS,WORK_LIMIT,TIMES,NPCS,TRAVEL_NPCS,ALL_NPCS,SALT_NPCS,HAAR_NPCS,VALCARON_NPCS,AURELIUSKLOSTER_NPCS,MONASTERY_NPCS,MONASTERY_SHOP,OUTLAW_SHOP,SHOP,HAAR_NPCS,SHOP,SALT_SHOP,HAAR_SHOPS,VALCARON_SHOP,VALCARON_RARE_STOCK,REGIONS,ROADS,DRINKS,TRAVEL_FARE,discoveredRegions,hubName,canRest,regionInfo,venueId,selectVenue,tavernForNpc,merchantId,shopCatalog,drinkCatalog,drinkCount,drinkCandidates,canBuyDrink,buyDrink,prepareDrink,tavernWaitCandidates,waitInTavern,meetWithDrink,traderCatalog,currentStock,travelRoutes,travelDestination,canTravel,travel,advanceJourney,routeStops,stopKind,slotsFor,stopDue,travellerPosition,ensureRegions,presentHere,encounterPlace,merchantLocation,shopOpen,tavernNpcs,meetMerchant,sceneSlot,sceneFor,fresh,memoryFor,claimFor,activityFor:E.activityFor,isPresent:E.isPresent,ensureEconomy:E.ensure,ensureSpecialBadges,ensureValcaronLoadouts,regionMaxStake,specialOffer,canSpend,workCount,canWork,workJob,beginWork,ensureWork,toggleWork,rerollWork,workResult,finishWork,meet,decline,start,finish,rest,work,stakeOptions,buy});
 });

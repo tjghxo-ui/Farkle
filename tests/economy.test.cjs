@@ -964,3 +964,315 @@ test('720 world days preserve Aureliuskloster economy and equipment',()=>{
     stock:farmStock(w)
   });
 });
+function outlawEconomyWorld(){
+ const {w,p}=farmEconomyWorld();
+
+ w.place='village';
+ W.travel(w,p,fixed,null,'outlawden');
+
+ while(w.journey){
+  W.advanceJourney(w,p,fixed);
+ }
+
+ assert.equal(w.region,'outlawden');
+ return {w,p};
+}
+
+const OUTLAW_ECON_IDS=[
+ 'cornelis','hassan','headless_horseman',
+ 'alvida','goblin','brook','wolf','robin'
+];
+
+function outlawStock(w){
+ return w.stocks.outlawden;
+}
+
+function beforeOutlawDay(w,remainder){
+ while((w.day+1)%4!==remainder)
+  W.rest(w,fixed);
+}
+
+test('Outlaw residents receive individual daily income',()=>{
+ const {w,p}=outlawEconomyWorld();
+ const saved=JSON.stringify(p);
+
+ beforeOutlawDay(w,1);
+
+ const before=Object.fromEntries(
+  OUTLAW_ECON_IDS.map(id=>[id,w.accounts[id].coins])
+ );
+
+ W.rest(w,fixed);
+
+ for(const id of OUTLAW_ECON_IDS){
+  const work=W.activityFor(w,id).lastWork;
+  const policy=E.PEOPLE[id];
+
+  assert.equal(work.day,w.day,id);
+  assert.ok(work.gross>=policy.income[0],id);
+  assert.ok(work.gross<=policy.income[1],id);
+  assert.equal(work.net,work.gross-work.expense,id);
+  assert.equal(w.accounts[id].coins,before[id]+work.net,id);
+ }
+
+ assert.equal(JSON.stringify(p),saved);
+});
+
+test('Outlaw economy cannot advance twice on the same day',()=>{
+ const {w}=outlawEconomyWorld();
+ W.rest(w,fixed);
+
+ const saved=JSON.stringify(w);
+
+ assert.equal(
+  E.advanceOutlaw(w,w.day,fixed,W.OUTLAW_SHOP),
+  false
+ );
+
+ assert.equal(JSON.stringify(w),saved);
+});
+
+test('Goblin pays for bounded shop deliveries',()=>{
+ const {w}=outlawEconomyWorld();
+
+ beforeOutlawDay(w,0);
+
+ const stock=outlawStock(w);
+ const a=w.accounts.goblin;
+ a.coins=2000;
+ stock.goblin=0;
+
+ const before=a.coins;
+
+ W.rest(w,fixed);
+
+ const delivery=w.economy.lastOutlawDelivery;
+
+ assert.equal(delivery.day,w.day);
+ assert.equal(delivery.items.goblin,3);
+ assert.equal(delivery.paid,81);
+ assert.equal(stock.goblin,3);
+
+ assert.equal(
+  a.coins,
+  before+W.activityFor(w,'goblin').lastWork.net-81
+ );
+});
+
+test('Goblin cannot restock without sufficient capital',()=>{
+ const {w}=outlawEconomyWorld();
+
+ beforeOutlawDay(w,0);
+
+ w.accounts.goblin.coins=0;
+ outlawStock(w).devil=0;
+
+ W.rest(w,()=>0);
+
+ assert.equal(outlawStock(w).devil,0);
+ assert.ok(w.accounts.goblin.coins>=0);
+});
+
+test('Outlaw NPCs recover lost dice through real purchases',()=>{
+ const {w,p}=outlawEconomyWorld();
+
+ beforeOutlawDay(w,2);
+
+ const a=w.accounts.hassan;
+ a.coins=1500;
+
+ a.owned.fraud--;
+ p.owned.fraud=(p.owned.fraud||0)+1;
+
+ const saved=JSON.stringify(p);
+ const stock=outlawStock(w).fraud;
+ const buyer=a.coins;
+ const seller=w.accounts.goblin.coins;
+
+ W.rest(w,()=>0);
+
+ const purchase=W.activityFor(w,'hassan').lastPurchase;
+
+ assert.equal(purchase.day,w.day);
+ assert.equal(purchase.id,'fraud');
+ assert.equal(purchase.price,30);
+ assert.equal(a.owned.fraud,6);
+ assert.equal(outlawStock(w).fraud,stock-1);
+
+ assert.equal(
+  a.coins,
+  buyer+W.activityFor(w,'hassan').lastWork.net-30
+ );
+
+ assert.equal(
+  w.accounts.goblin.coins,
+  seller+W.activityFor(w,'goblin').lastWork.net+30
+ );
+
+ assert.equal(JSON.stringify(p),saved);
+});
+
+test('Goblin recovers equipment from his own stock',()=>{
+ const {w}=outlawEconomyWorld();
+
+ beforeOutlawDay(w,2);
+
+ const a=w.accounts.goblin;
+ a.owned.goblin--;
+
+ const before=a.coins;
+ const stock=outlawStock(w).goblin;
+
+ W.rest(w,()=>0);
+
+ const purchase=W.activityFor(w,'goblin').lastPurchase;
+
+ assert.equal(purchase.source,'ownShop');
+ assert.equal(purchase.price,0);
+ assert.equal(purchase.id,'goblin');
+ assert.equal(a.owned.goblin,4);
+ assert.equal(outlawStock(w).goblin,stock-1);
+
+ assert.equal(
+  a.coins,
+  before+W.activityFor(w,'goblin').lastWork.net
+ );
+});
+
+test('Krendel brandy is never restocked or bought by NPCs',()=>{
+ const {w}=outlawEconomyWorld();
+
+ for(let i=0;i<40;i++){
+  W.rest(w,fixed);
+  assert.equal(outlawStock(w)['krendel-brandy'],1);
+ }
+
+ outlawStock(w)['krendel-brandy']=0;
+
+ for(let i=0;i<40;i++){
+  W.rest(w,fixed);
+  assert.equal(outlawStock(w)['krendel-brandy'],0);
+ }
+});
+
+test('720 world days preserve Outlaw economy and equipment',()=>{
+ const {w,p}=outlawEconomyWorld();
+ const saved=JSON.stringify(p);
+
+ let seed=20261230;
+ const rng=()=>(
+  (seed=(Math.imul(seed,1664525)+1013904223)>>>0)
+  /2**32
+ );
+
+ // Simulate equipment lost before the observation period.
+ w.accounts.hassan.owned.fraud--;
+ w.accounts.goblin.owned.goblin--;
+
+ w.accounts.robin.tokens=
+  w.accounts.robin.tokens.filter(t=>t!=='thief');
+
+ let purchases=0;
+ let deliveries=0;
+
+ while(w.day<720){
+  W.rest(w,rng);
+
+  for(const id of OUTLAW_ECON_IDS){
+   const a=w.accounts[id];
+   const activity=W.activityFor(w,id);
+
+   assert.ok(Number.isInteger(a.coins),id);
+   assert.ok(a.coins>=0&&a.coins<6000,id);
+   assert.equal(a.deck.length,6,id);
+   assert.equal(activity.lastWork.day,w.day,id);
+
+   for(const [type,n] of Object.entries(C.counts(a.deck))){
+    assert.ok(R.TYPES[type],id);
+    assert.ok((a.owned[type]||0)>=n,id);
+   }
+
+   if(a.token){
+    assert.ok(a.tokens.includes(a.token),id);
+    assert.ok(R.TOKENS[a.token],id);
+   }
+
+   const purchase=activity.lastPurchase;
+
+   if(purchase?.day===w.day){
+    purchases++;
+    assert.equal(w.day%4,2);
+    assert.ok(W.OUTLAW_SHOP[purchase.id]);
+    assert.notEqual(purchase.id,'krendel-brandy');
+   }
+  }
+
+  const delivery=w.economy.lastOutlawDelivery;
+
+  if(delivery?.day===w.day){
+   deliveries++;
+   assert.equal(w.day%4,0);
+
+   let paid=0;
+
+   for(const [id,n] of Object.entries(delivery.items)){
+    assert.notEqual(id,'krendel-brandy');
+    assert.ok(n<=W.OUTLAW_SHOP[id].restock);
+    paid+=n*Math.ceil(W.OUTLAW_SHOP[id].price*.6);
+   }
+
+   assert.equal(delivery.paid,paid);
+  }
+
+  for(const [id,n] of Object.entries(outlawStock(w))){
+   assert.ok(Number.isInteger(n),id);
+   assert.ok(n>=0&&n<=W.OUTLAW_SHOP[id].stock,id);
+  }
+
+  assert.equal(w.economy.outlawUpdatedDay,w.day);
+  assert.equal(outlawStock(w)['krendel-brandy'],1);
+ }
+
+ assert.ok(purchases>0);
+ assert.ok(deliveries>0);
+ assert.equal(JSON.stringify(p),saved);
+
+ console.log('Outlaw NPC economy:',{
+  day:w.day,
+  purchases,
+  deliveries,
+  residents:Object.fromEntries(
+   OUTLAW_ECON_IDS.map(id=>[
+    id,{
+     coins:w.accounts[id].coins,
+     deck:w.accounts[id].deck,
+     token:w.accounts[id].token
+    }
+   ])
+  ),
+  stock:outlawStock(w)
+ });
+});
+test('Krendel brandy remains unique after purchase and reload',()=>{
+ const {w,p}=outlawEconomyWorld();
+
+ p.coins=6000;
+ w.place='shop';
+ w.slot=0;
+
+ assert.equal(w.stocks.outlawden['krendel-brandy'],1);
+ assert.equal(W.buy(w,p,'krendel-brandy'),5000);
+ assert.equal(p.coins,1000);
+ assert.equal(p.drinks['krendel-brandy'],1);
+ assert.equal(w.stocks.outlawden['krendel-brandy'],0);
+
+ assert.throws(()=>W.buy(w,p,'krendel-brandy'));
+
+ const saved=JSON.parse(JSON.stringify({w,p}));
+ W.ensureRegions(saved.w);
+
+ for(let i=0;i<30;i++)W.rest(saved.w,fixed);
+
+ assert.equal(saved.w.stocks.outlawden['krendel-brandy'],0);
+ assert.equal(saved.p.drinks['krendel-brandy'],1);
+});

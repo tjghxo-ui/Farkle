@@ -199,7 +199,10 @@ test('all implemented NPCs accept wagers in their own voice, independent of the 
  assert.notEqual(line,'좋네.',id);
  cashReplies.add(line);
 }
-   if(!n.cashOnly){
+   if(id==='headless_horseman'){
+    assert.equal(line,'......');
+   }
+   if(!n.cashOnly&&id!=='headless_horseman'){
     const dice=D.wagerReply(w,id,player,all[1],all);
     assert.notEqual(dice,line,id+' dice');diceReplies.add(dice);
     if(!n.specialBadge){
@@ -225,6 +228,13 @@ test('all implemented NPCs accept wagers in their own voice, independent of the 
   special,
   '이 십자가가 마음에 드는 모양이군. 좋네. 나를 이겨보게.'
  );
+}else if(id==='cornelis'){
+ assert.equal(
+  special,
+  '좋네. 자네가 내 계획을 무너뜨릴 수 있는지 확인해 보도록 하지.'
+ );
+}else if(id==='eloise'){
+
 }else if(id==='eloise'){
  assert.equal(
   special,
@@ -239,8 +249,18 @@ test('all implemented NPCs accept wagers in their own voice, independent of the 
    }
   }
   assert.equal(cashReplies.size,implemented.length);
-  assert.equal(diceReplies.size,implemented.filter(([,n])=>!n.cashOnly).length);
-  assert.equal(badgeReplies.size,implemented.filter(([,n])=>!n.cashOnly&&!n.specialBadge).length);
+  assert.equal(
+    diceReplies.size,
+    implemented.filter(([id,n])=>
+      !n.cashOnly&&id!=='headless_horseman'
+    ).length
+  );
+  assert.equal(
+    badgeReplies.size,
+    implemented.filter(([id,n])=>
+      !n.cashOnly&&!n.specialBadge&&id!=='headless_horseman'
+    ).length
+  );
  }finally{Math.random=oldRandom;}
 });
 test('wager responses rotate by actual visits, preserve prior-item recovery and stay deterministic',()=>{
@@ -2133,4 +2153,103 @@ test('Aureliuskloster NPCs have all player reaction lines',()=>{
    );
   }
  }
+});
+const OUTLAW_IDS=[
+ 'cornelis','goblin','brook','headless_horseman',
+ 'robin','alvida','wolf','hassan'
+];
+
+test('Outlaw NPCs have personal greetings',()=>{
+ const lines=new Set();
+
+ for(const id of OUTLAW_IDS){
+  const w={region:'outlawden',day:10,memories:{}};
+  const line=D.greeting(w,id,player,offers);
+
+  assert.ok(typeof line==='string'&&line.trim(),id);
+  lines.add(line);
+ }
+ assert.equal(lines.size,8);
+});
+
+test('Outlaw NPCs have all match reactions',()=>{
+ const events=[
+  'start','aiReroll','aiBank','aiBig','aiHot',
+  'aiBust','playerBig','playerBust','playerHot',
+  'playerLead','aiLead','aiReply','aiReplyReroll',
+  'aiWin','playerWin'
+ ];
+
+ for(const id of OUTLAW_IDS){
+  for(const event of events){
+   const line=D.monasteryReaction(id,event,'test');
+   assert.ok(
+    typeof line==='string'&&line.trim(),
+    `${id}: missing ${event}`
+   );
+  }
+ }
+});
+test('Outlaw chatter respects configured pacing',()=>{
+ const configs={
+  cornelis:[3,8],
+  goblin:[2,6],
+  brook:[2,7],
+  headless_horseman:[4,10],
+  robin:[2,7],
+  alvida:[2,6],
+  wolf:[3,8],
+  hassan:[3,8]
+ };
+
+ for(const [id,[min,max]] of Object.entries(configs)){
+  const used=[];
+  let lastTurn=null;
+  let count=0;
+
+  for(let turn=0;turn<2000;turn++){
+   const opts={region:'outlawden',turn,lastTurn};
+   const seed=id+'|'+turn;
+   const line=D.smallTalk(id,used,seed,opts);
+
+   assert.deepEqual(
+    line,D.smallTalk(id,used,seed,opts)
+   );
+
+   if(!line)continue;
+
+   if(lastTurn!==null){
+    const gap=turn-lastTurn;
+    assert.ok(gap>=min&&gap<=max,id+' gap');
+   }
+
+   if(id==='headless_horseman'){
+    assert.equal(line.line,'......');
+   }
+
+   const previous=used.indexOf(line.index);
+   if(previous!==-1)used.splice(previous,1);
+
+   used.push(line.index);
+   lastTurn=turn;
+   count++;
+  }
+
+  assert.ok(count>100,id);
+  assert.equal(
+   D.smallTalk(id,[],'test',{region:'bramfield'}),
+   null
+  );
+ }
+});
+test('Cornelis has personal Glory challenge outcomes',()=>{
+ const prize=D.uniquePrizeLine('cornelis','glory','test');
+ const loss=D.monasteryChallengeLoss('cornelis','glory');
+
+ assert.equal(
+  prize,
+  '자네라면 나보다 유용하게 사용할지도 모르겠군. 가져가게.'
+ );
+
+ assert.ok(typeof loss==='string'&&loss.trim());
 });

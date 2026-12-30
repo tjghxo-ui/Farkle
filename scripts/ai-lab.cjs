@@ -34,10 +34,39 @@ function battle(a,b,{seed=1,target=2500,decks=null,badges=[null,null]}={}){
      if(armed[i]==='retry'){armed[i]=null;types=dice.map(d=>d.type);dice=null;continue;}
      const rescue=R.TOKENS[badge]?.bustRescue&&!used[i]?AI.decide(n,ctx()):null;
      if(rescue?.action==='reroll'){used[i]=true;m.badgeUses++;const d=dice[rescue.index];dice[rescue.index]={...d,value:R.rollValue(d.type,rand)};m.rolls++;continue;}
+          if(R.TOKENS[badge]?.autoSalvage&&!used[i]&&points>0){
+      used[i]=true;
+      m.badgeUses++;
+      scores[side]+=points;
+      m.points+=points;
+      armed[i]=null;
+      m.busts++;
+      ended=true;
+      break;
+     }
      if(armed[i]==='fish'){const saved=R.fishSalvage(points);scores[side]+=saved;m.points+=saved;}
      armed[i]=null;m.busts++;ended=true;break;
     }
     const action=AI.decide(n,ctx());
+        if(action.action==='copy-face'){
+     const {index,source}=action;
+
+     if(used[i]||
+        !R.TOKENS[badge]?.copyFace||
+        !Number.isInteger(index)||
+        !Number.isInteger(source)||
+        index===source||
+        !dice[index]||
+        !dice[source]||
+        dice[index].value===dice[source].value){
+      throw Error('Invalid AI copy-face: '+badge);
+     }
+
+     used[i]=true;
+     m.badgeUses++;
+     dice[index]={...dice[index],value:dice[source].value};
+     continue;
+    }
     if(action.action==='flip'){
      const token=R.TOKENS[badge];
      const d=dice[action.index];
