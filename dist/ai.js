@@ -19,11 +19,36 @@
  }
  // Exact convolution of face count probabilities. At most C(11,5)=462
  // distinct count states for six dice, even when all six weights differ.
- function distribution(types,weighted=true,badge=null){
-  const passiveKey=R.passiveCombinations(badge).length?badge+':':'';
-  const key=passiveKey+(weighted?types.slice().sort().join(','):'fair:'+types.length);
+function distribution(
+ types,
+ weighted=true,
+ badge=null,
+ fixedFace=null
+){
+  const passiveKey=(
+   R.passiveCombinations(badge).length||
+   R.TOKENS[badge]?.kindBonus
+  )?badge+':':'';
+const key=passiveKey+
+ (
+  weighted
+   ?types.slice().sort().join(',')
+   :'fair:'+types.length
+ )+
+ (
+  fixedFace===null
+   ?''
+   :':fixed='+fixedFace
+ );
   if(cache.has(key))return cache.get(key);
-  let states=new Map([[0,1]]);
+let states=new Map([
+ [
+  fixedFace===null
+   ?0
+   :powers[fixedFace-1],
+  1
+ ]
+]);
   for(const type of types){
    const next=new Map(),p=probabilities(type,weighted);
    for(const [code,prob] of states)for(let i=0;i<6;i++){
@@ -38,7 +63,7 @@
     const dice=[];let n=code;
     for(let i=1;i<=6;i++){const c=n%8;n=Math.floor(n/8);for(let j=0;j<c;j++)dice.push({value:i});}
     const choices=R.legalChoices(dice,badge);
-    best=choices[0]?{score:choices[0].score,left:types.length-choices[0].indexes.length||6}:{score:0,left:0};
+    best=choices[0]?{score:choices[0].score,left:dice.length-choices[0].indexes.length||6}:{score:0,left:0};
     scoreCache.set(scoreKey,best);
    }
    if(!best.score)bust+=p;
@@ -119,8 +144,18 @@
   const points=c.points+choice.score,extra=badgeExtra(c,level,points);
   return {action:'bank',indexes:choice.indexes,score:choice.score,armDawn:c.badge==='dawn'&&extra>0&&c.armed!=='dawn',points,total:scoreAfter(c,points,extra),extra};
  }
- function estimate(n,c,level,types,points,protect=false,salvage=false){
-  const d=distribution(types,level>=3,c.badge),risk=(STYLES[n.style]||STYLES.steady).risk;
+function estimate(
+ n,c,level,types,points,
+ protect=false,
+ salvage=false,
+ fixedFace=null
+){
+  const d=distribution(
+   types,
+   level>=3,
+   c.badge,
+   fixedFace
+  ),risk=(STYLES[n.style]||STYLES.steady).risk;
   const extra=p=>badgeExtra(c,level,p);
   const saved=p=>salvage?R.fishSalvage(p):0;
   const failed=contextValue(c,level,saved(points),0);
@@ -342,6 +377,51 @@
    // Modest bias toward banking when the on-table target is already reached.
    if(level<4&&bank.total>=c.target&&!mustContinue(c,bank.total))utility-=150;
    consider(action,utility);
+
+if(
+ c.retainSupported===true&&
+ !c.used&&
+ R.TOKENS[c.badge]?.retain
+){
+ const retain=R.TOKENS[c.badge].retain;
+
+ const rest=c.dice
+  .map((d,i)=>({d,i}))
+  .filter(x=>!choice.indexes.includes(x.i));
+
+ if(rest.length>=2){
+  for(const {d,i} of rest){
+   if(!retain.faces.includes(d.value)){
+    continue;
+   }
+
+   const rollTypes=rest
+    .filter(x=>x.i!==i)
+    .map(x=>x.d.type);
+
+   const cost=
+    c.reply&&c.theirs>=c.target
+     ?15
+     :45;
+
+   const value=estimate(
+    n,
+    c,
+    level,
+    rollTypes,
+    bank.points,
+    false,
+    false,
+    d.value
+   );
+
+   consider(
+    {...action,retainIndex:i},
+    value-cost
+   );
+  }
+ }
+}
    if(!protectedAlready&&c.badge==='retry'&&!c.used&&level>=3){
     const protectedValue=estimate(n,c,level,types,bank.points,true);
     // Preserve an unused one-shot badge unless it creates useful value.

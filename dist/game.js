@@ -42,6 +42,15 @@ function loadGame(){
   // tavern's table. It remains the player's property until a guest arrives.
   world.tableDrink=world.place==='tavern'&&World.canSpend(world)&&World.drinkCount(profile,world.tableDrink)?world.tableDrink:null;
   World.ensureRegions(world);
+  for(const [id,n] of Object.entries(World.MONASTERY_NPCS)){
+   if(world.accounts[id]){
+    world.accounts[id]=normalizeAccount(
+     world.accounts[id],
+     {coins:n.coins,owned:{bone:6},deck:Array(6).fill('bone'),tokens:[],token:null}
+    );
+   }
+  }
+  World.ensureRegions(world);
   for(const [id,n] of Object.entries(World.HAAR_NPCS))if(world.accounts[id])world.accounts[id]=normalizeAccount(world.accounts[id],{coins:n.coins,owned:{bone:6},deck:Array(6).fill('bone'),tokens:[],token:null});
   for(const [id,n] of Object.entries(World.VALCARON_NPCS))if(world.accounts[id])world.accounts[id]=normalizeAccount(world.accounts[id],{coins:n.coins,owned:{bone:6},deck:Array(6).fill('bone'),tokens:[],token:null});
   for(const id of Object.keys(World.TRAVEL_NPCS))world.accounts[id]=normalizeAccount(world.accounts[id],defaults.accounts[id]);
@@ -58,6 +67,8 @@ function loadGame(){
 }
 const loaded=loadGame();
 let profile=loaded.profile,world=loaded.world;
+// A paid herb receipt is presentation only; the saved balance is final.
+let herbWorkReceipt=null;
 // Journal and collection persist discoveries, not live match records.
 function rememberDiscoveries(){
  const known=new Set(Array.isArray(world.journalKnown)?world.journalKnown:[]);
@@ -75,9 +86,10 @@ function rememberDiscoveries(){
 }
 function save(){try{rememberDiscoveries();const match=state.phase==='lobby'||state.phase==='done'?null:{...state,selection:[...state.selection]};localStorage.setItem(STORAGE,JSON.stringify({profile,world,match}));}catch{}}
 // Dialogue history versions for revised NPC dialogue pools.
-const CHATTER_VERSIONS={otto:1,fritz:1,traube:1,kunz:1,thomas:1,gaston:1,paul:1,marcel:1,colette:1,bastien:1,remi:1,eloise:1};
+const CHATTER_VERSIONS={benedict:1,agnes:1,anselm:1,rupert:1,dietrich:1,ambrosius:1,otto:1,fritz:1,traube:1,kunz:1,thomas:1,gaston:1,paul:1,marcel:1,colette:1,bastien:1,remi:1,eloise:1};
 function newState(match=0){
- return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,scenePlace:'tavern',logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,reaction:null,speech:null,chatterUsed:[],chatterVersion:0,lastChatterTurn:null,bigReactionPoints:0,farmReplyRolls:0,receipt:null};
+ return {phase:'lobby',side:'player',round:1,scores:{player:0,ai:0},turns:{player:0,ai:0},overtime:0,points:0,held:[],dice:[],selection:new Set(),terms:null,tokenUsed:{player:false,ai:false},armed:{player:null,ai:null},match,opponentId:null,sceneSlot:null,sceneDay:null,scenePlace:'tavern',logs:[],message:'컵이 놓여 있다.',messageKind:'',pendingDice:null,retainIndex:null,reaction:null,speech:null,chatterUsed:[],chatterVersion:0,lastChatterTurn:null,bigReactionPoints:0,farmReplyRolls:0,monasteryAiBusted:false,receipt:null
+};
 }
 
 function restoreMatch(data){
@@ -401,7 +413,11 @@ function maybeSmallTalk(){
    playerBadge:rawEquippedBadge('player'),
    playerOwnedBadges:profile.tokens,
    turn:state.turns.ai,
-   lastTurn:state.lastChatterTurn
+   lastTurn:state.lastChatterTurn,
+    place:state.scenePlace,
+    benedictHasDivinity:!!world.accounts.benedict?.tokens?.includes('divinity'),
+    npcOwned:world.accounts[npcId()]?.owned||{}
+
   }
  );
 
@@ -425,9 +441,13 @@ function farmReplyTurn(){
 
 function react(event){
  const farm=World.AURELIUSKLOSTER_NPCS?.[npcId()];
+ const monastery=World.MONASTERY_NPCS?.[npcId()];
+
  if(npcId()==='traube'&&event==='aiBust'&&farmReplyTurn())event='aiReplyBust';
- let line=Dialogue.farmReaction(npcId(),event,flavorSeed()+'|'+(state.farmReplyRolls||0))||Dialogue.portReaction(npcId(),event)||Dialogue.travelReaction(npcId(),event,flavorSeed())||(world.region==='saltvik'?(Dialogue.saltvik.npcs[npcId()]?.reactions?.[event]||Dialogue.saltvik.npcs[npcId()]?.[event]):null)||REACTIONS[npcId()]?.[event];
- if(!line){if(farm)state.reaction=null;return;}
+ if(monastery&&event==='aiBust')state.monasteryAiBusted=true;
+ let line=Dialogue.monasteryReaction(npcId(),event,flavorSeed()+'|'+(state.farmReplyRolls||0),{aiBusted:!!state.monasteryAiBusted})||Dialogue.farmReaction(npcId(),event,flavorSeed()+'|'+(state.farmReplyRolls||0))
+||Dialogue.portReaction(npcId(),event)||Dialogue.travelReaction(npcId(),event,flavorSeed())||(world.region==='saltvik'?(Dialogue.saltvik.npcs[npcId()]?.reactions?.[event]||Dialogue.saltvik.npcs[npcId()]?.[event]):null)||REACTIONS[npcId()]?.[event];
+ if(!line){if(farm||monastery)state.reaction=null;return;}
  const id=npcId(),variant=Dialogue.flavorUnit(flavorSeed()+'|reaction|'+event);
  // Edmund sometimes simply keeps playing instead of narrating his own lead
  // or a hot-dice continuation. Never suppress a bust, reply or settlement.
@@ -463,7 +483,7 @@ function speechPriority(event){
 
  if([
   'aiReply','aiReplyRoll','aiReplyReroll','aiReplyBust',
-  'rodUse','libraPlayer','libraSuppress','badge'
+  'rodUse','divinityUse','libraPlayer','libraSuppress','badge'
  ].includes(event))return 4;
 
  if([
@@ -610,6 +630,9 @@ function renderSpeech(){
  // 즉시 출력한다.
  if(
   terminalSpeech(entry.event)||
+  entry.event==='divinityUse'||
+  (World.MONASTERY_NPCS?.[id]&&entry.event==='aiReplyReroll'&&
+   ['aiReply','aiReplyReroll'].includes(active.event))||
   speechPriority(entry.event)>
    speechPriority(active.event)
  ){
@@ -803,7 +826,73 @@ function diceFor(types){return types.map((type,i)=>({type,value:rollValue(type),
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function log(msg,kind=''){state.logs.unshift({msg,kind});state.logs=state.logs.slice(0,12)}
 function notice(msg,kind=''){state.message=msg;state.messageKind=kind;let e=$('notice');e.textContent=msg;e.title=msg;e.className='notice '+kind}
-function selectScore(){const score=scoring([...state.selection].map(i=>state.dice[i].value),equippedBadge(state.side));return score>0&&state.armed[state.side]==='harmony'?score*2:score}
+function activeRetainIndex(){
+ const i=state.retainIndex;
+
+ return state.armed[state.side]==='prudence'&&
+  equippedBadge(state.side)==='prudence'&&
+  Number.isInteger(i)&&
+  TOKENS.prudence.retain.faces.includes(state.dice[i]?.value)
+  ?i:null;
+}
+
+function canRetainDie(side,index){
+ const token=TOKENS[equippedBadge(side)];
+
+ return side===state.side&&
+  !state.tokenUsed[side]&&
+  (side==='player'
+   ?state.phase==='choosing'
+   :state.phase==='ai-choice')&&
+  Number.isInteger(index)&&
+  !!token?.retain?.faces.includes(state.dice[index]?.value)&&
+  legalChoices(state.dice,equippedBadge(side)).some(c=>
+   !c.indexes.includes(index)&&
+   state.dice.length-c.indexes.length>=2
+  );
+}
+
+function armRetain(side,index){
+ if(!canRetainDie(side,index))return false;
+
+ state.tokenUsed[side]=true;
+ state.armed[side]='prudence';
+ state.retainIndex=index;
+ state.selection.clear();
+
+ log(
+  (side==='player'?'나':rivalName())+
+  ' · 신중의 인장 · '+
+  state.dice[index].value+' 눈 유지',
+  'good'
+ );
+
+ return true;
+}
+
+function canContinueSelection(){
+ return selectScore()>0&&(
+  activeRetainIndex()===null||
+  state.dice.length-state.selection.size>=2
+ );
+}
+
+function selectScore(){
+ const fixed=activeRetainIndex();
+
+ if(fixed!==null&&state.selection.has(fixed)){
+  return -1;
+ }
+
+ const score=scoring(
+  [...state.selection].map(i=>state.dice[i].value),
+  equippedBadge(state.side)
+ );
+
+ return score>0&&state.armed[state.side]==='harmony'
+  ?score*2
+  :score;
+}
 function canSelect(){return state.phase==='choosing'&&state.side==='player'}
 function canRescueBust(side=state.side){return !!TOKENS[equippedBadge(side)]?.bustRescue&&!state.tokenUsed[side]&&state.dice.length>0;}
 function waitingForBustChoice(){return state.phase==='bust-choice'&&state.side==='player'&&canRescueBust('player');}
@@ -811,6 +900,8 @@ function canPickDice(){return canSelect()||waitingForBustChoice();}
 
 function toggleDie(index){
  if(!inMatchView||modalType||!canPickDice()||!Number.isInteger(index)||index<0||index>=state.dice.length)return false;
+ if(index===activeRetainIndex())return false;
+
  const removing=state.selection.has(index);
  if(removing)state.selection.delete(index);else{if(waitingForBustChoice())state.selection.clear();state.selection.add(index);}
  sound(removing?'release':'select');redraw();return true;
@@ -826,6 +917,20 @@ function renderDice(rolling=false,only=null){
   const clickable=canPickDice(),node=cubeNode(d.type,d.value,{rot:d.rot,selected:state.selection.has(i),click:clickable?()=>toggleDie(i):null,keyIndex:clickable?i+1:null,rolling:rolling&&picked(i),delay:only===null?i*55:0,startx:(ds.length/2-i)*38});
   // Keep all non-rerolled dice in place during a badge reroll.
   if(state.phase==='rolling'&&(!visual||visual.stage==='shake')&&(!visual||visual.only===null||visual.only.includes(i)))node.classList.add('in-cup');
+  if(i===activeRetainIndex()){
+  node.style.setProperty(
+     'outline',
+     '2px solid #d8b56d'
+   );
+
+   node.title+=' · 다음 굴림 눈 유지';
+
+   node.setAttribute(
+     'aria-label',
+     node.getAttribute('aria-label')+' · 눈 유지'
+   );
+  }
+
   area.append(node);
   if(clickable){
    const key=document.createElement('kbd');key.className='dice-hotkey';key.textContent=String(i+1);
@@ -848,7 +953,15 @@ function canUsePlayerBadge(){
   return state.phase==='ready';
  }
 
- if(token.convertAll){
+ if(token.retain){
+ return state.selection.size===1&&
+  canRetainDie(
+   'player',
+   [...state.selection][0]
+  );
+}
+
+if(token.convertAll){
   return canSelect()&&state.dice.some(
    d=>token.convertAll.faces.includes(d.value)&&
       d.value!==token.convertAll.to
@@ -980,7 +1093,11 @@ function renderUI(){
   $('wagerPlayer').textContent=TOKENS[terms?.badges.player??profile.token]?.name||'징표 없음';$('wagerRival').textContent=TOKENS[terms?.badges.ai??profile.rival.token]?.name||'징표 없음';
  }
  $('wagerMode').textContent=MODE_LABELS[mode]+(mode==='dice'?' · 승자가 1개 선택':'');
- $('rollBtn').disabled=!(state.phase==='done'||ready||(choosing&&valid));
+ $('rollBtn').disabled=!(
+  state.phase==='done'||
+  ready||
+  (choosing&&canContinueSelection())
+ );
  $('rollBtn').textContent=state.phase==='done'?(state.scenePlace==='shop'?'잡화점으로 돌아가기':'선술집으로 돌아가기'):lobby?'대결 준비':ready?'주사위 던지기':selected===state.dice.length&&valid?'모두 다시 던지기':'보관 후 다시 던지기';
  $('bankBtn').disabled=!(rescue||choosing&&valid);$('bankBtn').textContent=rescue?'파클 확정':'점수 확정';$('autoBtn').disabled=!(choosing||rescue&&selected);
  $('autoBtn').textContent=selected?'선택 해제':'자동 선택';
@@ -1011,7 +1128,8 @@ function startMatch(){
 };
 
  // Opening speech (presentation only).
- if(World.AURELIUSKLOSTER_NPCS?.[id])react('matchStart');
+ if(World.AURELIUSKLOSTER_NPCS?.[id]||World.MONASTERY_NPCS?.[id])react('matchStart');
+
 
  // Badge suppression
  for(const side of ['player','ai']){
@@ -1069,6 +1187,7 @@ function startMatch(){
 }
 
 function beginSide(side){
+ state.retainIndex=null;
  state.farmReplyRolls=0;
  state.bigReactionPoints=0;  
  state.reaction=null;state.side=side;state.phase=side==='player'?'ready':'ai-ready';state.points=0;state.held=[];state.dice=[];state.selection=new Set();
@@ -1086,7 +1205,34 @@ function beginSide(side){
 }
 
 function commitSelection(){
- let indexes=[...state.selection];let score=selectScore();if(score<=0)return null;
+ let indexes=[...state.selection];
+ let score=selectScore();
+
+ if(score<=0)return null;
+
+ const fixed=activeRetainIndex();
+
+ const retain=fixed===null
+  ?null
+  :fixed-indexes.filter(i=>i<fixed).length;
+
+ if(state.armed[state.side]==='prudence'){
+  state.armed[state.side]=null;
+ }
+
+ state.retainIndex=null;
+
+ if(
+  equippedBadge(state.side)==='justice'&&
+  score>scoring(
+   indexes.map(i=>state.dice[i].value)
+  )
+ ){
+  log(
+   TOKENS.justice.name+' · +200점',
+   'good'
+  );
+ }
  if(state.armed[state.side]==='harmony')state.armed[state.side]=null;
  state.points+=score;
  let kept=state.dice.filter((_,i)=>state.selection.has(i));
@@ -1095,9 +1241,22 @@ function commitSelection(){
  state.held.push(...kept);state.selection.clear();
  state.bankRemaining=remains.length;
  if(!remains.length){if(state.armed[state.side]==='applause'){state.points+=350;state.armed[state.side]=null;}react(state.side+'Hot');remains=[...getDeck()];gather=[...state.held];state.held=[];log((state.side==='player'?'나':rivalName())+' · 모든 주사위 사용!','good')}
- return {score,remains,gather};
-}
-async function roll(types,only=null,gather=null){
+ return {score,remains,gather,retain};
+ }
+
+ function rollCommitted(d){
+  if(d.retain===null){
+   return roll(d.remains,null,d.gather);
+  }
+
+  const indexes=state.dice
+   .map((_,i)=>i)
+   .filter(i=>i!==d.retain);
+
+  return roll(null,indexes);
+ }
+
+ async function roll(types,only=null,gather=null){
  if(only!==null&&!Array.isArray(only))only=[only];
  if(only===null&&state.armed[state.side]==='abundance'){types=[...types,'bone'];state.armed[state.side]=null;}
  const match=state.match;
@@ -1109,6 +1268,17 @@ async function roll(types,only=null,gather=null){
    state.farmReplyRolls=(state.farmReplyRolls||0)+1;
    if(!state.reaction?.event.endsWith('Hot'))
     react(first?'aiReplyRoll':'aiReplyReroll');
+  }else if((state.points>0||only!==null)&&!state.reaction?.event.endsWith('Hot')){
+   react('aiReroll');
+  }
+ }
+ if(state.side==='ai'&&World.MONASTERY_NPCS?.[npcId()]){
+  if(farmReplyTurn()){
+   const first=!state.farmReplyRolls;
+   state.farmReplyRolls=(state.farmReplyRolls||0)+1;
+   if(!first&&!state.reaction?.event.endsWith('Hot')){
+    react(Dialogue.monasteryReaction(npcId(),'aiReplyReroll')?'aiReplyReroll':'aiReroll');
+   }
   }else if((state.points>0||only!==null)&&!state.reaction?.event.endsWith('Hot')){
    react('aiReroll');
   }
@@ -1187,12 +1357,12 @@ function resolveRoll(){
  if(FarkleRules.passiveCombinations(passiveBadge).length&&choices[0].score>scoring(choices[0].indexes.map(i=>state.dice[i].value))){log(TOKENS[passiveBadge].name+' · 추가 족보','good');}
  if(state.armed[side]==='courage'){state.points+=300;state.armed[side]=null;log('용기의 인장 · +300점','good');}
 
- if(!['aiReply','aiReplyRoll','aiReplyReroll','aiReroll','chatter','badge','rodUse'].includes(state.reaction?.event)){
+ if(!['aiReply','aiReplyRoll','aiReplyReroll','aiReroll','chatter','badge','rodUse','divinityUse'].includes(state.reaction?.event)){
   state.reaction=null;
  }
 
  if(choices[0].score>=1000&&
-    !['badge','rodUse'].includes(state.reaction?.event)){
+    !['badge','rodUse','divinityUse'].includes(state.reaction?.event)){
   react(side+'Big');
 
   state.bigReactionPoints=Math.max(
@@ -1207,7 +1377,11 @@ function resolveRoll(){
 function finalizeBust(){
  const side=state.side;
  if(!['rolling','bust-choice'].includes(state.phase))return false;
- state.armed[side]=null;state.phase='bust';state.selection.clear();react(side+'Bust');
+ state.retainIndex=null;
+ state.armed[side]=null;
+ state.phase='bust';
+ state.selection.clear();
+ react(side+'Bust');
  notice(state.points?'파클 · −'+state.points.toLocaleString('ko-KR')+'점':'파클','bad');
  log((side==='player'?'나':rivalName())+' · 파클 ('+state.points+'점 소멸)','bad');
  state.points=0;redraw();later(switchTurn,1450);return true;
@@ -1265,7 +1439,7 @@ function bank(){
   react(side+'Lead');
  }else if(!state.reaction?.event.endsWith('Hot')){
   state.reaction=null;
-  if(side==='ai'&&World.AURELIUSKLOSTER_NPCS?.[npcId()])react('aiBank');
+  if(side==='ai'&&(World.AURELIUSKLOSTER_NPCS?.[npcId()]||World.MONASTERY_NPCS?.[npcId()]))react('aiBank');
  }
  state.points=0;state.selection.clear();state.phase='banked';
  notice((side==='player'?'나':rivalName())+' · '+score+'점 확정','good');log((side==='player'?'나':rivalName())+' · '+score+'점 확정','good');redraw();
@@ -1283,7 +1457,10 @@ function switchTurn(){
 function aiContext(){
  return {dice:state.dice,deck:getDeck('ai'),points:state.points,mine:state.scores.ai,theirs:state.scores.player,
   target:state.terms.target,reply:state.turns.ai<state.turns.player,
-  badge:equippedBadge('ai'),used:state.tokenUsed.ai,armed:state.armed.ai};
+  badge:equippedBadge('ai'),
+  used:state.tokenUsed.ai,
+  armed:state.armed.ai,
+  retainSupported:true};
 }
 function armAiBadge(id){
  if(state.tokenUsed.ai||equippedBadge('ai')!==id)return;
@@ -1326,7 +1503,9 @@ function convertAllDice(){
  if(side==='ai'&&id==='rod'&&npcId()==='gaston'){
   react('rodUse');
  }
-
+ if(side==='ai'&&id==='divinity'&&npcId()==='benedict'){
+  react('divinityUse');
+ }
 
  log(
   (side==='player'?'나':rivalName())+
@@ -1414,7 +1593,30 @@ function aiChoose(){
  state.selection=new Set(decision.indexes);redraw();sound('select');
  later(()=>{
   if(state.phase!=='ai-choice')return;
-  const d=commitSelection();if(!d)return;
+  if(
+  decision.action==='roll'&&
+  Number.isInteger(decision.retainIndex)
+  ){
+  armRetain(
+    'ai',
+    decision.retainIndex
+  );
+
+  state.selection=new Set(
+    decision.indexes
+  );
+  }
+
+  if(
+  decision.action==='roll'&&
+  !canContinueSelection()
+  ){
+  return;
+  }
+
+  const d=commitSelection();
+
+  if(!d)return;
   
   if(decision.action==='bank'){
    if(decision.armDawn)armAiBadge('dawn');
@@ -1427,7 +1629,17 @@ function aiChoose(){
    bank();
   }
 
-  else{if(decision.armRetry)armAiBadge('retry');if(decision.armFish)armAiBadge('fish');roll(d.remains,null,d.gather);}
+else{
+ if(decision.armRetry){
+  armAiBadge('retry');
+ }
+
+ if(decision.armFish){
+  armAiBadge('fish');
+ }
+
+ rollCommitted(d);
+}
  },720);
 }
 function endMatch(side){
@@ -1453,6 +1665,10 @@ function finishSettlement(side,choice=null){
  state.phase='done';react(side+'Win');
  if(state.terms.mode==='special-badge'&&win&&result.badges.includes(state.terms.specialBadge)){
   const line=Dialogue.uniquePrizeLine(npcId(),state.terms.specialBadge,flavorSeed());
+  if(line&&state.reaction)state.reaction.line=line;
+ }
+ if(!win&&state.terms.mode==='special-badge'){
+  const line=Dialogue.monasteryChallengeLoss(npcId(),state.terms.specialBadge);
   if(line&&state.reaction)state.reaction.line=line;
  }
  if(win&&npcId()==='toby'&&state.terms.mode==='cash'&&state.terms.stake>0){
@@ -1498,20 +1714,49 @@ $('rollBtn').onclick=()=>{
  if(state.phase==='done')return goWorld(state.scenePlace||'tavern');
  if(state.phase==='lobby')return;
  if(state.phase==='ready'&&state.side==='player')return roll([...getDeck('player')]);
- if(canSelect()){let x=commitSelection();if(x)roll(x.remains,null,x.gather)}
+ if(canSelect()&&canContinueSelection()){
+  let x=commitSelection();
+  if(x)rollCommitted(x);
+ }
 };
 $('autoBtn').onclick=()=>{
  if(!canPickDice())return;
  if(state.selection.size){state.selection.clear();sound('release');redraw();return;}
  if(waitingForBustChoice())return;
- const best=legalChoices(state.dice,equippedBadge(state.side))[0];
+const best=legalChoices(
+ state.dice,
+ equippedBadge(state.side)
+).find(c=>
+ activeRetainIndex()===null||
+ (
+  !c.indexes.includes(activeRetainIndex())&&
+  state.dice.length-c.indexes.length>=2
+ )
+);
  if(best){state.selection=new Set(best.indexes);sound('select');redraw()}
 };
 $('bankBtn').onclick=()=>{if(waitingForBustChoice())return finalizeBust();if(!canSelect())return;let x=commitSelection();if(x)bank()};
 
 $('tokenBtn').onclick=()=>{
  if(modalType||!canUsePlayerBadge())return;
- let token=equippedBadge('player');
+let token=equippedBadge('player');
+
+if(TOKENS[token]?.retain){
+ if(armRetain(
+  'player',
+  [...state.selection][0]
+ )){
+  notice(
+   '신중의 인장 · 유지할 눈을 정했다. 점수가 되는 주사위를 선택하자.',
+   'good'
+  );
+
+  sound('ui');
+  redraw();
+ }
+
+ return;
+}
 
  if(TOKENS[token]?.convertAll){
   convertAllDice();
@@ -1557,7 +1802,7 @@ function handleMatchKey(e){
  const control=$(id);if(!control.disabled)control.onclick();
 }
 function equipCounts(){const counts={};for(let t of profile.deck)counts[t]=(counts[t]||0)+1;return counts}
-function unlocked(){return !world.activeWork&&(state.phase==='lobby'||state.phase==='done')}
+function unlocked(){return !world.activeWork&&!herbWorkReceipt&&(state.phase==='lobby'||state.phase==='done')}
 function modalHeader(title,sub){$('modalTitle').textContent=title;$('modalSub').textContent=sub}
 function button(txt,handler,disabled=false,cl=''){let b=document.createElement('button');b.type='button';b.textContent=txt;b.disabled=disabled;b.className=cl;b.addEventListener('click',handler);return b}
 function div(cl,txt=''){let e=document.createElement('div');e.className=cl;e.textContent=txt;return e}
@@ -1764,6 +2009,7 @@ function renderMap(body){
  if(roads.children.length)body.append(roads);
 }
 function journalGroup(id){
+ if(id==='thomas'&&world.visitedMonastery)return 'monastery';
  if(id==='felix'||World.TRAVEL_NPCS[id])return 'travelers';
  return Object.keys(World.REGIONS).find(key=>World.REGIONS[key].npcs.includes(id))||'travelers';
 }
@@ -1827,7 +2073,7 @@ function renderTravel(body){
  else{body.append(grid);paginateGrid(grid,'travel-'+world.region,'travel');}
 }
 function openModal(type,data={}){
- if(worldTransitionActive||world.activeWork)return;
+ if(worldTransitionActive||world.activeWork||herbWorkReceipt)return;
  if(type==='journal-detail'&&!(world.journalKnown||[]).includes(data.id))return;
  if(type==='travel'&&(!unlocked()||inMatchView||world.place!=='village'||world.journey||world.encounter))return;
  if(state.phase==='prize'&&type!=='prize')return;if(!modalType)modalReturnFocus=document.activeElement;$('matchDetails').open=false;modalType=type;$('modalOverlay').hidden=false;$('closeModal').hidden=type==='prize';let body=$('modalBody');body.replaceChildren();
@@ -1935,9 +2181,9 @@ function syncNav(){
  for(const id of Object.values(NAV_MODAL)){
   const el=$(id),active=NAV_MODAL[modalType]===id;
   el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));
-  el.disabled=!!world.activeWork||state.phase==='prize';
+  el.disabled=!!world.activeWork||!!herbWorkReceipt||state.phase==='prize';
  }
- $('settingsBtn').disabled=!!world.activeWork||state.phase==='prize';
+ $('settingsBtn').disabled=!!world.activeWork||!!herbWorkReceipt||state.phase==='prize';
 }
 function worldMessage(text,kind=''){$('worldMessage').textContent=text;$('worldMessage').hidden=!text;$('worldMessage').className='world-message '+kind;}
 function selectEncounterOffer(mode,stake){
@@ -2160,7 +2406,10 @@ function renderShop(show,open){
   return;
  }
  const merchant=World.ALL_NPCS[World.merchantId(world)];$('shopMerchantName').textContent=merchant.name;$('shopMerchantRole').textContent=merchant.role;
- $('shopLine').textContent='“'+(shopReply||(shopBrowsing?(Dialogue.shopLine(world,'browse')||'마음에 드는 물건이 있으면 말씀하세요.'):Dialogue.shopGreeting(world,profile)))+'”';
+  const greeting=world.region==='monastery'
+  ?(Dialogue.shopLine(world,Object.values(World.currentStock(world)||{}).some(n=>n>0)?'greeting':'soldOut')||'필요한 물건을 살펴보세요.')
+  :Dialogue.shopGreeting(world,profile);
+ $('shopLine').textContent='“'+(shopReply||(shopBrowsing?(Dialogue.shopLine(world,'browse')||'마음에 드는 물건이 있으면 말씀하세요.'):greeting))+'”';
  $('shopChoices').hidden=shopBrowsing;
  $('shopCatalog').hidden=!shopBrowsing;
  $('shopChallengeBtn').hidden=!canChallengeMerchant();
@@ -2238,6 +2487,7 @@ function renderWorld(animateArrival=false){
  $('travelBtn').disabled=!unlocked()||!!stop||!!world.encounter||!World.travelRoutes(world).length;
  $('worldSub').hidden=place!=='village';
  $('worldSub').textContent=place==='village'?(haar?['항구에 아침이 밝아온다.','부두가 분주하다.','화물이 쌓여 있다.','바다 위로 빛이 기운다.','도시의 등불이 켜진다.','항구에도 밤이 찾아왔다.']:world.region==='aureliuskloster'?AURELIUSKLOSTER_VILLAGE_ATMOSPHERE:world.region==='valcaron'?VALCARON_VILLAGE_ATMOSPHERE:salt?Dialogue.saltvik.atmosphere.village:VILLAGE_ATMOSPHERE)[scene.slot]:'';
+ if(world.region==='monastery'&&place==='village')$('worldSub').textContent='';
  const meeting=!!encounter&&place===World.encounterPlace(encounter);
  const shopOpen=place==='shop'&&World.shopOpen(world),merchant=shopOpen&&!meeting;
  $('worldPortrait').hidden=$('worldForeground').hidden=!(meeting||merchant);
@@ -2245,7 +2495,9 @@ function renderWorld(animateArrival=false){
  const night=!encounter&&world.slot>=limit;
  $('workBtn').disabled=!World.canWork(world);$('workBtn').hidden=night;
  $('workStatus').textContent=
-  world.region==='aureliuskloster'&&!world.journey
+  world.region==='monastery'&&!world.journey
+  ?'+'+region.workPay+'~'+(region.workPay+10)+'크렌'
+  :world.region==='aureliuskloster'&&!world.journey
   ?'+'+region.workPay+'~'+(region.workPay+8)+'크렌'
   :'+'+region.workPay+'크렌';
  $('workBtn').title=World.workCount(world)>=World.WORK_LIMIT?'오늘의 일거리는 모두 끝났다.':'';
@@ -2253,11 +2505,14 @@ function renderWorld(animateArrival=false){
  $('meetBtn').textContent='시간을 보낸다.';$('meetBtn').disabled=!World.canSpend(world)||!waiting;$('meetBtn').hidden=meeting||night;
  renderTavernDrinks(place==='tavern'&&!meeting&&!night&&World.canSpend(world));
  $('tavernIntro').textContent=stop?(night?'여정을 이어갈 시간이다.':stop==='camp'?'모닥불 곁에 빈자리가 있다.':'여행자들의 이야기가 들려온다.'):!night&&!waiting&&!encounter?(world.tableDrink?'이 잔을 반길 손님이 보이지 않는다.':'새로운 손님은 보이지 않는다.'):(!night&&scene.slot===0&&world.region==='bramfield'&&!World.isPresent(world,'felix')&&World.memoryFor(world,'felix').meetings)?'펠릭스의 자리가 비어 있다.':(haar?(World.venueId(world,'tavern')==='big-tooth'?['창가로 아침 햇살이 들어온다.','상인들이 이야기를 나눈다.','벽에 걸린 거대한 이빨이 눈에 띈다.','등불이 하나둘 켜진다.','카타리나가 손님들을 맞는다.','모두가 자리를 떠난 모양이다.']:['하겐이 잔을 닦고 있다.','젖은 나무 냄새가 밴다.','부두에서 소란스러운 소리가 들린다.','노동자들이 하나둘 모여든다.','술잔이 부딪히는 소리가 들린다.','모두가 자리를 떠난 모양이다.']):world.region==='aureliuskloster'?AURELIUSKLOSTER_TAVERN_ATMOSPHERE:world.region==='valcaron'?VALCARON_TAVERN_ATMOSPHERE:salt?Dialogue.saltvik.atmosphere.tavern:TAVERN_ATMOSPHERE)[scene.slot];
+ if(world.region==='monastery'&&!stop&&!night&&!meeting&&waiting){
+  $('tavernIntro').textContent=region.tavernDescription;
+ }
  $('tavernIntro').hidden=meeting;
  $('encounterCard').hidden=$('declineBtn').hidden=!meeting;
  $('returnHubBtn').hidden=place==='village'||!!stop||meeting;
  const hub=World.hubName(world);
- const returnText=hub+(['도심','포도밭'].includes(hub)?'으로':'로')+' 돌아간다.';
+ const returnText=hub+(['도심','포도밭','중앙 화원'].includes(hub)?'으로':'로')+' 돌아간다.';
 
  $('returnHubBtn').textContent=returnText;
  $('shopReturnBtn').textContent=returnText;
@@ -2331,7 +2586,7 @@ function purchase(id,source=null){
  try{
   const price=World.buy(world,profile,id,source);
   if(source){tradeBrowsing=true;tradeReply=Dialogue.traderShop(world,source).purchase;}
-  else{shopBrowsing=true;shopReply=Dialogue.shopLine(world,'purchase')||'좋은 거래였어요. 또 필요한 게 있으세요?';}
+else{shopBrowsing=true;shopReply=Dialogue.shopLine(world,world.region==='monastery'&&price>=150?'high':'purchase')||'좋은 거래였어요. 또 필요한 게 있으세요?';}
   worldMessage(
   (TYPES[id]||TOKENS[id]||World.DRINKS[id]).name
     +' · −'+price+'크렌',
@@ -2340,19 +2595,35 @@ function purchase(id,source=null){
 
 renderWorld();
 renderLoadout();
- }catch(e){worldMessage(e.message,'bad')}
+ }catch(e){
+  if(!source&&world.region==='monastery'){
+   const kind=e.message==='소지금이 부족합니다.'?'poor':e.message==='판매 재고가 없습니다.'?'soldOut':null;
+   if(kind){shopReply=Dialogue.shopLine(world,kind);renderWorld();}
+  }
+  worldMessage(e.message,'bad');
+ }
 
 }
-for(const [type,id] of Object.entries(NAV_MODAL))$(id).onclick=()=>openModal(type);$('deckBtn').onclick=()=>openModal('collection');$('rulesBtn').onclick=()=>openModal('rules');$('settingsBtn').onclick=()=>openModal('settings');$('closeModal').onclick=closeModal;$('modalOverlay').onclick=e=>{if(e.target===$('modalOverlay'))closeModal()};document.addEventListener('keydown',e=>{if(worldTransitionActive){if(!e.ctrlKey&&!e.metaKey&&!e.altKey)e.preventDefault();return;}if(e.key==='Escape'&&modalType){e.preventDefault();closeModal();return}if(e.key==='Escape'&&$('matchDetails').open){e.preventDefault();$('matchDetails').open=false;return}if(world.activeWork){handleWorkKey(e);return;}handleMatchKey(e)});
+for(const [type,id] of Object.entries(NAV_MODAL))$(id).onclick=()=>openModal(type);$('deckBtn').onclick=()=>openModal('collection');$('rulesBtn').onclick=()=>openModal('rules');$('settingsBtn').onclick=()=>openModal('settings');$('closeModal').onclick=closeModal;$('modalOverlay').onclick=e=>{if(e.target===$('modalOverlay'))closeModal()};document.addEventListener('keydown',e=>{if(worldTransitionActive){if(!e.ctrlKey&&!e.metaKey&&!e.altKey)e.preventDefault();return;}if(e.key==='Escape'&&modalType){e.preventDefault();closeModal();return}if(e.key==='Escape'&&$('matchDetails').open){e.preventDefault();$('matchDetails').open=false;return}if(herbWorkReceipt){if(!e.defaultPrevented&&!e.isComposing&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&e.key==='Enter'){e.preventDefault();finishLabor();}return;}if(world.activeWork){handleWorkKey(e);return;}handleMatchKey(e)
+});
 function depart(dest=World.travelDestination(world)){if(!World.canTravel(world,profile,dest)||worldTransitionActive||!unlocked()||inMatchView||modalType!=='travel')return false;closeModal();return runWorldTransition('travel',()=>{World.travel(world,profile,Math.random,null,dest);goWorld(world.place,true);worldMessage(World.regionInfo(world).name+'에 도착했다.','good');},dest);}
  $('travelBtn').onclick=()=>openModal('travel');
- $('returnHubBtn').onclick=()=>goWorld('village');
+ $('returnHubBtn').onclick=()=>{
+  if(world.region==='monastery'&&world.place==='shop')return leaveMonasteryShop();
+  goWorld('village');
+ };
  $('tradeBrowseBtn').onclick=()=>{if(!world.encounter||world.encounter.started||!World.traderCatalog(world,world.encounter.npcId))return;tradeBrowsing=true;tradeReply='';renderWorld();};
  $('tradeBackBtn').onclick=()=>{tradeBrowsing=false;tradeReply='';renderWorld();};
  $('visitTavern').onclick=()=>{if(world.place==='village'){if(world.region==='haarsternort')World.selectVenue(world,'tavern','fish-smell');goWorld('tavern');}};$('visitShop').onclick=()=>{if(world.place==='village'){if(world.region==='haarsternort')World.selectVenue(world,'shop','dock-shop');goWorld('shop');}};
 $('shopBrowseBtn').onclick=()=>{if(world.place!=='shop'||!World.shopOpen(world)||world.encounter?.npcId===World.merchantId(world))return;shopBrowsing=true;shopReply='';worldMessage('');renderWorld();};
 $('shopBackBtn').onclick=()=>{shopBrowsing=false;shopReply='';worldMessage('');renderWorld();};
-$('shopLeaveBtn').onclick=$('shopReturnBtn').onclick=()=>goWorld('village');
+function leaveMonasteryShop(){
+ const line=world.region==='monastery'&&world.place==='shop'&&World.shopOpen(world)&&!world.encounter
+  ?Dialogue.shopLine(world,'leave'):null;
+ goWorld('village');
+ if(line&&world.place==='village')worldMessage(line);
+}
+$('shopLeaveBtn').onclick=$('shopReturnBtn').onclick=leaveMonasteryShop;
 $('shopChallengeBtn').onclick=()=>{
  if(!canChallengeMerchant())return;
  try{World.meetMerchant(world);shopBrowsing=false;shopReply='';worldMessage('');renderWorld();}catch(e){worldMessage(e.message,'bad')}
@@ -2365,7 +2636,13 @@ $('meetBtn').onclick=()=>spendTime();$('challengeBtn').onclick=openEncounter;$('
 $('declineBtn').onclick=()=>{try{World.decline(world);if(World.stopDue(world))return resumeJourney();tradeBrowsing=false;tradeReply='';worldMessage(world.place==='shop'?'':'손님이 자리를 떠났다.');renderWorld()}catch(e){worldMessage(e.message,'bad')}};
 // Painted work dice reuse the match cube geometry without inventory bonuses.
 const WORK_MARKS={
-  'grape-small':{
+ 'herb-plantain':{name:'질경이',mark:'잎',color:'#48663a',image:'herb-plantain.webp'},
+ 'herb-yarrow':{name:'서양톱풀',mark:'흰꽃',color:'#766b47',image:'herb-yarrow.webp'},
+ 'herb-sage':{name:'세이지',mark:'보라꽃',color:'#705080',image:'herb-sage.webp'},
+ 'herb-stjohn':{name:'성요한풀',mark:'노란꽃',color:'#906018',image:'herb-stjohn.webp'},
+ 'herb-poison':{name:'독초',mark:'열매',color:'#46334f',image:'herb-poison.webp'},
+ 'herb-stone':{name:'돌멩이',mark:'돌',color:'#655f55',image:'herb-stone.webp'},
+ 'grape-small':{
    name:'작은 포도송이 · 포도 +1',
    label:'+1',
    mark:'포도',
@@ -2431,6 +2708,7 @@ function workCube(value,i,held,animate){
   const side=div('face face'+(j+1)+' work-face');
   if(a.region==='valcaron')side.classList.add('pigment-face');
   if(a.region==='aureliuskloster')side.classList.add('harvest-face');
+  if(a.region==='monastery')side.classList.add('herb-face');
   side.style.setProperty('--mark-color',mark.color);
   const glyph=div('work-glyph work-mark-'+faces[j],mark.mark);
   if(mark.image){
@@ -2449,13 +2727,29 @@ function workCube(value,i,held,animate){
  return el;
 }
 
+function herbOrderText(result){
+ return result.orders.map(o=>WORK_MARKS[World.workJob(world).faces[o.face]].name+' '+o.required+'개').join(' · ');
+}
+function herbProgressText(result){
+ return result.orders.map(o=>WORK_MARKS[World.workJob(world).faces[o.face]].name+' '+Math.min(o.collected,o.required)+'/'+o.required).join(' · ');
+}
+function herbLaborText(result,a){
+ const needed=result.orders.reduce((sum,o)=>sum+o.required,0);
+ const kind=result.full?'최고 성과':result.amount===0?'유효한 약초 없음':
+  result.amount>=needed-1?'높은 성과':result.amount<=1?'낮은 성과':'일반 성과';
+ const seed=[a.region,a.day,a.slot].join('|');
+ const lines=[Dialogue.monasteryLaborLine(kind,seed)];
+ if(World.workCount(world)>=World.WORK_LIMIT)lines.push(Dialogue.monasteryLaborLine('일일 노동 종료',seed));
+ return lines.filter(Boolean).map(line=>'아그네스: “'+line+'”').join('\n');
+}
 function renderWork(animated=[]){
  const a=world.activeWork;if(!a)return;
- const fish=a.region==='saltvik',cargo=a.region==='haarsternort',region=World.regionInfo(world),result=World.workResult(world);
+ const herb=a.region==='monastery',fish=a.region==='saltvik',cargo=a.region==='haarsternort',region=World.regionInfo(world),result=World.workResult(world);
  inMatchView=false;$('worldView').hidden=true;$('matchView').hidden=true;$('workView').hidden=false;
  $('workView').setAttribute('data-region',a.region);
  $('workRegion').textContent=region.name;$('workTitle').textContent=region.workName;$('workDay').textContent=a.day+'일차 · '+World.TIMES[a.slot];
  $('workAmountLabel').textContent=
+  herb?herbProgressText(result):
   a.region==='aureliuskloster'
     ?'수확량 (포도 '+result.grapes+' · 바구니 '+result.capacity+')'
     :a.region==='valcaron'
@@ -2473,6 +2767,12 @@ function renderWork(animated=[]){
   wrap.append(workCube(v,i,held,animated.includes(i)),div('work-die-key',String(i+1)));dice.append(wrap);
  });
  $('workLegend').textContent=
+  herb?[
+   '아그네스: “'+Dialogue.monasteryLaborLine('노동 의뢰')+'”',
+   Dialogue.monasteryLaborLine('노동 시작',[a.day,a.slot].join('|')),
+   '주문: '+herbOrderText(result),
+   '기본 5크렌 · 유효 약초당 +1 · 종류별 완수 +1 · 전체 완수 +2'
+  ].join('\n'):
   a.region==='aureliuskloster'
   ?'작은 포도 +1 · 큰 포도 +2 · 작은 바구니 +3 · 큰 바구니 +5 · 수확량당 1크렌'
   :a.region==='valcaron'
@@ -2482,7 +2782,9 @@ function renderWork(animated=[]){
   :fish
   ?'같은 생선 2개 = 상자 1개'
   :'돌 0 · 밀 1 · 밀단 2';
- $('workHint').textContent=a.rerolled?'재굴림 완료':'주사위 보관 · 재굴림 1회';
+ $('workHint').textContent=herb
+  ?(a.rerolled?'재굴림 완료':'주사위 보관 · 남은 재굴림 '+(World.workJob(world).rerolls-a.rerollsUsed)+'회')
+  :a.rerolled?'재굴림 완료':'주사위 보관 · 재굴림 1회';
  $('workRerollBtn').disabled=a.rerolled||a.held.length===a.dice.length;
  $('workFinishBtn').disabled=false;
  syncNav();$('wallet').textContent=profile.coins.toLocaleString('ko-KR');save();
@@ -2498,8 +2800,28 @@ function rerollLabor(){
  sound('clack',indexes.length);renderWork(indexes);return true;
 }
 function finishLabor(){
- if(worldTransitionActive||!world.activeWork)return false;
+ if(worldTransitionActive)return false;
+ if(herbWorkReceipt){
+  const receipt=herbWorkReceipt;herbWorkReceipt=null;
+  $('workFinishBtn').textContent=receipt.buttonLabel;
+  goWorld('village');
+  worldMessage('일삯으로 '+receipt.pay+'크렌을 받았다.','good');
+  sound('ui');return true;
+ }
+ const a=world.activeWork;if(!a)return false;
  const result=World.finishWork(world,profile);if(!result)return false;
+ if(a.region==='monastery'){
+  herbWorkReceipt={pay:result.pay,buttonLabel:$('workFinishBtn').textContent};
+  // Settlement has already happened. Reload can never pay it a second time.
+  $('workLegend').textContent=herbLaborText(result,a);
+  $('workHint').textContent='일삯으로 '+result.pay+'크렌을 받았다.';
+  $('workPay').textContent=result.pay+' 크렌';
+  for(const wrap of $('workDice').children)wrap.children[0].disabled=true;
+  $('workRerollBtn').disabled=true;
+  $('workFinishBtn').textContent='돌아가기';
+  $('wallet').textContent=profile.coins.toLocaleString('ko-KR');
+  syncNav();save();sound('ui');$('workFinishBtn').focus({preventScroll:true});return true;
+ }
  goWorld('village');worldMessage('일삯으로 '+result.pay+'크렌을 받았다.','good');sound('ui');return true;
 }
 function handleWorkKey(e){

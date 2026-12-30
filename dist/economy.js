@@ -173,6 +173,27 @@ for(const [id,[earn,upkeep,comfort]]
   };
 }
 
+const MONASTERY_POLICIES={
+ benedict:[[18,25],8,900,{monastery:6},null],
+ agnes:[[12,17],6,450,{shepherd:4,monastery:2},'piety'],
+ anselm:[[10,15],5,350,{bone:6},null],
+ rupert:[[8,12],5,200,{lapis:2,bone:4},'courage'],
+ dietrich:[[18,25],10,700,{mercenary:4,balance:2},'prudence'],
+ ambrosius:[[12,18],5,600,{unfinished:4,marble:2},'justice']
+};
+const MONASTERY_IDS=Object.keys(MONASTERY_POLICIES);
+const MONASTERY_PURCHASE={};
+for(const [id,[earn,upkeep,comfort,initial,badge]] of Object.entries(MONASTERY_POLICIES)){
+ PEOPLE[id]={income:earn,upkeep,comfort,reserve:30,
+  dice:0,badges:0,prefer:[],badge:[]};
+ MONASTERY_PURCHASE[id]={initial,initialBadge:badge,
+  dice:Object.keys(initial).filter(t=>t!=='bone'),
+  badges:badge?[badge]:[],maxChanges:0};
+}
+function thomasRegion(day){
+ return day%3===0?'aureliuskloster':'monastery';
+}
+
  const TRAVEL_IDS=['lothar','konrad','beggar','adela','albrecht','matthias','bruno','lucian','clara','alonso','beatrice','fortunatus'];
  const TRAVEL_CAP=[2,2,0,2,3,2,2,4,5,2,2,6];
  for(const [i,id] of TRAVEL_IDS.entries())PEOPLE[id]={income:[5,10],upkeep:5,comfort:id==='fortunatus'?650:350,reserve:30,dice:TRAVEL_CAP[i],badges:1,prefer:[],badge:[]};
@@ -194,7 +215,14 @@ for(const [id,[earn,upkeep,comfort]]
     w.economy.people[id]??=record();
   }
 }
+  if(w.visitedMonastery){
+   w.economy.monasteryUpdatedDay??=w.day;
+   for(const id of [...MONASTERY_IDS,'thomas']){
+    w.economy.people[id]??=record();
+   }
+  }
   for(const id of TRAVEL_IDS)if(w.accounts?.[id])w.economy.people[id]??=record();
+
   return w.economy;
  }
  function activityFor(w,id){return w.economy?.people?.[id]||record();}
@@ -571,7 +599,8 @@ function equipValcaron(w,id,day){
   const a=w.accounts[id];
   const policy=
     VALCARON_PURCHASE[id]||
-    AURELIUSKLOSTER_PURCHASE[id];
+    AURELIUSKLOSTER_PURCHASE[id]||
+    MONASTERY_PURCHASE[id];
   const r=activityFor(w,id);
   const before=[...a.deck];
   const oldToken=a.token;
@@ -838,13 +867,18 @@ function advanceValcaron(
   return true;
 }
 
-function deliverAureliuskloster(w,day,shop){
-  const stock=w.stocks?.aureliuskloster;
-  const owner=w.accounts.fritz;
+function deliverAureliuskloster(
+ w,day,shop,
+ region='aureliuskloster',
+ ownerId='fritz',
+ deliveryKey='lastAureliusklosterDelivery'
+){
+  const stock=w.stocks?.[region];
+  const owner=w.accounts[ownerId];
 
   if(!stock||!owner)return;
 
-  const reserve=PEOPLE.fritz.reserve;
+  const reserve=PEOPLE[ownerId].reserve;
   const items={};
   let paid=0;
 
@@ -875,7 +909,7 @@ function deliverAureliuskloster(w,day,shop){
   }
 
   if(paid>0){
-    w.economy.lastAureliusklosterDelivery={
+    w.economy[deliveryKey]={
       day,
       items,
       paid
@@ -899,7 +933,8 @@ function advanceAureliuskloster(
   }
 
   for(const id of AURELIUSKLOSTER_IDS){
-    if(w.accounts[id]){
+    if(w.accounts[id]&&
+      !(id==='thomas'&&w.visitedMonastery&&thomasRegion(day)==='monastery')){
       income(w,id,day,rng);
     }
   }
@@ -918,15 +953,18 @@ function advanceAureliuskloster(
     ];
 
     for(const id of order){
-      if(w.accounts[id]){
+      if(w.accounts[id]&&
+         (id!=='thomas'||thomasRegion(day)==='aureliuskloster')){
         shopValcaronNpc(w,id,day,shop,rng);
       }
     }
   }
 
   for(const id of AURELIUSKLOSTER_IDS){
-    if(w.accounts[id]){
+    if(w.accounts[id]&&
+      !(id==='thomas'&&w.visitedMonastery&&thomasRegion(day)==='monastery')){
       equipValcaron(w,id,day);
+
     }
   }
 
@@ -934,8 +972,56 @@ function advanceAureliuskloster(
 
   return true;
 }
+function recoverMonastery(w,id,day,shop,rng){
+ const a=w.accounts[id],stock=w.stocks?.monastery;
+ const policy=MONASTERY_PURCHASE[id]||AURELIUSKLOSTER_PURCHASE[id];
+ if(!a||!stock||!policy||!w.accounts.ambrosius||
+    activityFor(w,id).lastPurchase?.day===day)return false;
+
+ function available(item){
+  const product=shop[item];
+  if(!product||!stock[item]||product.drink||item==='bone')return false;
+  if(product.badge&&R.TOKENS[item]?.kind!=='general')return false;
+  if(!product.badge&&!R.TYPES[item])return false;
+  return affordable(a,PEOPLE[id],id==='ambrosius'?0:product.price);
+ }
+ function buy(item){
+  return acquire(w,id,item,day,id==='ambrosius'?'ownShop':'shop',
+   shop[item].price,shop,'ambrosius',stock);
+ }
+
+ const missing=Object.entries(policy.initial)
+  .filter(([item,count])=>(a.owned[item]||0)<count&&available(item))
+  .map(([item])=>item);
+
+ if(missing.length&&rng()<.80)return buy(missing[rand(rng,missing.length)]);
+ const badge=policy.initialBadge;
+ if(badge&&!a.tokens.includes(badge)&&available(badge)&&rng()<.60)return buy(badge);
+ return false;
+}
+function advanceMonastery(w,day,rng=Math.random,shop={}){
+ const e=ensure(w);
+ if(!w.visitedMonastery||e.monasteryUpdatedDay>=day)return false;
+ const ids=[...MONASTERY_IDS];
+ if(!w.visitedAureliuskloster||thomasRegion(day)==='monastery')ids.push('thomas');
+
+ for(const id of ids)if(w.accounts[id])income(w,id,day,rng);
+ if(day%4===0)deliverAureliuskloster(w,day,shop,
+  'monastery','ambrosius','lastMonasteryDelivery');
+ if(day%4===2){
+  const offset=Math.floor(day/4)%ids.length;
+  for(const id of [...ids.slice(offset),...ids.slice(0,offset)])
+   recoverMonastery(w,id,day,shop,rng);
+ }
+ for(const id of ids)if(w.accounts[id])equipValcaron(w,id,day);
+ e.monasteryUpdatedDay=day;
+ return true;
+}
+
 return Object.freeze({
   PEOPLE,
+  thomasRegion,
+  advanceMonastery,
   fresh,
   ensure,
   activityFor,

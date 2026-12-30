@@ -1571,7 +1571,60 @@ test('every implemented character shows its own selected wager acceptance throug
  for(const [id,n] of implemented){
   let b=browser();gear(b);
   const quoted=JSON.stringify(id),place=id==='marta'||id==='hester'||id==='fritz'?'shop':'tavern';
-  if(W.AURELIUSKLOSTER_NPCS[id]){
+  if(W.MONASTERY_NPCS[id]){
+   b.run(`
+    profile.coins=1000;
+
+    for(const dest of [
+     'saltvik',
+     'haarsternort',
+     'valcaron',
+     'aureliuskloster',
+     'monastery'
+    ]){
+     world.place='village';
+
+     World.travel(
+      world,profile,()=>.5,null,dest
+     );
+
+     while(world.journey){
+      World.advanceJourney(
+       world,profile,()=>.5
+      );
+     }
+    }
+
+    world.place=${JSON.stringify(
+     id==='ambrosius'?'shop':'tavern'
+    )};
+
+    world.slot=${id==='ambrosius'?1:3};
+
+    world.encounter={
+     npcId:${JSON.stringify(id)},
+     day:world.day,
+     slot:world.slot-1,
+     place:world.place,
+     started:false,
+     offer:null
+    };
+
+    profile.coins=1000;
+    renderWorld();
+   `);
+
+   assert.equal(
+    b.run('world.region'),
+    'monastery'
+   );
+
+   assert.ok(
+    b.run('!!world.accounts['+quoted+']'),
+    id+' account initialized'
+   );
+
+  }else if(W.AURELIUSKLOSTER_NPCS[id]){
    b=meetAureliusDialogue(id);
    gear(b);
    b.run('profile.coins=1000;renderWorld()');
@@ -1591,8 +1644,10 @@ test('every implemented character shows its own selected wager acceptance throug
    const expected=b.run('Dialogue.wagerReply(world,'+quoted+',profile,world.encounter.offer,availableOffers('+quoted+'))');
    assert.equal(text,'“'+expected+'”',id);
    
+   // Monastery-specific dialogue will be connected
+   // in the dedicated dialogue implementation stage.
    if(offer===cash){
-    let key=text;
+       let key=text;
 
     if(id==='edmund'||id==='marcel'){
      assert.equal(text,'“좋네.”',id);
@@ -1610,6 +1665,7 @@ test('every implemented character shows its own selected wager acceptance throug
   }
  }
  assert.equal(seen.size,implemented.length);
+
 });
 
 test('all traveler reaction events display individual dialogue in the actual match UI',()=>{
@@ -1676,7 +1732,14 @@ test('map hides names of unvisited regions, then reveals the visited region with
  const nodes=()=>b.els.get('modalBody').children[0].children[0].children[0].children;
 
  assert.deepEqual(nodes().map(n=>n.children[1].textContent),
- ['브램필드','미발견 지역','미발견 지역','미발견 지역','미발견 지역']);
+ [
+ '브램필드',
+ '미발견 지역',
+ '미발견 지역',
+ '미발견 지역',
+ '미발견 지역',
+ '미발견 지역'
+]);
 
  assert.equal(nodes()[0].children[2].textContent,'현재 위치');
  b.els.get('closeModal').click();
@@ -1684,7 +1747,14 @@ test('map hides names of unvisited regions, then reveals the visited region with
  travelUI(b);finishTransition(b);b.els.get('mapNav').click();
 
  assert.deepEqual(nodes().map(n=>n.children[1].textContent),
- ['브램필드','살트비크','미발견 지역','미발견 지역','미발견 지역']);
+ [
+ '브램필드',
+ '살트비크',
+ '미발견 지역',
+ '미발견 지역',
+ '미발견 지역',
+ '미발견 지역'
+]);
 
  assert.equal(nodes()[1].children[2].textContent,'현재 위치');
  assert.equal(b.run('world.day'),2);
@@ -1719,7 +1789,7 @@ test('badge album stores ever-acquired badges after loss and bag lists only owne
  b.els.get('badgeNav').click();b.run('badgeCategory="unique";openModal("badges")');
  const row=b.els.get('modalBody').children[2].children.find(c=>c.getAttribute('data-badge-id')==='oak');
  assert.ok(row);assert.equal(row.children[row.children.length-1].textContent,'수집 기록');
- assert.equal(b.els.get('modalBody').children[1].textContent,'1 / 7 수집');
+ assert.equal(b.els.get('modalBody').children[1].textContent,'1 / 8 수집');
  b.els.get('closeModal').click();b.els.get('collectionNav').click();b.run('collectionCategory="badge";openModal("collection")');
  assert.equal(b.els.get('modalBody').children[1].children.length,1);
  b.run('collectionCategory="drinks";openModal("collection")');const drink=b.els.get('modalBody').children[1].children[0];
@@ -4836,4 +4906,456 @@ test('suppressed chatter is not recorded or replayed after reload',()=>{
 
  assert.equal(b.run('state.chatterUsed.length'),1);
  assert.equal(b.run('state.lastChatterTurn'),6);
+});
+// Saint Aurelius Monastery badge integration
+
+test('prudence retains the selected face and survives reload before and during reroll',()=>{
+ let b=valcaronBadgeMatch('prudence');
+
+ keyboardChoice(b,[1,2,3,4]);
+
+ b.key('2');
+ assert.equal(
+  b.els.get('tokenBtn').disabled,
+  false
+ );
+
+ b.key('q');
+
+ assert.equal(b.run('state.tokenUsed.player'),true);
+ assert.equal(b.run('state.armed.player'),'prudence');
+ assert.equal(b.run('state.retainIndex'),1);
+ assert.equal(b.run('state.selection.size'),0);
+
+ b=browser(b.storage);
+
+ assert.equal(b.run('state.retainIndex'),1);
+
+ // The retained die cannot be selected for scoring.
+ b.key('2');
+ assert.equal(b.run('state.selection.size'),0);
+
+ b.key('1');
+
+ smithRollAt(.01,()=>b.key(' '));
+
+ assert.equal(b.run('state.phase'),'rolling');
+ assert.equal(b.run('state.points'),100);
+
+ assert.equal(
+  b.run('JSON.stringify(state.pendingDice.map(d=>d.value))'),
+  '[2,1,1]'
+ );
+
+ assert.equal(
+  b.run('state.pendingDice[0].key'),
+  1
+ );
+
+ assert.equal(b.run('state.retainIndex'),null);
+ assert.equal(b.run('state.armed.player'),null);
+
+ const outcome=b.run(
+  'JSON.stringify(state.pendingDice)'
+ );
+
+ b=browser(b.storage);
+
+ assert.equal(
+  b.run('JSON.stringify(state.pendingDice)'),
+  outcome
+ );
+
+ b.run('resolveRoll()');
+
+ assert.equal(b.run('state.phase'),'choosing');
+ assert.equal(b.run('state.tokenUsed.player'),true);
+
+ b.key('a');
+ b.key('Enter');
+
+ assert.equal(b.run('state.scores.player'),300);
+});
+test('prudence rejects scoring faces, multiple selections and impossible rerolls',()=>{
+ const b=valcaronBadgeMatch('prudence');
+
+ keyboardChoice(b,[1,5,2,3]);
+
+ b.key('1');
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+
+ b.key('a');
+ b.key('2');
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+
+ b.key('a');
+ b.key('3');
+ b.key('4');
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+
+ b.key('q');
+ assert.equal(b.run('state.tokenUsed.player'),false);
+
+ keyboardChoice(b,[1,2]);
+
+ b.key('2');
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+
+ b.key('q');
+ assert.equal(b.run('state.tokenUsed.player'),false);
+
+ smithBust(b,[2,3,4],750);
+
+ assert.equal(b.run('state.phase'),'bust');
+ assert.equal(b.run('state.points'),0);
+ assert.equal(b.run('state.retainIndex'),null);
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+});
+test('prudence is cleared when banking without reroll and cannot be used twice',()=>{
+ const b=valcaronBadgeMatch('prudence');
+
+ keyboardChoice(b,[1,2,3,4]);
+
+ b.key('2');
+ b.key('q');
+ b.key('1');
+ b.key('Enter');
+
+ assert.equal(b.run('state.scores.player'),100);
+ assert.equal(b.run('state.retainIndex'),null);
+ assert.equal(b.run('state.armed.player'),null);
+ assert.equal(b.run('state.tokenUsed.player'),true);
+
+ keyboardChoice(b,[1,2,3,4]);
+
+ b.key('2');
+
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+});
+test('piety scores its additional combination through actual match banking',()=>{
+ const b=valcaronBadgeMatch('piety');
+
+ keyboardChoice(b,[1,3,5,2]);
+
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+
+ b.key('a');
+
+ assert.equal(b.run('selectScore()'),250);
+
+ b.key('Enter');
+
+ assert.equal(b.run('state.scores.player'),250);
+ assert.equal(b.run('state.tokenUsed.player'),false);
+});
+test('justice adds its bonus exactly once during actual match scoring',()=>{
+ const b=valcaronBadgeMatch('justice');
+
+ keyboardChoice(b,[2,2,2,1,5,3]);
+
+ b.key('a');
+
+ assert.equal(b.run('selectScore()'),550);
+
+ b.key('Enter');
+
+ assert.equal(b.run('state.scores.player'),550);
+ assert.equal(b.run('state.tokenUsed.player'),false);
+
+ assert.equal(
+  b.run(
+   'state.logs.filter(l=>l.msg.includes("정의의 인장")).length'
+  ),
+  1
+ );
+});
+test('divinity converts all twos, preserves the conversion on reload and is single use',()=>{
+ let b=valcaronBadgeMatch('divinity');
+
+ keyboardChoice(b,[1,2,2,3,5,6]);
+
+ b.key('q');
+
+ assert.equal(b.run('state.tokenUsed.player'),true);
+ assert.equal(b.run('state.phase'),'rolling');
+
+ assert.equal(
+  b.run(
+   'JSON.stringify(state.pendingDice.map(d=>d.value))'
+  ),
+  '[1,1,1,3,5,6]'
+ );
+
+ b=browser(b.storage);
+
+ assert.equal(
+  b.run(
+   'JSON.stringify(state.pendingDice.map(d=>d.value))'
+  ),
+  '[1,1,1,3,5,6]'
+ );
+
+ b.run('resolveRoll()');
+
+ assert.equal(b.run('state.phase'),'choosing');
+ assert.equal(b.els.get('tokenBtn').disabled,true);
+
+ b.key('a');
+
+ assert.equal(b.run('selectScore()'),1050);
+
+ b.key('Enter');
+
+ assert.equal(b.run('state.scores.player'),1050);
+});
+test('prudence AI distribution matches exact enumeration with a retained face',()=>{
+ const AI=require('../dist/ai.js');
+ const R=require('../dist/rules.js');
+
+ const actual=AI.distribution(
+  ['bone','bone'],
+  true,
+  'prudence',
+  6
+ );
+
+ let expectedMean=0;
+ let expectedBust=0;
+
+ for(let a=1;a<=6;a++){
+  for(let b=1;b<=6;b++){
+   const dice=[6,a,b].map(value=>({value}));
+
+   const score=
+    R.legalChoices(dice)[0]?.score||0;
+
+   expectedMean+=score/36;
+
+   if(!score){
+    expectedBust+=1/36;
+   }
+  }
+ }
+
+ assert.ok(
+  Math.abs(actual.mean-expectedMean)<1e-9
+ );
+
+ assert.ok(
+  Math.abs(actual.bust-expectedBust)<1e-9
+ );
+
+ assert.ok(
+  Math.abs(
+   actual.bust+
+   actual.events.reduce((sum,e)=>sum+e.p,0)-1
+  )<1e-9
+ );
+
+ assert.notEqual(
+  actual,
+  AI.distribution(
+   ['bone','bone'],
+   true,
+   'prudence'
+  )
+ );
+});
+test('NPC prudence chooses a retained die and preserves it during the real battle reroll',()=>{
+ const b=valcaronNpcBadgeMatch('prudence');
+
+ b.run(`
+  npc=()=>({
+   ...World.ALL_NPCS.oswin,
+   skill:4,
+   style:'steady'
+  });
+
+  state.side='ai';
+  state.phase='ai-choice';
+
+  state.dice=[1,6,2,2,2,1].map(
+   (value,key)=>({
+    type:'mercenary',
+    value,
+    key,
+    rot:0
+   })
+  );
+
+  state.terms.decks.ai=
+   Array(6).fill('mercenary');
+
+  state.terms.target=5000;
+
+  redraw();
+ `);
+
+ assert.equal(
+  b.run(
+   'AI.decide(npc(),aiContext()).retainIndex'
+  ),
+  1
+ );
+
+ assert.equal(
+  b.run(
+   'AI.decide(npc(),{...aiContext(),used:true}).retainIndex'
+  ),
+  undefined
+ );
+
+ assert.equal(
+  b.run(
+   'AI.decide(npc(),{...aiContext(),retainSupported:false}).retainIndex'
+  ),
+  undefined
+ );
+
+ b.run('aiChoose()');
+
+ const index=b.timers.findIndex(
+  fn=>fn.delay===720
+ );
+
+ assert.ok(index>=0);
+
+ const action=b.timers.splice(index,1)[0];
+
+ smithRollAt(.01,action);
+
+ assert.equal(b.run('state.phase'),'rolling');
+ assert.equal(b.run('state.tokenUsed.ai'),true);
+ assert.equal(b.run('state.tokenUsed.player'),false);
+ assert.equal(b.run('state.pendingDice[0].value'),6);
+ assert.equal(b.run('state.pendingDice[0].key'),1);
+ assert.equal(b.run('state.retainIndex'),null);
+});
+// Monastery dialogue integration checks: use the existing browser() fixture.
+function meetMonasteryDialogue(id){
+ const b=browser();
+ b.run(`
+  profile.coins=1000;
+  for(const dest of ['saltvik','haarsternort','valcaron','aureliuskloster','monastery']){
+   world.place='village';
+   World.travel(world,profile,()=>.5,null,dest);
+   while(world.journey)World.advanceJourney(world,profile,()=>.5);
+  }
+  profile.coins=1000;
+  world.place=${JSON.stringify(id==='ambrosius'?'shop':'tavern')};
+  world.slot=${id==='ambrosius'?1:3};
+  world.encounter={npcId:${JSON.stringify(id)},day:world.day,slot:world.slot-1,place:world.place,started:false,offer:null};
+  renderWorld();
+ `);
+ return b;
+}
+test('monastery NPCs show authored opening and player-bust reactions in real match UI',()=>{
+ const D=require('../dist/dialogue.js'),W=require('../dist/world.js');
+ for(const id of Object.keys(W.MONASTERY_NPCS)){
+  let b=meetMonasteryDialogue(id);
+  assert.equal(b.run('selectEncounterOffer("cash",'+W.ALL_NPCS[id].min+');openEncounter()'),true,id);
+  assert.equal(b.run('state.chatterVersion'),1);
+  assert.equal(b.els.get('reactionLine').textContent,'“'+D.monasteryReaction(id,'matchStart')+'”');
+  b.run('react("playerBust");redraw()');
+  assert.equal(b.run('state.reaction.event'),'playerBust');
+  assert.equal(b.els.get('reactionLine').textContent,'“'+b.run('state.reaction.line')+'”');
+  const line=b.els.get('reactionLine').textContent;
+  b=browser(b.storage);
+  assert.equal(b.els.get('reactionLine').textContent,line);
+ }
+});
+test('Benedict speaks on actual divinity conversion and on both special wager outcomes',()=>{
+ let b=meetMonasteryDialogue('benedict');
+ assert.equal(b.run('selectEncounterOffer("special-badge",100);openEncounter()'),true);
+ b.run('state.side="ai";state.phase="ai-choice";state.dice=[2,2,2,5,3,6].map(value=>({type:"bone",value,rot:0}));react("aiReply");redraw()');
+ assert.equal(b.run('convertAllDice()'),true);
+ assert.equal(b.els.get('reactionLine').textContent,'“우리 죄를 사하여 주시옵고...”');
+ b.run('resolveRoll()');
+ assert.equal(b.els.get('reactionLine').textContent,'“우리 죄를 사하여 주시옵고...”');
+ b.run('finishSettlement("ai")');
+ assert.equal(b.els.get('reactionLine').textContent,'“아직은 내가 간직하고 있어야 할 모양이군. 언제든 다시 오게.”');
+ b=meetMonasteryDialogue('benedict');
+ assert.equal(b.run('selectEncounterOffer("special-badge",100);openEncounter()'),true);
+ b.run('finishSettlement("player")');
+ assert.equal(b.els.get('reactionLine').textContent,'“신께서 자네의 사소한 장난도 눈감아 주시기를.”');
+ assert.equal(b.run('profile.tokens.includes("divinity")'),true);
+});
+test('Ambrosius uses original shop dialogue on successful trade, insufficient funds and departure',()=>{
+ const b=meetMonasteryDialogue('ambrosius'),D=require('../dist/dialogue.js');
+ b.run('world.encounter=null;world.place="village";world.slot=0;goWorld("shop")');
+ const expected=kind=>'“'+D.shopLine({region:'monastery'},kind)+'”';
+ assert.equal(b.els.get('shopLine').textContent,expected('greeting'));
+ b.run('purchase("monastery")');
+ assert.equal(b.els.get('shopLine').textContent,expected('purchase'));
+ b.run('purchase("piety")');
+ assert.equal(b.els.get('shopLine').textContent,expected('high'));
+ b.run('profile.coins=0;purchase("justice")');
+ assert.equal(b.els.get('shopLine').textContent,expected('poor'));
+ b.els.get('returnHubBtn').click();
+ assert.equal(b.run('world.place'),'village');
+ assert.equal(b.els.get('worldMessage').textContent,D.shopLine({region:'monastery'},'leave'));
+});
+// Append to tests/browser-state.test.cjs (uses its existing browser() fixture).
+test('monastery herb work is offered in the UI, uses illustrated dice and preserves order and remaining rolls on reload',()=>{
+ let b=browser();
+ b.run(`
+  profile.coins=1000;
+  for(const dest of ['saltvik','haarsternort','valcaron','aureliuskloster','monastery']){
+   world.place='village';World.travel(world,profile,()=>.5,null,dest);
+   while(world.journey)World.advanceJourney(world,profile,()=>.5);
+  }
+  renderWorld();
+ `);
+ assert.equal(b.els.get('workBtn').hidden,false);
+ assert.equal(b.els.get('workBtn').disabled,false);
+ assert.equal(b.els.get('workStatus').textContent,'+5~15크렌');
+ b.els.get('workBtn').click();b.run('finishWorldTransition()');
+ assert.equal(b.els.get('workView').hidden,false);
+ assert.equal(b.els.get('workDice').children.length,6);
+ assert.equal(b.run('World.workJob(world).faces.every(id=>WORK_MARKS[id].image===id+".webp")'),true);
+ assert.match(b.els.get('workLegend').textContent,/아그네스:.*약초가 조금 부족합니다/);
+ assert.match(b.els.get('workLegend').textContent,/주문:/);
+ assert.match(b.els.get('workHint').textContent,/3회/);
+ b.run('toggleWorkDie(0);rerollLabor()');
+ const order=b.run('JSON.stringify(world.activeWork.order)'),die=b.run('world.activeWork.dice[0]');
+ assert.match(b.els.get('workHint').textContent,/2회/);
+ b=browser(b.storage);
+ assert.equal(b.run('JSON.stringify(world.activeWork.order)'),order);
+ assert.equal(b.run('world.activeWork.dice[0]'),die);
+ assert.equal(b.run('world.activeWork.rerollsUsed'),1);
+ assert.match(b.els.get('workHint').textContent,/2회/);
+ assert.equal(b.run('rerollLabor()'),true);
+ assert.equal(b.run('rerollLabor()'),true);
+ assert.equal(b.run('rerollLabor()'),false);
+ assert.equal(b.els.get('workRerollBtn').disabled,true);
+});
+test('herb settlement displays authored Agnes dialogue in the work screen, pays once and then returns to village',()=>{
+ let b=browser();const D=require('../dist/dialogue.js');
+ b.run(`
+  profile.coins=1000;
+  for(const dest of ['saltvik','haarsternort','valcaron','aureliuskloster','monastery']){
+   world.place='village';World.travel(world,profile,()=>.5,null,dest);
+   while(world.journey)World.advanceJourney(world,profile,()=>.5);
+  }
+  world.workCount=1;world.slot=1;
+  const draws=[0,0,0,1/6,1/6,1/6,.9,0,0];
+  World.beginWork(world,()=>draws.shift());renderWork();
+ `);
+ const before=b.run('profile.coins');
+ assert.equal(b.run('finishLabor()'),true);
+ assert.equal(b.run('profile.coins'),before+15);
+ assert.equal(b.els.get('workView').hidden,false);
+ assert.ok(b.els.get('workLegend').textContent.includes(D.monasteryLaborLine('최고 성과')));
+ assert.ok(b.els.get('workLegend').textContent.includes(D.monasteryLaborLine('일일 노동 종료')));
+ assert.equal(b.els.get('workRerollBtn').disabled,true);
+ assert.equal(b.els.get('workFinishBtn').textContent,'돌아가기');
+ assert.equal(b.run('unlocked()'),false);
+ const reloaded=browser(new Map(b.storage));
+ assert.equal(reloaded.run('profile.coins'),before+15);
+ assert.equal(reloaded.els.get('workView').hidden,true);
+ assert.equal(reloaded.run('finishLabor()'),false);
+ assert.equal(b.run('finishLabor()'),true);
+ assert.equal(b.run('profile.coins'),before+15);
+ assert.equal(b.els.get('worldView').hidden,false);
+ assert.equal(b.run('finishLabor()'),false);
 });

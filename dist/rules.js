@@ -44,8 +44,7 @@ const TYPES={
  marble:{name:'대리석 주사위',desc:'',weights:[2,2,2,1,1,1],price:65,material:'대리석',image:'assets/dice/marble.webp'},
  painter:{name:'화가의 주사위',desc:'물감이 마르기도 전에 굴린 모양이다.',weights:[1,1,1,1,1,1],price:0,material:'물감이 묻은 목재',image:'assets/dice/painter.webp'},
  dollmaker:{name:'인형 장인의 주사위',desc:'',weights:[1,1,1,1,2,1],price:35,material:'부드럽게 다듬은 목재',image:'assets/dice/dollmaker.webp'},
- balance:{name:'균형의 주사위',desc:'',weights:[2,1,1,1,1,2],price:75,material:'금테를 두른 뼈',image:'assets/dice/balance.webp'},
- lapis:{name:'청금석 주사위',desc:'',weights:[1,1,1,1,1,3],price:90,material:'청금석',image:'assets/dice/lapis.webp'},
+ balance:{name:'균형의 주사위',desc:'',weights:[5,3,3,3,3,5],price:75,material:'금테를 두른 뼈',image:'assets/dice/balance.webp'}, lapis:{name:'청금석 주사위',desc:'',weights:[1,1,1,1,1,3],price:90,material:'청금석',image:'assets/dice/lapis.webp'},
  unfinished:{name:'미완성 주사위',desc:'',weights:[1,3,1,1,1,1],price:15,material:'덜 다듬은 목재',image:'assets/dice/unfinished.webp'},
 
  engraved:{name:'세공 주사위',desc:'',weights:[2,1,1,1,2,1],price:100,material:'정교하게 세공한 뼈',image:'assets/dice/engraved.webp'},
@@ -53,7 +52,7 @@ const TYPES={
  // Aureliuskloster dice
  grapevine:{name:'포도나무 주사위',desc:'포도를 맺지 못하게 된 가지에도 쓸모는 있다.',weights:[3,2,2,2,2,2],price:30,material:'포도나무',image:'assets/dice/grapevine.webp'},
  barrel:{name:'술통 주사위',desc:'아직 희미하게 포도주 냄새가 난다.',weights:[2,2,2,2,3,2],price:25,material:'포도주에 물든 목재',image:'assets/dice/barrel.webp'},
- monastery:{name:'수도원 주사위',desc:'수도사들이 여가 시간에 깎아 만든 주사위.',weights:[3,2,2,2,3,2],price:35,material:'잘 다듬은 목재',image:'assets/dice/monastery.webp'}
+ monastery:{name:'수도원 주사위',desc:'수도사들이 여가 시간에 깎아 만든 주사위.',weights:[4,3,3,2,4,3],price:35,material:'잘 다듬은 목재',image:'assets/dice/monastery.webp'}
 };
 
 const TOKENS={
@@ -89,6 +88,42 @@ const TOKENS={
 
  trinity:{name:'삼위의 인장',desc:'2·3·4를 200점 조합으로 인정한다. 한 굴림에 한 번, 다른 족보와 중복되지 않는다.',price:180,kind:'general',passive:true,combinations:[{faces:[2,3,4],points:200}]},
 
+ // Saint Aurelius Monastery general badges
+ prudence:{
+   name:'신중의 인장',
+   desc:'한 판에 한 번, 다음 재굴림에서 선택한 주사위 하나의 눈을 유지한다. 2·3·4·6에만 사용할 수 있다.',
+   price:130,
+   kind:'general',
+   retain:{faces:[2,3,4,6],count:1}
+ },
+
+ piety:{
+   name:'경건의 인장',
+   desc:'1·3·5를 250점 조합으로 인정한다. 한 굴림에 한 번, 다른 족보와 중복되지 않는다.',
+   price:180,
+   kind:'general',
+   passive:true,
+   combinations:[{faces:[1,3,5],points:250}]
+ },
+
+ justice:{
+   name:'정의의 인장',
+   desc:'2가 3개 이상인 동일 눈금 족보에 200점을 더한다.',
+   price:150,
+   kind:'general',
+   passive:true,
+   kindBonus:{face:2,min:3,points:200}
+ },
+
+ // Saint Aurelius Monastery unique badge
+ divinity:{
+   name:'신성의 징표',
+   desc:'한 판에 한 번, 현재 굴린 모든 2를 1로 바꾼다.',
+   flavor:'우리 죄를 사하여 주시옵고...',
+   kind:'unique',
+   convertAll:{faces:[2],to:1}
+ },
+
  // Valcaron unique badges
  rod:{
   name:'우람한 봉',
@@ -107,25 +142,64 @@ const TOKENS={
  }
 };
 
-function standardScore(vals){
+function standardScore(vals,badge=null){
  if(!vals.length)return 0;
- const c=Array(7).fill(0);for(const v of vals)c[v]++;
+
+ const c=Array(7).fill(0);
+ for(const v of vals)c[v]++;
+
  const counts=c.slice(1);
+
  if(vals.length===6){
    if(counts.every(n=>n===1))return 1500;
    if(counts.filter(n=>n===2).length===3)return 1500;
    if(counts.filter(n=>n===3).length===2)return 2500;
  }
+
+ const bonus=TOKENS[badge]?.kindBonus;
  let score=0;
+
  for(let n=1;n<=6;n++){
-   let k=c[n];if(k>=3){score+=(n===1?1000:n*100)*2**(k-3);k=0;}
-   if(k){if(n===1)score+=k*100;else if(n===5)score+=k*50;else return -1;}
+   let k=c[n];
+
+   if(k>=3){
+     score+=(n===1?1000:n*100)*2**(k-3);
+
+     if(bonus&&n===bonus.face&&k>=bonus.min){
+       score+=bonus.points;
+     }
+
+     k=0;
+   }
+
+   if(k){
+     if(n===1)score+=k*100;
+     else if(n===5)score+=k*50;
+     else return -1;
+   }
  }
+
  return score;
 }
-function baseScore(vals){
- let best=standardScore(vals);const n=vals.length;
- if(n===7){for(let i=0;i<n;i++){const a=standardScore(vals.filter((_,j)=>j!==i)),b=standardScore([vals[i]]);if(a>0&&b>0)best=Math.max(best,a+b);}}
+function baseScore(vals,badge=null){
+ let best=standardScore(vals,badge);
+ const n=vals.length;
+
+ if(n===7){
+   for(let i=0;i<n;i++){
+     const a=standardScore(
+       vals.filter((_,j)=>j!==i),
+       badge
+     );
+
+     const b=standardScore([vals[i]],badge);
+
+     if(a>0&&b>0){
+       best=Math.max(best,a+b);
+     }
+   }
+ }
+
  return best;
 }
 // Any passive badge can supply fixed scoring patterns. At most one pattern
@@ -133,15 +207,32 @@ function baseScore(vals){
 // standard scoring. Compare the complete totals rather than double-counting.
 function passiveCombinations(badge){return TOKENS[badge]?.passive?TOKENS[badge].combinations||[]:[];}
 function scoring(vals,badge=null){
- let best=baseScore(vals);
+ let best=baseScore(vals,badge);
+
  for(const {faces,points} of passiveCombinations(badge)){
-  const rest=[...vals];
-  let matched=true;
-  for(const face of faces){const i=rest.indexOf(face);if(i<0){matched=false;break;}rest.splice(i,1);}
-  if(!matched)continue;
-  const extra=baseScore(rest);
-  if(extra>=0)best=Math.max(best,points+extra);
+   const rest=[...vals];
+   let matched=true;
+
+   for(const face of faces){
+     const i=rest.indexOf(face);
+
+     if(i<0){
+       matched=false;
+       break;
+     }
+
+     rest.splice(i,1);
+   }
+
+   if(!matched)continue;
+
+   const extra=baseScore(rest,badge);
+
+   if(extra>=0){
+     best=Math.max(best,points+extra);
+   }
  }
+
  return best;
 }
 function legalChoices(dice,badge=null){

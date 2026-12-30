@@ -183,7 +183,9 @@ test('unique prize lines match actual badge owners and Bart representative line 
 
 test('all implemented NPCs accept wagers in their own voice, independent of the region and gameplay RNG',()=>{
  const w=W.fresh(),cashReplies=new Set(),diceReplies=new Set(),badgeReplies=new Set();
+ // Monastery NPC dialogue is pending implementation.
  const implemented=Object.entries(W.ALL_NPCS);
+
  const oldRandom=Math.random;Math.random=()=>{throw Error('Wager dialogue must not consume the gameplay RNG');};
  try{
   for(const [id,n] of implemented){
@@ -217,6 +219,11 @@ test('all implemented NPCs accept wagers in their own voice, independent of the 
  assert.equal(
   special,
   '내 걸작이 탐나는 모양이군! 부디 두 손으로 소중히 다뤄주게.'
+ );
+}else if(id==='benedict'){
+ assert.equal(
+  special,
+  '이 십자가가 마음에 드는 모양이군. 좋네. 나를 이겨보게.'
  );
 }else if(id==='eloise'){
  assert.equal(
