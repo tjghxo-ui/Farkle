@@ -5558,3 +5558,55 @@ test('forgery works through Q and consumes the badge once',()=>{
  assert.equal(b.run('state.tokenUsed.player'),true);
  assert.equal(b.els.get('tokenBtn').disabled,true);
 });
+test('Monastery and Outlaw portraits use upper-body framing without changing world portraits',()=>{
+ const b=browser();
+
+ const expected={
+  benedict:[155,165],
+  agnes:[185,195],
+  anselm:[180,190],
+  rupert:[175,185],
+  dietrich:[165,175],
+  ambrosius:[180,190],
+  cornelis:[190,200],
+  goblin:[235,245],
+  brook:[190,200],
+  headless_horseman:[190,200],
+  robin:[190,200],
+  alvida:[185,195],
+  wolf:[175,185],
+  hassan:[190,200]
+ };
+
+ for(const [id,[match,journal]] of Object.entries(expected)){
+  const actual=b.run(`(()=>{
+   const m=document.createElement('img');
+   m.id='matchPortrait';
+   framePortrait(m,'${id}');
+
+   const j=document.createElement('img');
+   j.className='journal-portrait';
+   framePortrait(j,'${id}');
+
+   const w=document.createElement('img');
+   w.id='worldPortrait';
+   framePortrait(w,'${id}');
+
+   return JSON.stringify({
+    match:m.style['--portrait-match'],
+    journal:j.style['--portrait-journal'],
+    matchFrame:m.getAttribute('data-framing'),
+    journalFrame:j.getAttribute('data-framing'),
+    worldFrame:w.getAttribute('data-framing')
+   });
+  })()`);
+
+  assert.deepEqual(JSON.parse(actual),{
+   match:match+'%',
+   journal:journal+'%',
+   matchFrame:'seated',
+   journalFrame:'seated',
+   worldFrame:'bust'
+  },id);
+ }
+});

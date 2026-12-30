@@ -194,25 +194,56 @@ const PORTRAIT_FRAMING=Object.freeze({
  zahir:{x:48,world:126,match:175,journal:180},
  casano:{x:48,world:128,match:180,journal:185}
 });
+const UPPER_BODY_FRAMING=Object.freeze({
+ // Saint Aurelius Monastery
+ benedict:{x:45,match:155,journal:165},
+ agnes:{x:48,match:185,journal:195},
+ anselm:{x:47,match:180,journal:190},
+ rupert:{x:45,match:175,journal:185},
+ dietrich:{x:48,match:165,journal:175},
+ ambrosius:{x:49,match:180,journal:190},
+
+ // Outlaw Den
+ cornelis:{x:49,match:190,journal:200},
+ goblin:{x:49,match:235,journal:245},
+ brook:{x:50,match:190,journal:200},
+ headless_horseman:{x:48,match:190,journal:200},
+ robin:{x:49,match:190,journal:200},
+ alvida:{x:49,match:185,journal:195},
+ wolf:{x:48,match:175,journal:185},
+ hassan:{x:45,match:190,journal:200}
+});
+
 function framePortrait(element,id){
  const f=PORTRAIT_FRAMING[id];
- const seatedLocal=!!(World.VALCARON_NPCS[id]||World.AURELIUSKLOSTER_NPCS?.[id]);
+
+ const closeView=
+  element.id==='matchPortrait'||
+  element.className==='journal-portrait';
+
+ const upper=closeView
+  ?UPPER_BODY_FRAMING[id]
+  :null;
+
+ const seatedLocal=!!(
+  World.VALCARON_NPCS[id]||
+  World.AURELIUSKLOSTER_NPCS?.[id]
+ );
+
+ const framing=upper||f;
 
  element.setAttribute(
   'data-framing',
-  (f || (
-   seatedLocal && (
-    element.id==='matchPortrait' ||
-    element.className==='journal-portrait'
-   )
-  )) ? 'seated' : 'bust'
+  (framing||(seatedLocal&&closeView))
+   ?'seated'
+   :'bust'
  );
 
  element.setAttribute('data-npc',id);
 
  element.style.setProperty(
   '--portrait-shift',
-  f?'-'+f.x+'%':'-50%'
+  framing?'-'+framing.x+'%':'-50%'
  );
 
  element.style.setProperty(
@@ -222,12 +253,16 @@ function framePortrait(element,id){
 
  element.style.setProperty(
   '--portrait-match',
-  seatedLocal?'175%':f?f.match+'%':'100%'
+  upper?upper.match+'%':
+  seatedLocal?'175%':
+  f?f.match+'%':'100%'
  );
 
  element.style.setProperty(
   '--portrait-journal',
-  seatedLocal?'185%':f?f.journal+'%':'100%'
+  upper?upper.journal+'%':
+  seatedLocal?'185%':
+  f?f.journal+'%':'100%'
  );
 }
 

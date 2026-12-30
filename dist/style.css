@@ -1873,3 +1873,20 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavio
   background:none;
   pointer-events:none;
 }
+/* Saint Aurelius Monastery — badges */
+
+[data-badge="prudence"]{
+ --badge-image:url("assets/badges/prudence.webp");
+}
+
+[data-badge="piety"]{
+ --badge-image:url("assets/badges/piety.webp");
+}
+
+[data-badge="justice"]{
+ --badge-image:url("assets/badges/justice.webp");
+}
+
+[data-badge="divinity"]{
+ --badge-image:url("assets/badges/divinity.webp");
+}
